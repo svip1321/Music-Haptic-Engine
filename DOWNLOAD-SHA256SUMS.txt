@@ -1,0 +1,3 @@
+6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db  HapticEngine-1.0.21.ipa
+aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5  触感引擎Models.zip
+aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5  HapticEngine-Models.zip

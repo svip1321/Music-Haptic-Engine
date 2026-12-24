@@ -1,0 +1,1 @@
+Legacy listening-mode artwork was excluded from this review package because its asset-level redistribution terms were not verified. The original code uses an SF Symbol music.note fallback. See ThirdPartyNotices/Qishui-API.md and the SodaM NOTICE.

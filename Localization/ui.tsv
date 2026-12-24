@@ -1,0 +1,282 @@
+显示与语言|Display & Language|表示と言語|디스플레이 및 언어|Affichage et langue|Anzeige & Sprache|Pantalla e idioma|Exibição e idioma|Экран и язык
+语言|Language|言語|언어|Langue|Sprache|Idioma|Idioma|Язык
+跟随系统|System|システムに従う|시스템 설정|Système|System|Sistema|Sistema|Системный
+主题颜色|Appearance|外観|화면 모드|Apparence|Erscheinungsbild|Apariencia|Aparência|Оформление
+显示|Display|表示|디스플레이|Affichage|Anzeige|Pantalla|Exibição|Экран
+浅色|Light|ライト|라이트|Clair|Hell|Claro|Claro|Светлая
+深色|Dark|ダーク|다크|Sombre|Dunkel|Oscuro|Escuro|Тёмная
+主页|Home|ホーム|홈|Accueil|Start|Inicio|Início|Главная
+推荐|Home|ホーム|홈|Accueil|Start|Inicio|Início|Главная
+协议|Agreement|規約|약관|Conditions|AGB|Acuerdo|Termos|Условия
+设置|Settings|設定|설정|Réglages|Einstellungen|Ajustes|Ajustes|Настройки
+触感引擎|Haptic Engine|触感エンジン|햅틱 엔진|Moteur haptique|Haptik-Engine|Motor háptico|Motor háptico|Тактильный движок
+粗糙的鹿包|Clusmy Fawn|不器用な子鹿|서투른 아기 사슴|Faon maladroit|Tollpatschiges Rehkitz|Cervatillo torpe|Cervatinho desajeitado|Неуклюжий оленёнок
+存储空间|Storage|ストレージ|저장 공간|Stockage|Speicher|Almacenamiento|Armazenamento|Хранилище
+触感引擎占用|Haptic Engine usage|触感エンジンの使用量|햅틱 엔진 사용량|Espace utilisé|Haptik-Engine-Belegung|Uso del motor háptico|Uso do motor háptico|Занято движком
+已统计的触感引擎占用|Measured app usage|計測済みの使用量|측정된 앱 사용량|Espace mesuré|Erfasster Speicher|Espacio medido|Espaço medido|Измеренный объём
+已用 %@|Used %@|使用済み %@|사용 %@|%@ utilisés|%@ belegt|%@ usados|%@ usados|Занято %@
+已统计 %@|Measured %@|計測済み %@|측정 %@|%@ mesurés|%@ erfasst|%@ medidos|%@ medidos|Измерено %@
+本地歌曲|Local songs|ローカル曲|로컬 음악|Titres locaux|Lokale Titel|Canciones locales|Músicas locais|Локальные треки
+音频处理缓存|Audio cache|音声処理キャッシュ|오디오 처리 캐시|Cache audio|Audio-Cache|Caché de audio|Cache de áudio|Аудиокэш
+图片缓存|Image cache|画像キャッシュ|이미지 캐시|Cache d’images|Bildcache|Caché de imágenes|Cache de imagens|Кэш изображений
+其他缓存|Other cache|その他のキャッシュ|기타 캐시|Autres caches|Sonstiger Cache|Otros cachés|Outros caches|Другой кэш
+模型文件|Model files|モデルファイル|모델 파일|Fichiers des modèles|Modelldateien|Archivos de modelos|Arquivos de modelos|Файлы моделей
+应用数据|App data|アプリデータ|앱 데이터|Données de l’app|App-Daten|Datos de la app|Dados do app|Данные приложения
+正在计算存储空间…|Calculating storage…|ストレージを計算中…|저장 공간 계산 중…|Calcul du stockage…|Speicher wird berechnet…|Calculando espacio…|Calculando espaço…|Расчёт хранилища…
+暂时无法读取设备容量|Storage unavailable|容量を読み取れません|저장 공간을 읽을 수 없음|Stockage indisponible|Speicher nicht verfügbar|Espacio no disponible|Espaço indisponível|Хранилище недоступно
+部分存储信息不可用|Some storage data unavailable|一部の容量情報が取得できません|일부 저장 공간 정보 없음|Certaines données indisponibles|Einige Speicherdaten fehlen|Parte de los datos no disponibles|Parte dos dados indisponíveis|Часть данных недоступна
+触感反馈|Haptic feedback|触覚フィードバック|햅틱 피드백|Retour haptique|Haptisches Feedback|Respuesta háptica|Resposta háptica|Тактильный отклик
+音乐触感反馈|Music haptics|音楽の触覚|음악 햅틱|Haptique musicale|Musik-Haptik|Háptica musical|Háptica musical|Музыкальная тактильность
+音高决定力度，音符节奏决定点按快慢|Pitch controls intensity; rhythm controls pulse speed.|音高で強さ、音符のリズムで振動の速さを決めます。|음높이는 강도, 리듬은 진동 속도를 결정합니다.|La hauteur règle l’intensité, le rythme la vitesse des impulsions.|Tonhöhe bestimmt die Stärke, Rhythmus die Impulsfolge.|La altura define la intensidad; el ritmo, la velocidad.|A altura define a intensidade; o ritmo, a velocidade.|Высота задаёт силу, ритм — частоту импульсов.
+音乐触感模式|Haptic mode|触覚モード|햅틱 모드|Mode haptique|Haptikmodus|Modo háptico|Modo háptico|Режим отклика
+混响模式|Mix mode|ミックスモード|믹스 모드|Mode mixte|Mischmodus|Modo mixto|Modo misto|Смешанный режим
+仅人声|Vocals only|ボーカルのみ|보컬만|Voix seules|Nur Gesang|Solo voz|Só voz|Только вокал
+仅伴奏|Instrumental only|伴奏のみ|반주만|Accompagnement seul|Nur Begleitung|Solo acompañamiento|Só acompanhamento|Только аккомпанемент
+仅律动触感|Rhythmic haptics only|リズム触覚のみ|리듬 햅틱만|Rythme seul|Nur Rhythmus|Solo ritmo|Só ritmo|Только ритм
+人声触觉|Vocal haptics|ボーカル触覚|보컬 햅틱|Haptique vocale|Gesangs-Haptik|Háptica vocal|Háptica vocal|Отклик вокала
+伴奏触觉|Instrumental haptics|伴奏の触覚|반주 햅틱|Haptique instrumentale|Begleit-Haptik|Háptica instrumental|Háptica instrumental|Отклик аккомпанемента
+律动触感|Rhythmic haptics|リズム触覚|리듬 햅틱|Haptique rythmique|Rhythmus-Haptik|Háptica rítmica|Háptica rítmica|Ритмический отклик
+律动触感强度|Rhythm intensity|リズムの強さ|리듬 강도|Intensité du rythme|Rhythmusstärke|Intensidad del ritmo|Intensidade do ritmo|Сила ритма
+弱|Low|弱め|약|Faible|Schwach|Baja|Fraca|Низкая
+中|Medium|標準|중|Moyenne|Mittel|Media|Média|Средняя
+强|High|強め|강|Forte|Stark|Alta|Forte|Высокая
+已关闭|Off|オフ|꺼짐|Désactivé|Aus|Desactivado|Desativado|Выключено
+关闭|Close|閉じる|닫기|Fermer|Schließen|Cerrar|Fechar|Закрыть
+歌词起音校准|Lyric onset calibration|歌詞の発音開始補正|가사 시작점 보정|Calage des attaques vocales|Kalibrierung der Silbenanfänge|Calibración de inicio vocal|Calibração do início vocal|Калибровка начала слогов
+参考完整的本地音频校准歌词触感，不更改歌词显示。|Calibrate haptics using local audio without changing displayed lyrics.|完全なローカル音声で触覚を補正し、歌詞表示は変更しません。|로컬 오디오로 햅틱을 보정하며 가사 표시는 바꾸지 않습니다.|Calibre le retour à partir de l’audio local sans modifier les paroles.|Kalibriert anhand lokaler Audiodaten, ohne die Textanzeige zu ändern.|Calibra la respuesta con audio local sin cambiar las letras.|Calibra a resposta com áudio local sem alterar as letras.|Калибрует отклик по локальному аудио, не меняя текст.
+模型与歌词对齐|Models & lyric alignment|モデルと歌詞同期|모델 및 가사 정렬|Modèles et synchronisation|Modelle & Textabgleich|Modelos y sincronización|Modelos e sincronização|Модели и синхронизация
+歌词与封面配对|Match lyrics & artwork|歌詞とジャケット照合|가사 및 커버 매칭|Associer paroles et pochette|Text & Cover zuordnen|Vincular letras y portada|Associar letras e capa|Подбор текста и обложки
+模型管理|Model management|モデル管理|모델 관리|Gestion des modèles|Modellverwaltung|Gestionar modelos|Gerenciar modelos|Управление моделями
+歌词对齐日志|Lyric alignment logs|歌詞同期ログ|가사 정렬 로그|Journaux de synchronisation|Textabgleich-Protokolle|Registros de sincronización|Registros de sincronização|Журналы синхронизации
+其他|Other|その他|기타|Autres|Sonstiges|Otros|Outros|Прочее
+播放页常亮|Keep player awake|再生画面を常時表示|재생 화면 켜두기|Garder l’écran actif|Player wach halten|Mantener pantalla activa|Manter tela ativa|Не гасить экран
+停留在播放页时屏幕不会自动锁定|Prevent auto-lock on the player screen.|再生画面では自動ロックしません。|재생 화면에서 자동 잠금을 방지합니다.|Empêche le verrouillage automatique sur le lecteur.|Verhindert die automatische Sperre im Player.|Evita el bloqueo automático en el reproductor.|Evita o bloqueio automático no player.|Не блокировать экран проигрывателя автоматически.
+允许与其他应用同时播放|Mix with other apps|他のアプリと同時再生|다른 앱과 동시 재생|Mélanger avec d’autres apps|Mit anderen Apps mischen|Mezclar con otras apps|Misturar com outros apps|Воспроизведение с другими приложениями
+锁屏、控制中心与车载将不显示播放的歌曲|Now playing is hidden on Lock Screen, Control Center and CarPlay.|ロック画面、コントロールセンター、CarPlay に曲を表示しません。|잠금 화면, 제어 센터 및 CarPlay에 곡을 표시하지 않습니다.|Le titre est masqué sur l’écran verrouillé, le centre de contrôle et CarPlay.|Titel wird auf Sperrbildschirm, im Kontrollzentrum und in CarPlay ausgeblendet.|Oculta la canción en pantalla bloqueada, Centro de control y CarPlay.|Oculta a faixa na tela bloqueada, Central de Controle e CarPlay.|Трек скрыт на экране блокировки, в Пункте управления и CarPlay.
+导入本地歌曲|Import local song|ローカル曲を読み込む|로컬 곡 가져오기|Importer un titre local|Lokalen Titel importieren|Importar canción local|Importar música local|Импортировать трек
+歌曲已导入|Song imported|曲を読み込みました|곡을 가져왔습니다|Titre importé|Titel importiert|Canción importada|Música importada|Трек импортирован
+播放|Play|再生|재생|Lire|Wiedergabe|Reproducir|Reproduzir|Воспроизвести
+暂停|Pause|一時停止|일시 정지|Pause|Pause|Pausa|Pausar|Пауза
+上一首|Previous|前の曲|이전 곡|Précédent|Zurück|Anterior|Anterior|Предыдущий
+下一首|Next|次の曲|다음 곡|Suivant|Weiter|Siguiente|Próximo|Следующий
+未在播放|Not playing|再生していません|재생 중 아님|Aucune lecture|Keine Wiedergabe|Sin reproducción|Sem reprodução|Не воспроизводится
+正在播放|Now playing|再生中|재생 중|En cours|Aktuelle Wiedergabe|En reproducción|Reproduzindo|Воспроизводится
+正在加载|Loading|読み込み中|로드 중|Chargement|Laden|Cargando|Carregando|Загрузка
+打开正在播放|Open player|再生画面を開く|재생 화면 열기|Ouvrir le lecteur|Player öffnen|Abrir reproductor|Abrir player|Открыть проигрыватель
+手动匹配歌词|Match lyrics manually|歌詞を手動照合|가사 수동 매칭|Associer les paroles manuellement|Liedtext manuell zuordnen|Vincular letras manualmente|Associar letras manualmente|Подобрать текст вручную
+匹配专辑封面|Match album artwork|ジャケットを照合|앨범 커버 매칭|Associer la pochette|Albumcover zuordnen|Vincular portada|Associar capa|Подобрать обложку
+暂停生成音轨|Pause stem generation|音源分離を一時停止|음원 분리 일시 정지|Suspendre la séparation|Spurtrennung pausieren|Pausar separación|Pausar separação|Приостановить разделение
+用 Kim 生成人声与伴奏|Separate vocals & backing with Kim|Kim でボーカルと伴奏を分離|Kim으로 보컬·반주 분리|Séparer voix et accompagnement avec Kim|Gesang und Begleitung mit Kim trennen|Separar voz y acompañamiento con Kim|Separar voz e acompanhamento com Kim|Разделить вокал и фон через Kim
+继续对齐|Resume alignment|同期を再開|정렬 계속|Reprendre|Fortsetzen|Continuar|Continuar|Продолжить
+暂停对齐|Pause alignment|同期を一時停止|정렬 일시 정지|Suspendre|Pausieren|Pausar|Pausar|Приостановить
+停止对齐|Stop alignment|同期を停止|정렬 중지|Arrêter la synchronisation|Abgleich stoppen|Detener sincronización|Parar sincronização|Остановить синхронизацию
+逐字对齐歌词与触感|Align lyrics & haptics word by word|歌詞と触覚を逐語同期|가사와 햅틱을 단어별 정렬|Synchroniser paroles et haptique mot à mot|Text und Haptik wortweise abgleichen|Sincronizar letras y háptica palabra a palabra|Sincronizar letras e háptica palavra a palavra|Пословная синхронизация текста и отклика
+补对齐|Fill missing alignment|未同期部分を補完|누락된 정렬 보완|Compléter|Fehlstellen ergänzen|Completar|Completar|Дополнить
+更正对齐语言|Correct alignment language|同期言語を修正|정렬 언어 수정|Corriger la langue|Abgleichsprache korrigieren|Corregir idioma|Corrigir idioma|Исправить язык
+模型对齐|Model alignment|モデル同期|모델 정렬|Synchronisation par modèle|Modellabgleich|Sincronización con modelo|Sincronização com modelo|Синхронизация моделью
+选择本地歌曲|Choose a local song|ローカル曲を選択|로컬 곡 선택|Choisir un titre local|Lokalen Titel wählen|Elegir canción local|Selecionar música local|Выбрать локальный трек
+请先播放这首歌曲|Play this song first.|先にこの曲を再生してください。|먼저 이 곡을 재생하세요.|Lisez d’abord ce titre.|Zuerst diesen Titel abspielen.|Reproduce primero esta canción.|Reproduza esta música primeiro.|Сначала воспроизведите трек.
+请先播放这首歌曲，再长按生成人声|Play this song, then long-press to separate vocals.|曲を再生してから長押ししてボーカルを分離します。|곡을 재생한 뒤 길게 눌러 보컬을 분리하세요.|Lisez le titre puis appuyez longuement pour séparer les voix.|Titel abspielen, dann gedrückt halten, um Gesang zu trennen.|Reproduce el título y mantén pulsado para separar la voz.|Reproduza o título e mantenha pressionado para separar a voz.|Воспроизведите трек, затем удерживайте для разделения вокала.
+请先播放这首歌曲，再长按使用模型对齐|Play this song, then long-press to align.|曲を再生してから長押しして同期します。|곡을 재생한 뒤 길게 눌러 정렬하세요.|Lisez le titre puis appuyez longuement pour synchroniser.|Titel abspielen, dann gedrückt halten, um abzugleichen.|Reproduce el título y mantén pulsado para sincronizar.|Reproduza o título e mantenha pressionado para sincronizar.|Воспроизведите трек, затем удерживайте для синхронизации.
+输入歌曲信息|Song details|曲情報|곡 정보|Détails du titre|Titeldetails|Datos de la canción|Dados da música|Сведения о треке
+歌曲名称|Song title|曲名|곡 제목|Titre|Titel|Título|Título|Название
+歌手名称|Artist name|アーティスト名|아티스트 이름|Artiste|Künstler|Artista|Artista|Исполнитель
+搜索封面|Search artwork|ジャケットを検索|커버 검색|Rechercher une pochette|Cover suchen|Buscar portada|Buscar capa|Поиск обложки
+搜索歌词|Search lyrics|歌詞を検索|가사 검색|Rechercher les paroles|Liedtext suchen|Buscar letras|Buscar letras|Поиск текста
+正在查找歌词|Searching lyrics|歌詞を検索中|가사 검색 중|Recherche des paroles|Liedtext wird gesucht|Buscando letras|Buscando letras|Поиск текста
+选择匹配版本|Choose a matching version|一致するバージョンを選択|일치하는 버전 선택|Choisir la version|Passende Version wählen|Elegir versión|Escolher versão|Выбрать версию
+保存|Save|保存|저장|Enregistrer|Speichern|Guardar|Salvar|Сохранить
+取消|Cancel|キャンセル|취소|Annuler|Abbrechen|Cancelar|Cancelar|Отмена
+删除|Delete|削除|삭제|Supprimer|Löschen|Eliminar|Excluir|Удалить
+返回|Back|戻る|뒤로|Retour|Zurück|Atrás|Voltar|Назад
+人声分离|Vocal separation|ボーカル分離|보컬 분리|Séparation vocale|Gesangstrennung|Separación vocal|Separação vocal|Разделение вокала
+检查本地文件|Check local files|ローカルファイルを確認|로컬 파일 확인|Vérifier les fichiers locaux|Lokale Dateien prüfen|Comprobar archivos locales|Verificar arquivos locais|Проверить файлы
+检查完成|Check complete|確認完了|확인 완료|Vérification terminée|Prüfung abgeschlossen|Comprobación completa|Verificação concluída|Проверка завершена
+本机推理自检|On-device inference test|端末内推論の自己テスト|기기 내 추론 자체 테스트|Test d’inférence local|Lokaler Inferenztest|Prueba de inferencia local|Teste de inferência local|Тест локального вывода
+SOFA 歌词对齐|SOFA lyric alignment|SOFA 歌詞同期|SOFA 가사 정렬|Synchronisation SOFA|SOFA-Textabgleich|Sincronización SOFA|Sincronização SOFA|Синхронизация SOFA
+模型运行中，结束或暂停后可切换|Model running; switch after finishing or pausing.|モデル実行中です。終了または一時停止後に切り替えられます。|모델 실행 중. 완료 또는 일시 정지 후 전환할 수 있습니다.|Modèle actif ; changez après arrêt ou pause.|Modell läuft; Wechsel nach Ende oder Pause.|Modelo en marcha; cambia al terminar o pausar.|Modelo em execução; troque após terminar ou pausar.|Модель работает; смените после завершения или паузы.
+进行中|In progress|処理中|진행 중|En cours|Läuft|En curso|Em andamento|В процессе
+检查中|Checking|確認中|확인 중|Vérification|Wird geprüft|Comprobando|Verificando|Проверка
+不支持|Unsupported|非対応|지원 안 됨|Non pris en charge|Nicht unterstützt|No compatible|Não suportado|Не поддерживается
+未安装|Not installed|未インストール|설치 안 됨|Non installé|Nicht installiert|No instalado|Não instalado|Не установлено
+校验未通过|Verification failed|検証失敗|검증 실패|Échec de vérification|Prüfung fehlgeschlagen|Verificación fallida|Falha de verificação|Проверка не пройдена
+就绪|Ready|準備完了|준비됨|Prêt|Bereit|Listo|Pronto|Готово
+自检|Test|自己テスト|자체 테스트|Tester|Testen|Probar|Testar|Тест
+自检中|Testing|テスト中|테스트 중|Test en cours|Test läuft|Probando|Testando|Тестирование
+自检通过|Test passed|テスト成功|테스트 통과|Test réussi|Test bestanden|Prueba superada|Teste aprovado|Тест пройден
+自检失败|Test failed|テスト失敗|테스트 실패|Test échoué|Test fehlgeschlagen|Prueba fallida|Teste falhou|Тест не пройден
+本机推理自检通过|On-device inference test passed|端末内推論のテスト成功|기기 내 추론 테스트 통과|Test d’inférence réussi|Lokaler Inferenztest bestanden|Prueba de inferencia superada|Teste de inferência aprovado|Локальный тест пройден
+未找到模型|Model not found|モデルが見つかりません|모델을 찾을 수 없음|Modèle introuvable|Modell nicht gefunden|Modelo no encontrado|Modelo não encontrado|Модель не найдена
+缺少配置|Missing configuration|設定ファイルがありません|구성 파일 누락|Configuration manquante|Konfiguration fehlt|Falta configuración|Falta configuração|Нет конфигурации
+缺少英语词典|Missing English dictionary|英語辞書がありません|영어 사전 누락|Dictionnaire anglais manquant|Englisches Wörterbuch fehlt|Falta diccionario inglés|Falta dicionário inglês|Нет английского словаря
+文件大小不符|File size mismatch|ファイルサイズ不一致|파일 크기 불일치|Taille incorrecte|Dateigröße stimmt nicht|Tamaño incorrecto|Tamanho incorreto|Размер не совпадает
+缺少模型或配置|Missing model or configuration|モデルまたは設定がありません|모델 또는 설정 누락|Modèle ou configuration manquant|Modell/Konfiguration fehlt|Falta modelo o configuración|Falta modelo ou configuração|Нет модели или конфигурации
+版本不匹配|Version mismatch|バージョン不一致|버전 불일치|Version incompatible|Versionskonflikt|Versión incompatible|Versão incompatível|Версия не совпадает
+推理出错，可导出日志|Inference failed; export logs.|推論エラー。ログを出力できます。|추론 오류. 로그를 내보낼 수 있습니다.|Erreur d’inférence ; exportez le journal.|Inferenzfehler; Protokoll exportieren.|Error de inferencia; exporta registros.|Erro de inferência; exporte registros.|Ошибка вывода; экспортируйте журнал.
+中文|Chinese|中国語|중국어|Chinois|Chinesisch|Chino|Chinês|Китайский
+日语|Japanese|日本語|일본어|Japonais|Japanisch|Japonés|Japonês|Японский
+韩语|Korean|韓国語|한국어|Coréen|Koreanisch|Coreano|Coreano|Корейский
+英语|English|英語|영어|Anglais|Englisch|Inglés|Inglês|Английский
+自动识别语言|Detect language|言語を自動判定|언어 자동 감지|Détecter la langue|Sprache erkennen|Detectar idioma|Detectar idioma|Определить язык
+歌词|Lyrics|歌詞|가사|Paroles|Liedtext|Letras|Letra|Текст
+暂无歌词|No lyrics|歌詞がありません|가사 없음|Aucune parole|Kein Liedtext|Sin letras|Sem letra|Нет текста
+歌词加载失败|Couldn't load lyrics|歌詞の読み込みに失敗|가사 로드 실패|Impossible de charger les paroles|Liedtext nicht geladen|Error al cargar letras|Erro ao carregar letra|Не удалось загрузить текст
+重新加载|Reload|再読み込み|다시 로드|Recharger|Neu laden|Recargar|Recarregar|Перезагрузить
+歌词来源|Lyrics source|歌詞の提供元|가사 출처|Source des paroles|Liedtextquelle|Fuente de letras|Fonte da letra|Источник текста
+歌词来源（加载中…）|Lyrics source (loading…)|歌詞の提供元（読み込み中…）|가사 출처(로드 중…)|Source (chargement…)|Quelle (wird geladen…)|Fuente (cargando…)|Fonte (carregando…)|Источник (загрузка…)
+歌词显示方式|Lyrics display|歌詞の表示|가사 표시|Affichage des paroles|Liedtextanzeige|Mostrar letras|Exibir letra|Показ текста
+逐字歌词|Word-synced lyrics|逐語同期歌詞|단어별 가사|Paroles mot à mot|Wortweiser Liedtext|Letras palabra a palabra|Letra palavra a palavra|Пословный текст
+逐行歌词|Line-synced lyrics|行同期歌詞|줄별 가사|Paroles ligne par ligne|Zeilenweiser Liedtext|Letras línea a línea|Letra linha a linha|Построчный текст
+纯音乐|Instrumental|インストゥルメンタル|연주곡|Instrumental|Instrumental|Instrumental|Instrumental|Инструментал
+纯音乐，请欣赏|Instrumental — enjoy the music.|インスト曲をお楽しみください。|연주곡을 감상하세요.|Instrumental — bonne écoute.|Instrumental – viel Spaß beim Hören.|Instrumental: disfruta la música.|Instrumental — aproveite a música.|Инструментал — приятного прослушивания.
+待播清单|Up next|次に再生|다음 재생|À suivre|Als Nächstes|A continuación|A seguir|Далее
+播放队列|Play queue|再生キュー|재생 대기열|File d’attente|Wiedergabewarteschlange|Cola de reproducción|Fila de reprodução|Очередь
+播放列表|Playlist|再生リスト|재생 목록|Liste de lecture|Wiedergabeliste|Lista de reproducción|Lista de reprodução|Плейлист
+更多操作|More|その他の操作|더 보기|Plus|Mehr|Más|Mais|Ещё
+专辑封面|Album artwork|ジャケット|앨범 커버|Pochette|Albumcover|Portada|Capa|Обложка
+显示歌词|Show lyrics|歌詞を表示|가사 표시|Afficher les paroles|Liedtext anzeigen|Mostrar letras|Mostrar letra|Показать текст
+随机播放|Shuffle|シャッフル|셔플|Aléatoire|Zufällig|Aleatorio|Aleatório|Случайно
+单曲循环|Repeat one|1曲リピート|한 곡 반복|Répéter le titre|Titel wiederholen|Repetir uno|Repetir uma|Повтор трека
+列表循环|Repeat all|全曲リピート|전체 반복|Tout répéter|Alles wiederholen|Repetir todo|Repetir tudo|Повтор всех
+循环关闭|Repeat off|リピートなし|반복 끔|Répétition désactivée|Wiederholung aus|Repetición desactivada|Repetição desativada|Повтор выкл.
+歌词时间调节|Lyric timing|歌詞タイミング調整|가사 타이밍 조절|Calage des paroles|Liedtext-Timing|Ajustar tiempo de letras|Ajustar tempo da letra|Время текста
+还原|Reset|リセット|초기화|Réinitialiser|Zurücksetzen|Restablecer|Redefinir|Сбросить
+歌词快了，延后零点二秒|Delay lyrics by 0.2 s|歌詞を0.2秒遅らせる|가사 0.2초 늦추기|Retarder de 0,2 s|Liedtext um 0,2 s verzögern|Retrasar 0,2 s|Atrasar 0,2 s|Задержать на 0,2 с
+歌词慢了，提前零点二秒|Advance lyrics by 0.2 s|歌詞を0.2秒早める|가사 0.2초 앞당기기|Avancer de 0,2 s|Liedtext um 0,2 s vorziehen|Adelantar 0,2 s|Adiantar 0,2 s|Ускорить на 0,2 с
+还原歌词时间|Reset lyric timing|歌詞タイミングをリセット|가사 시간 초기화|Réinitialiser le calage|Liedtext-Timing zurücksetzen|Restablecer tiempo|Redefinir tempo|Сбросить время текста
+只看中文|Chinese only|中国語のみ|중국어만|Chinois seul|Nur Chinesisch|Solo chino|Só chinês|Только китайский
+只看外语|Original language only|外国語のみ|외국어만|Langue originale seule|Nur Originalsprache|Solo idioma original|Só idioma original|Только оригинал
+中外双语|Bilingual|二言語表示|이중 언어|Bilingue|Zweisprachig|Bilingüe|Bilíngue|Двуязычный
+只看罗马音|Romanization only|ローマ字のみ|로마자만|Romanisation seule|Nur Umschrift|Solo romanización|Só romanização|Только транслитерация
+收起播放页|Close player|再生画面を閉じる|재생 화면 닫기|Fermer le lecteur|Player schließen|Cerrar reproductor|Fechar player|Закрыть проигрыватель
+分享|Share|共有|공유|Partager|Teilen|Compartir|Compartilhar|Поделиться
+复制链接|Copy link|リンクをコピー|링크 복사|Copier le lien|Link kopieren|Copiar enlace|Copiar link|Копировать ссылку
+歌词对齐记录|Lyric alignment history|歌詞同期履歴|가사 정렬 기록|Historique de synchronisation|Textabgleich-Verlauf|Historial de sincronización|Histórico de sincronização|История синхронизации
+最近对齐记录|Recent alignments|最近の同期|최근 정렬 기록|Synchronisations récentes|Letzte Abgleiche|Sincronizaciones recientes|Sincronizações recentes|Недавние синхронизации
+刷新日志|Refresh logs|ログを更新|로그 새로 고침|Actualiser|Aktualisieren|Actualizar registros|Atualizar registros|Обновить журналы
+生成完整 JSON 日志|Generate full JSON log|完全なJSONログを生成|전체 JSON 로그 생성|Générer le journal JSON|Vollständiges JSON-Protokoll erstellen|Generar registro JSON|Gerar registro JSON|Создать полный JSON-журнал
+分享 JSON 日志|Share JSON log|JSONログを共有|JSON 로그 공유|Partager le JSON|JSON teilen|Compartir JSON|Compartilhar JSON|Поделиться JSON
+对齐详情|Alignment details|同期の詳細|정렬 세부 정보|Détails de synchronisation|Abgleichdetails|Detalles de sincronización|Detalhes da sincronização|Сведения о синхронизации
+原歌词|Original lyrics|元の歌詞|원본 가사|Paroles originales|Originaltext|Letras originales|Letra original|Исходный текст
+逐字证据|Word evidence|逐語証拠|단어별 근거|Preuves par mot|Wortnachweis|Evidencia por palabra|Evidência por palavra|Подтверждение по словам
+处理中|Processing|処理中|처리 중|Traitement|Verarbeitung|Procesando|Processando|Обработка
+中断|Interrupted|中断|중단|Interrompu|Unterbrochen|Interrumpido|Interrompido|Прервано
+未对齐|Not aligned|未同期|정렬 안 됨|Non synchronisé|Nicht abgeglichen|No sincronizado|Não sincronizado|Не синхронизировано
+尚未处理|Not processed|未処理|미처리|Non traité|Nicht verarbeitet|Sin procesar|Não processado|Не обработано
+已校验|Verified|検証済み|검증됨|Vérifié|Geprüft|Verificado|Verificado|Проверено
+未找到匹配证据|No matching evidence|一致する証拠がありません|일치 근거 없음|Aucune preuve concordante|Kein passender Nachweis|Sin evidencia coincidente|Sem evidência correspondente|Нет подтверждения
+无法判断|Undetermined|判定不能|판단 불가|Indéterminé|Unbestimmt|Indeterminado|Indeterminado|Не определено
+无有效声学路径，无法判断漏字|No valid acoustic path; omissions undetermined.|有効な音響経路がなく、欠落を判定できません。|유효한 음향 경로가 없어 누락을 판단할 수 없습니다.|Aucun chemin acoustique valide ; omissions indéterminées.|Kein gültiger akustischer Pfad; Auslassungen unklar.|Sin trayectoria acústica válida; omisiones indeterminadas.|Sem caminho acústico válido; omissões indeterminadas.|Нет корректного акустического пути; пропуски не определены.
+应用使用与版权协议|Usage & Copyright Agreement|利用・著作権規約|이용 및 저작권 약관|Conditions d’utilisation et droits d’auteur|Nutzungs- & Urheberrechtsvereinbarung|Acuerdo de uso y derechos de autor|Termos de uso e direitos autorais|Условия использования и авторские права
+使用与版权协议|Usage & Copyright Agreement|利用・著作権規約|이용 및 저작권 약관|Conditions d’utilisation et droits d’auteur|Nutzungs- & Urheberrechtsvereinbarung|Acuerdo de uso y derechos de autor|Termos de uso e direitos autorais|Условия использования и авторские права
+应用用途|Purpose|アプリの目的|앱의 용도|Objet|Zweck|Finalidad|Finalidade|Назначение
+应用版权|App copyright|アプリの著作権|앱 저작권|Droits de l’app|App-Urheberrecht|Derechos de la app|Direitos do app|Авторские права приложения
+原创技术版权|Original technology rights|独自技術の著作権|독자 기술 저작권|Droits des technologies originales|Rechte an eigener Technik|Derechos de tecnología original|Direitos da tecnologia original|Права на оригинальную технологию
+本地音乐及模型|Local music & models|ローカル音楽とモデル|로컬 음악 및 모델|Musique locale et modèles|Lokale Musik & Modelle|Música local y modelos|Música local e modelos|Локальная музыка и модели
+设备及数据|Device & data|デバイスとデータ|기기 및 데이터|Appareil et données|Gerät & Daten|Dispositivo y datos|Dispositivo e dados|Устройство и данные
+开源许可|Open-source license|オープンソースライセンス|오픈 소스 라이선스|Licence open source|Open-Source-Lizenz|Licencia de código abierto|Licença de código aberto|Открытая лицензия
+无担保|No warranty|無保証|보증 없음|Sans garantie|Keine Gewährleistung|Sin garantía|Sem garantia|Без гарантий
+同意并继续|Agree & continue|同意して続ける|동의하고 계속|Accepter et continuer|Zustimmen & fortfahren|Aceptar y continuar|Aceitar e continuar|Принять и продолжить
+不同意|Disagree|同意しない|동의하지 않음|Refuser|Ablehnen|No aceptar|Não aceitar|Не принимать
+返回阅读|Read again|読み直す|다시 읽기|Relire|Erneut lesen|Volver a leer|Ler novamente|Читать снова
+需要同意使用与版权协议|Agreement required|規約への同意が必要です|약관 동의 필요|Acceptation requise|Zustimmung erforderlich|Se requiere aceptación|Aceitação necessária|Требуется согласие
+原创技术 · 粗糙的鹿包|Original technology · Clusmy Fawn|独自技術 · 不器用な子鹿|독자 기술 · 서투른 아기 사슴|Technologie originale · Faon maladroit|Eigene Technik · Tollpatschiges Rehkitz|Tecnología original · Cervatillo torpe|Tecnologia original · Cervatinho desajeitado|Оригинальная технология · Неуклюжий оленёнок
+作者主页|Author profile|作者ページ|개발자 프로필|Profil de l’auteur|Autorenprofil|Perfil del autor|Perfil do autor|Профиль автора
+原创著作权声明|Original copyright notice|独自著作権表示|독자 저작권 고지|Mention des droits d’auteur|Urheberrechtshinweis|Aviso de derechos de autor|Aviso de direitos autorais|Уведомление об авторских правах
+查看许可|View license|ライセンスを表示|라이선스 보기|Voir la licence|Lizenz anzeigen|Ver licencia|Ver licença|Лицензия
+自研技术 · 音乐触感反馈|Original technology · Music haptics|独自技術 · 音楽の触覚|독자 기술 · 음악 햅틱|Technologie originale · Haptique musicale|Eigene Technik · Musik-Haptik|Tecnología original · Háptica musical|Tecnologia original · Háptica musical|Оригинальная технология · Музыкальный отклик
+自研技术 · 模型集成与歌词对齐|Original technology · Models & alignment|独自技術 · モデルと歌詞同期|독자 기술 · 모델 및 가사 정렬|Technologie originale · Modèles et synchronisation|Eigene Technik · Modelle und Textabgleich|Tecnología original · Modelos y sincronización|Tecnologia original · Modelos e sincronização|Оригинальная технология · Модели и синхронизация
+自研技术 · 页面与图标动效|Original technology · UI motion|独自技術 · 画面とアイコンの動き|독자 기술 · 화면 및 아이콘 모션|Technologie originale · Animations|Eigene Technik · Oberflächenanimationen|Tecnología original · Animaciones|Tecnologia original · Animações|Оригинальная технология · Анимация интерфейса
+原创实现及新增代码  © 2026 粗糙的鹿包|Original implementation and additions © 2026 Clusmy Fawn|独自実装・追加コード © 2026 不器用な子鹿|독자 구현 및 추가 코드 © 2026 서투른 아기 사슴|Implémentation originale et ajouts © 2026 Faon maladroit|Eigene Implementierung und Ergänzungen © 2026 Tollpatschiges Rehkitz|Implementación original y adiciones © 2026 Cervatillo torpe|Implementação original e adições © 2026 Cervatinho desajeitado|Оригинальная реализация и дополнения © 2026 Неуклюжий оленёнок
+在默认浏览器打开来源|Open source in browser|ブラウザでリンクを開く|기본 브라우저에서 열기|Ouvrir dans le navigateur|Im Browser öffnen|Abrir en navegador|Abrir no navegador|Открыть в браузере
+ · 版权归原权利人| · Rights belong to original holders| · 権利は元の権利者に帰属| · 권리는 원 권리자에게 있음| · Droits aux titulaires originaux| · Rechte bei ursprünglichen Inhabern| · Derechos de los titulares originales| · Direitos dos titulares originais| · Права у исходных владельцев
+没有找到时长和版本相符的歌词；可检查歌手和歌名后重试。|No lyrics matched this duration and version. Check artist and title, then retry.|長さとバージョンが一致する歌詞がありません。曲名と作者を確認して再試行してください。|길이와 버전이 맞는 가사가 없습니다. 곡 제목과 아티스트를 확인하고 다시 시도하세요.|Aucune parole ne correspond à la durée/version. Vérifiez titre et artiste.|Kein Liedtext mit passender Dauer und Version. Titel und Künstler prüfen.|No hay letras de la versión y duración correctas. Revisa artista y título.|Não há letra com versão e duração correspondentes. Confira artista e título.|Текст нужной длительности и версии не найден. Проверьте название и исполнителя.
+歌曲或账号已经变更，请重新打开。|Song or account changed; reopen this page.|曲またはアカウントが変更されました。開き直してください。|곡 또는 계정이 변경되었습니다. 다시 열어 주세요.|Titre ou compte modifié ; rouvrez la page.|Titel oder Konto geändert; Seite erneut öffnen.|Canción o cuenta cambiada; abre de nuevo.|Música ou conta alterada; reabra.|Трек или аккаунт изменились; откройте снова.
+未找到可用的专辑封面，请选择其他版本。|No artwork found; choose another version.|ジャケットが見つかりません。別バージョンを選択してください。|커버를 찾을 수 없습니다. 다른 버전을 선택하세요.|Pochette introuvable ; choisissez une autre version.|Kein Cover gefunden; andere Version wählen.|Sin portada; elige otra versión.|Sem capa; escolha outra versão.|Обложка не найдена; выберите другую версию.
+封面已保存，歌词保持不变|Artwork saved; lyrics unchanged|ジャケットを保存、歌詞は変更なし|커버 저장 완료, 가사 유지|Pochette enregistrée, paroles inchangées|Cover gespeichert; Text unverändert|Portada guardada; letras intactas|Capa salva; letra intacta|Обложка сохранена, текст не изменён
+歌词和封面已保存|Lyrics and artwork saved|歌詞とジャケットを保存|가사와 커버 저장 완료|Paroles et pochette enregistrées|Text und Cover gespeichert|Letras y portada guardadas|Letra e capa salvas|Текст и обложка сохранены
+歌词已保存，保留原封面|Lyrics saved; original artwork kept|歌詞を保存、元のジャケットを維持|가사 저장 완료, 기존 커버 유지|Paroles enregistrées, pochette conservée|Text gespeichert; Cover beibehalten|Letras guardadas; portada conservada|Letra salva; capa mantida|Текст сохранён, обложка прежняя
+导入失败：%@|Import failed: %@|読み込み失敗：%@|가져오기 실패: %@|Échec de l’import : %@|Import fehlgeschlagen: %@|Error al importar: %@|Falha ao importar: %@|Не удалось импортировать: %@
+无法选择文件：%@|Couldn't select file: %@|ファイルを選択できません：%@|파일을 선택할 수 없음: %@|Sélection impossible : %@|Dateiauswahl fehlgeschlagen: %@|No se pudo elegir archivo: %@|Não foi possível escolher arquivo: %@|Не удалось выбрать файл: %@
+保存失败：%@|Save failed: %@|保存失敗：%@|저장 실패: %@|Échec d’enregistrement : %@|Speichern fehlgeschlagen: %@|Error al guardar: %@|Falha ao salvar: %@|Не удалось сохранить: %@
+可把转换后的 ONNX 和配套配置放进 文件 → 我的 iPhone → 触感引擎 → model。自检在本机离线执行，不播放声音；自检通过不等于已验证逐字歌词。|Put converted ONNX models and configurations in Files → On My iPhone → 触感引擎 → model. Self-tests run offline without sound; passing does not verify word-level lyrics.|変換したONNXと設定を「ファイル → このiPhone内 → 触感引擎 → model」に配置できます。テストはオフライン・無音で実行し、成功しても逐語歌詞の検証を意味しません。|변환한 ONNX와 구성 파일을 파일 → 나의 iPhone → 触感引擎 → model에 넣으세요. 자체 테스트는 오프라인 무음으로 실행하며 통과가 단어별 가사 검증을 의미하지 않습니다.|Placez les modèles ONNX et configurations dans Fichiers → Sur mon iPhone → 触感引擎 → model. Test hors ligne sans son ; sa réussite ne valide pas le mot à mot.|Konvertierte ONNX-Modelle und Konfigurationen in Dateien → Auf meinem iPhone → 触感引擎 → model ablegen. Offline-Test ohne Ton; bestanden bedeutet nicht, dass Wortzeiten verifiziert sind.|Coloca ONNX convertidos y configuraciones en Archivos → En mi iPhone → 触感引擎 → model. Prueba sin conexión y sin sonido; superarla no verifica letras palabra a palabra.|Coloque ONNX convertidos e configurações em Arquivos → No meu iPhone → 触感引擎 → model. Teste offline e silencioso; aprovação não valida letras palavra a palavra.|Поместите ONNX и конфигурации в Файлы → На моём iPhone → 触感引擎 → model. Тест без сети и звука; прохождение не подтверждает пословный текст.
+已选中，|Selected, |選択済み、|선택됨, |Sélectionné, |Ausgewählt, |Seleccionado, |Selecionado, |Выбрано, 
+这里仅记录歌词中有证据的发音。未确认不等于一定没唱；若整句未形成有效路径，就标记无法判断。日志仅保存在本机。|Only evidenced pronunciations are recorded here. Unconfirmed does not mean unsung; a line without a valid path is marked undetermined. Logs remain on device.|証拠のある発音のみ記録します。未確認は未歌唱と同義ではありません。有効経路のない行は判定不能。ログは端末内のみ。|근거가 있는 발음만 기록합니다. 미확인은 미가창을 의미하지 않으며 유효 경로가 없는 줄은 판단 불가로 표시합니다. 로그는 기기에만 저장됩니다.|Seules les prononciations étayées sont enregistrées. Non confirmé ne signifie pas non chanté ; sans chemin valide, résultat indéterminé. Journaux locaux.|Nur nachgewiesene Aussprachen werden erfasst. Unbestätigt heißt nicht ungesungen; ohne gültigen Pfad unbestimmt. Protokolle bleiben lokal.|Solo se registran pronunciaciones con evidencia. Sin confirmar no significa no cantado; sin trayectoria válida, indeterminado. Registros locales.|Apenas pronúncias com evidência são registradas. Não confirmado não significa não cantado; sem caminho válido, indeterminado. Registros locais.|Записываются только подтверждённые произношения. Неподтверждённое не значит неспетое; без пути — не определено. Журналы локальны.
+暂无对齐记录，请先进行一次歌词对齐。|No alignment history. Align lyrics first.|同期履歴がありません。先に歌詞を同期してください。|정렬 기록 없음. 먼저 가사를 정렬하세요.|Aucun historique. Synchronisez d’abord les paroles.|Kein Verlauf. Zuerst Liedtext abgleichen.|Sin historial. Sincroniza letras primero.|Sem histórico. Sincronize a letra primeiro.|Нет истории. Сначала синхронизируйте текст.
+无法生成日志，请重试。|Couldn't generate log; try again.|ログ生成に失敗しました。再試行してください。|로그 생성 실패. 다시 시도하세요.|Impossible de générer le journal ; réessayez.|Protokoll fehlgeschlagen; erneut versuchen.|No se pudo generar el registro; reintenta.|Não foi possível gerar registro; tente novamente.|Не удалось создать журнал; повторите.
+只看未通过和待补齐|Show failed and incomplete only|失敗・未完了のみ表示|실패 및 미완료만 보기|Échecs et incomplets seulement|Nur fehlgeschlagene und offene|Solo fallidos e incompletos|Só falhas e incompletos|Только сбои и незавершённые
+本次没有记录到异常行。旧版本日志可能没有逐字证据。|No anomalous lines recorded. Older logs may lack word evidence.|異常行の記録はありません。旧ログには逐語証拠がない場合があります。|이상 줄이 기록되지 않았습니다. 이전 로그에는 단어별 근거가 없을 수 있습니다.|Aucune ligne anormale ; les anciens journaux peuvent manquer de preuves par mot.|Keine auffälligen Zeilen; alte Protokolle können Wortnachweise vermissen lassen.|Sin líneas anómalas; registros antiguos pueden carecer de evidencia.|Sem linhas anômalas; registros antigos podem não ter evidências.|Аномальных строк нет; старые журналы могут не содержать пословных доказательств.
+保留已确认字 · 部分待补齐|Confirmed words kept · incomplete|確認済み文字を保持 · 一部未完了|확인된 단어 유지 · 일부 미완료|Mots confirmés conservés · incomplet|Bestätigte Wörter behalten · unvollständig|Palabras confirmadas · incompleto|Palavras confirmadas · incompleto|Подтверждённые слова сохранены · неполно
+未通过，使用原时间|Failed; original timing used|失敗、元の時刻を使用|실패, 원래 시간 사용|Échec, minutage original|Fehlgeschlagen, Originalzeiten|Falló, tiempo original|Falhou, tempo original|Не пройдено, исходное время
+不符合分析条件|Ineligible for analysis|分析条件を満たさない|분석 조건 미충족|Non analysable|Nicht analysierbar|No apto para análisis|Não elegível para análise|Не подходит для анализа
+复用已保存结果|Reused saved result|保存結果を再利用|저장 결과 재사용|Résultat réutilisé|Gespeichertes Ergebnis verwendet|Resultado reutilizado|Resultado reutilizado|Сохранённый результат использован
+发音有证据|Pronunciation evidenced|発音の証拠あり|발음 근거 있음|Prononciation étayée|Aussprache nachgewiesen|Pronunciación con evidencia|Pronúncia com evidência|Произношение подтверждено
+部分音素缺失|Some phonemes missing|一部音素が欠落|일부 음소 누락|Phonèmes manquants|Einige Phoneme fehlen|Faltan fonemas|Faltam fonemas|Некоторые фонемы отсутствуют
+声学证据不足|Insufficient acoustic evidence|音響証拠不足|음향 근거 부족|Preuve acoustique insuffisante|Unzureichender akustischer Nachweis|Evidencia acústica insuficiente|Evidência acústica insuficiente|Недостаточно акустических доказательств
+句尾截断|Line ending truncated|行末切れ|문장 끝 잘림|Fin de ligne tronquée|Zeilenende abgeschnitten|Fin de línea truncado|Fim da linha truncado|Конец строки обрезан
+局部区间不足240毫秒，转为锚点保底|Under 240 ms; use anchor fallback|240ms未満、アンカーで補完|240ms 미만, 앵커 대체|Moins de 240 ms ; ancres de secours|Unter 240 ms; Anker-Fallback|Menos de 240 ms; usar ancla|Menos de 240 ms; usar âncora|Менее 240 мс; резервная опора
+相邻句已保存边界异常，重新核对|Saved neighboring boundaries anomalous; recheck|隣接行の保存境界異常、再確認|인접 줄 저장 경계 이상, 재확인|Limites adjacentes anormales ; revérifier|Anomale Nachbargrenzen; erneut prüfen|Límites vecinos anómalos; revisar|Limites vizinhos anômalos; revisar|Аномальные соседние границы; перепроверить
+保留有证据字，少数发音待补齐|Evidenced words kept; some pronunciations pending|証拠のある文字を保持、一部発音未完了|근거 있는 단어 유지, 일부 발음 보완 필요|Mots étayés conservés, quelques sons à compléter|Nachgewiesene Wörter behalten, einige Laute offen|Palabras confirmadas, faltan algunos sonidos|Palavras confirmadas, faltam alguns sons|Подтверждённые слова сохранены, часть звуков ожидает
+句首起音偏晚|Late line onset|行頭発音が遅い|문장 시작 발음 지연|Attaque tardive|Verspäteter Zeilenbeginn|Inicio tardío|Início tardio|Позднее начало строки
+发音时长被压缩|Pronunciation duration compressed|発音長が圧縮|발음 길이 압축됨|Durée comprimée|Aussprachedauer komprimiert|Duración comprimida|Duração comprimida|Длительность сжата
+发音词典不支持|Pronunciation not in dictionary|発音辞書非対応|발음 사전 미지원|Prononciation hors dictionnaire|Aussprache nicht im Wörterbuch|Pronunciación no disponible|Pronúncia fora do dicionário|Нет произношения в словаре
+与前后句边界冲突|Conflicting adjacent line boundaries|前後行境界が衝突|인접 줄 경계 충돌|Conflit de limites adjacentes|Konflikt mit Nachbarzeilen|Conflicto con límites vecinos|Conflito com limites vizinhos|Конфликт границ соседних строк
+时间戳未通过校验|Timestamp validation failed|タイムスタンプ検証失敗|타임스탬프 검증 실패|Validation du minutage échouée|Zeitstempelprüfung fehlgeschlagen|Validación temporal fallida|Validação temporal falhou|Проверка меток не пройдена
+人声轨读取失败|Failed to read vocal stem|ボーカルトラック読込失敗|보컬 트랙 읽기 실패|Lecture de voix échouée|Gesangsspur nicht lesbar|Error al leer pista vocal|Falha na leitura vocal|Не удалось прочитать вокальную дорожку
+复用已确认行|Reused confirmed line|確認済み行を再利用|확인된 줄 재사용|Ligne confirmée réutilisée|Bestätigte Zeile wiederverwendet|Línea confirmada reutilizada|Linha confirmada reutilizada|Подтверждённая строка использована
+无原文记录|No original text recorded|原文記録なし|원본 기록 없음|Aucun texte original|Kein Originaltext|Sin texto original|Sem texto original|Нет исходного текста
+最新各字证据汇总|Latest word evidence summary|最新の逐語証拠一覧|최신 단어별 근거 요약|Synthèse des preuves récentes|Neueste Wortnachweise|Resumen de evidencia reciente|Resumo de evidências recentes|Сводка последних доказательств
+声学路径通过（仍需最终时间校验）|Acoustic path passed (timing still needs validation)|音響経路合格（最終時刻検証が必要）|음향 경로 통과(최종 시간 검증 필요)|Chemin acoustique valide (minutage à vérifier)|Akustischer Pfad bestanden (Zeitprüfung noch nötig)|Trayectoria acústica válida (falta validar tiempo)|Caminho acústico válido (falta validar tempo)|Акустический путь пройден (нужна проверка времени)
+声学路径未通过|Acoustic path failed|音響経路失敗|음향 경로 실패|Chemin acoustique échoué|Akustischer Pfad fehlgeschlagen|Trayectoria acústica fallida|Caminho acústico falhou|Акустический путь не пройден
+没有有效路径，无法判断|No valid path; undetermined|有効経路なし、判定不能|유효 경로 없음, 판단 불가|Aucun chemin valide, indéterminé|Kein gültiger Pfad, unbestimmt|Sin trayectoria válida, indeterminado|Sem caminho válido, indeterminado|Нет пути, не определено
+处理结果与补查|Results & follow-up checks|処理結果と追加確認|처리 결과 및 추가 검사|Résultats et contrôles|Ergebnisse & Nachprüfung|Resultados y revisión|Resultados e revisão|Результаты и проверка
+双轨生成已暂停|Stem generation paused|音源分離一時停止中|음원 분리 일시 정지|Séparation suspendue|Spurtrennung pausiert|Separación pausada|Separação pausada|Разделение приостановлено
+等待对齐|Waiting for alignment|同期待ち|정렬 대기|En attente|Wartet auf Abgleich|En espera|Em espera|Ожидание синхронизации
+上次歌词对齐中断|Previous alignment interrupted|前回同期が中断|이전 정렬 중단됨|Synchronisation précédente interrompue|Letzter Abgleich unterbrochen|Sincronización anterior interrumpida|Sincronização anterior interrompida|Предыдущая синхронизация прервана
+歌词对齐暂停，回到前台自动继续|Alignment paused; resumes in foreground|同期一時停止、フォアグラウンドで再開|정렬 일시 정지, 전면에서 자동 계속|Synchronisation suspendue ; reprise au premier plan|Abgleich pausiert; im Vordergrund fortsetzen|Sincronización pausada; continúa en primer plano|Sincronização pausada; retoma em primeiro plano|Синхронизация на паузе; продолжится на переднем плане
+歌词部分对齐|Partially aligned lyrics|歌詞の一部同期済み|가사 부분 정렬|Paroles partiellement synchronisées|Text teilweise abgeglichen|Letras parcialmente sincronizadas|Letra parcialmente sincronizada|Текст частично синхронизирован
+歌词对齐未通过，使用原时间|Alignment failed; original timing used|同期失敗、元の時刻を使用|정렬 실패, 원래 시간 사용|Échec, minutage original|Abgleich fehlgeschlagen; Originalzeit|Falló, tiempo original|Falhou, tempo original|Синхронизация не пройдена; исходное время
+歌词全部对齐|Lyrics fully aligned|全歌詞同期済み|가사 전체 정렬|Paroles entièrement synchronisées|Text vollständig abgeglichen|Letras sincronizadas|Letra sincronizada|Текст полностью синхронизирован
+支持演唱|Singing mode available|歌唱モード利用可能|노래 모드 사용 가능|Mode chant disponible|Gesangsmodus verfügbar|Modo canto disponible|Modo canto disponível|Режим пения доступен
+歌词与触感已对齐|Lyrics & haptics aligned|歌詞と触覚同期済み|가사와 햅틱 정렬 완료|Paroles et haptique synchronisées|Liedtext und Haptik synchron|Letras y háptica sincronizadas|Letra e háptica sincronizadas|Текст и отклик синхронизированы
+本地音乐|Local music|ローカル音楽|로컬 음악|Musique locale|Lokale Musik|Música local|Música local|Локальная музыка
+正在查找本地歌曲|Scanning local songs|ローカル曲を検索中|로컬 곡 검색 중|Recherche des titres locaux|Lokale Titel werden gesucht|Buscando canciones|Buscando músicas|Поиск локальных треков
+刷新本地音乐|Refresh local music|ローカル音楽を更新|로컬 음악 새로 고침|Actualiser la musique|Lokale Musik aktualisieren|Actualizar música|Atualizar música|Обновить музыку
+重命名文件|Rename file|ファイル名を変更|파일 이름 변경|Renommer le fichier|Datei umbenennen|Renombrar archivo|Renomear arquivo|Переименовать файл
+删除文件|Delete file|ファイルを削除|파일 삭제|Supprimer le fichier|Datei löschen|Eliminar archivo|Excluir arquivo|Удалить файл
+管理本地文件|Manage local files|ローカルファイルを管理|로컬 파일 관리|Gérer les fichiers locaux|Lokale Dateien verwalten|Gestionar archivos locales|Gerenciar arquivos locais|Управление файлами
+打开文件目录|Open file directory|ファイルの場所を開く|파일 위치 열기|Ouvrir le dossier|Dateiordner öffnen|Abrir carpeta|Abrir pasta|Открыть папку
+删除歌曲|Delete song|曲を削除|곡 삭제|Supprimer le titre|Titel löschen|Eliminar canción|Excluir música|Удалить трек
+文件名|File name|ファイル名|파일 이름|Nom du fichier|Dateiname|Nombre de archivo|Nome do arquivo|Имя файла
+删除本地歌曲？|Delete local song?|ローカル曲を削除しますか？|로컬 곡을 삭제할까요?|Supprimer le titre local ?|Lokalen Titel löschen?|¿Eliminar canción local?|Excluir música local?|Удалить локальный трек?
+已保存到文件|Saved to Files|ファイルに保存済み|파일에 저장됨|Enregistré dans Fichiers|In Dateien gespeichert|Guardado en Archivos|Salvo em Arquivos|Сохранено в Файлах
+已缓存|Cached|キャッシュ済み|캐시됨|En cache|Zwischengespeichert|En caché|Em cache|В кэше
+已保存到文件，离线播放|Saved to Files, offline playback|ファイルに保存済み、オフライン再生|파일 저장됨, 오프라인 재생|Dans Fichiers, lecture hors ligne|In Dateien, offline abspielbar|En Archivos, sin conexión|Em Arquivos, offline|В Файлах, офлайн
+已缓存，离线播放|Cached, offline playback|キャッシュ済み、オフライン再生|캐시됨, 오프라인 재생|En cache, hors ligne|Im Cache, offline|En caché, sin conexión|Em cache, offline|В кэше, офлайн
+用当前模型补对齐|Complete with current model|現在のモデルで補完|현재 모델로 보완|Compléter avec le modèle actuel|Mit aktuellem Modell ergänzen|Completar con modelo actual|Completar com modelo atual|Дополнить текущей моделью
+用当前模型重新对齐…|Realign with current model…|現在のモデルで再同期…|현재 모델로 다시 정렬…|Resynchroniser avec le modèle actuel…|Mit aktuellem Modell neu abgleichen…|Resincronizar con modelo actual…|Ressincronizar com modelo atual…|Повторить текущей моделью…
+更正对齐语言…|Correct alignment language…|同期言語を修正…|정렬 언어 수정…|Corriger la langue…|Abgleichsprache korrigieren…|Corregir idioma…|Corrigir idioma…|Исправить язык…
+演唱：原唱音量|Singing: original vocal volume|歌唱：原曲ボーカル音量|노래: 원곡 보컬 음량|Chant : volume de la voix originale|Gesang: Originalgesangslautstärke|Canto: volumen de voz original|Canto: volume da voz original|Пение: громкость оригинального вокала
+上滑增加原唱，下滑减弱原唱，伴奏音量不变|Swipe up to raise vocals, down to lower; backing volume stays unchanged.|上にスワイプで原曲歌声を増やし、下で減らします。伴奏音量は変わりません。|위로 밀어 보컬을 높이고 아래로 밀어 낮춥니다. 반주 음량은 그대로입니다.|Glissez vers le haut pour monter la voix, vers le bas pour la baisser ; accompagnement inchangé.|Nach oben wischen: Gesang lauter, nach unten leiser; Begleitung unverändert.|Desliza arriba para subir la voz, abajo para bajarla; acompañamiento intacto.|Deslize para cima para aumentar a voz, para baixo para reduzir; acompanhamento intacto.|Вверх — усилить вокал, вниз — ослабить; фон остаётся прежним.
+自动优选|Automatic|自動選択|자동 선택|Automatique|Automatisch|Automático|Automático|Автоматически
+已选择|Selected|選択済み|선택됨|Sélectionné|Ausgewählt|Seleccionado|Selecionado|Выбрано
+未选择|Not selected|未選択|선택 안 됨|Non sélectionné|Nicht ausgewählt|No seleccionado|Não selecionado|Не выбрано
+无明确漏字|No definite omissions|明確な欠落なし|명확한 누락 없음|Aucune omission certaine|Keine eindeutigen Auslassungen|Sin omisiones claras|Sem omissões claras|Явных пропусков нет
+无已确认发音|No confirmed pronunciations|確認済み発音なし|확인된 발음 없음|Aucune prononciation confirmée|Keine bestätigte Aussprache|Sin pronunciaciones confirmadas|Sem pronúncias confirmadas|Нет подтверждённых произношений
+将音频文件与同名 .lrc 歌词放入「文件 → 我的 iPhone → 触感引擎」；也支持音频文件自带的时间戳歌词。|Place audio and matching .lrc files in Files → On My iPhone → 触感引擎 → 音乐. Embedded timestamped lyrics are supported.|音声と同名.lrcを「ファイル → このiPhone内 → 触感引擎 → 音乐」に配置。埋め込みタイムスタンプ歌詞にも対応。|오디오와 같은 이름의 .lrc를 파일 → 나의 iPhone → 触感引擎 → 音乐에 넣으세요. 내장 타임스탬프 가사도 지원합니다.|Placez audio et .lrc correspondant dans Fichiers → Sur mon iPhone → 触感引擎 → 音乐. Paroles horodatées intégrées prises en charge.|Audio und gleichnamige .lrc in Dateien → Auf meinem iPhone → 触感引擎 → 音乐 ablegen. Eingebettete Zeittexte werden unterstützt.|Coloca audio y .lrc del mismo nombre en Archivos → En mi iPhone → 触感引擎 → 音乐. Se admiten letras sincronizadas incrustadas.|Coloque áudio e .lrc de mesmo nome em Arquivos → No meu iPhone → 触感引擎 → 音乐. Letras sincronizadas internas são suportadas.|Поместите аудио и одноимённый .lrc в Файлы → На моём iPhone → 触感引擎 → 音乐. Поддерживаются встроенные тексты с метками времени.
+封面占位 %lld，长按导入本地歌曲|Cover slot %lld, long-press to import local song|ジャケット枠 %lld、長押しで読み込み|커버 자리 %lld, 길게 눌러 가져오기|Emplacement %lld, appui long pour importer|Coverplatz %lld, lang drücken zum Import|Espacio %lld, mantén pulsado para importar|Espaço %lld, mantenha pressionado para importar|Место обложки %lld, удерживайте для импорта
+音乐目录中有 %lld 个文件暂时不能解码，文件保留。下拉可重新扫描。|%lld files could not be decoded and were kept. Pull down to scan again.|%lld個のファイルをデコードできません。ファイルは保持されます。下に引いて再スキャン。|%lld개 파일을 디코딩하지 못했습니다. 파일은 유지됩니다. 아래로 당겨 다시 스캔하세요.|%lld fichiers non décodés, conservés. Tirez vers le bas pour rescanner.|%lld Dateien nicht dekodiert, bleiben erhalten. Zum erneuten Scannen nach unten ziehen.|%lld archivos no se pudieron decodificar y se conservaron. Desliza abajo para escanear.|%lld arquivos não puderam ser decodificados e foram mantidos. Puxe para baixo para verificar.|Не удалось декодировать %lld файлов; они сохранены. Потяните вниз для повторного сканирования.
+已保存 %lld 行 · 原时间 %lld 行 · %lld 行|Saved %lld · original timing %lld · total %lld|保存 %lld 行 · 元時刻 %lld 行 · 合計 %lld 行|저장 %lld줄 · 원래 시간 %lld줄 · 총 %lld줄|%lld sauvegardées · %lld originales · %lld total|%lld gespeichert · %lld Originalzeiten · %lld gesamt|%lld guardadas · %lld originales · %lld total|%lld salvas · %lld originais · %lld total|Сохранено %lld · исходное время %lld · всего %lld
+共 %lld 行 · %lld 行歌词|%lld of %lld lyric lines|%lld 行 · 全 %lld 行|%lld줄 · 전체 %lld줄|%lld sur %lld lignes|%lld von %lld Zeilen|%lld de %lld líneas|%lld de %lld linhas|%lld из %lld строк
+歌词行 %lld|Lyric line %lld|歌詞行 %lld|가사 줄 %lld|Ligne %lld|Liedtextzeile %lld|Línea %lld|Linha %lld|Строка %lld
+仍待补字：%@|Pending words: %@|補完待ち：%@|보완 대기: %@|Mots à compléter : %@|Offene Wörter: %@|Palabras pendientes: %@|Palavras pendentes: %@|Ожидают дополнения: %@
+未充分确认：%@|Unconfirmed: %@|未十分確認：%@|미확인: %@|Non confirmé : %@|Unbestätigt: %@|Sin confirmar: %@|Não confirmado: %@|Не подтверждено: %@
+词典未匹配：%@|Dictionary unmatched: %@|辞書不一致：%@|사전 불일치: %@|Dictionnaire sans correspondance : %@|Nicht im Wörterbuch: %@|Sin coincidencia en diccionario: %@|Sem correspondência: %@|Нет в словаре: %@
+找到：%@|Found: %@|検出：%@|찾음: %@|Trouvé : %@|Gefunden: %@|Encontrado: %@|Encontrado: %@|Найдено: %@
+无法判断：%@|Undetermined: %@|判定不能：%@|판단 불가: %@|Indéterminé : %@|Unbestimmt: %@|Indeterminado: %@|Indeterminado: %@|Не определено: %@
+切片 %@–%@|Slice %@–%@|区間 %@–%@|구간 %@–%@|Segment %@–%@|Ausschnitt %@–%@|Segmento %@–%@|Segmento %@–%@|Фрагмент %@–%@
+音素证据 %lld/%lld|Phoneme evidence %lld/%lld|音素証拠 %lld/%lld|음소 근거 %lld/%lld|Preuves phonétiques %lld/%lld|Phonemnachweise %lld/%lld|Evidencia fonética %lld/%lld|Evidência fonética %lld/%lld|Фонемы %lld/%lld
+候选位置 %@–%@|Candidate position %@–%@|候補位置 %@–%@|후보 위치 %@–%@|Position candidate %@–%@|Kandidatenposition %@–%@|Posición candidata %@–%@|Posição candidata %@–%@|Кандидат %@–%@
+未匹配音素：%@|Unmatched phonemes: %@|未照合音素：%@|불일치 음소: %@|Phonèmes non associés : %@|Nicht zugeordnete Phoneme: %@|Fonemas no coincidentes: %@|Fonemas não associados: %@|Несопоставленные фонемы: %@
+第 %lld 次声学分析 · %@|Acoustic analysis %lld · %@|第 %lld 回音響分析 · %@|%lld차 음향 분석 · %@|Analyse acoustique %lld · %@|Akustikanalyse %lld · %@|Análisis acústico %lld · %@|Análise acústica %lld · %@|Акустический анализ %lld · %@
+此行未记录发音证据（旧日志、未进入模型或推理中断）。不能判断漏了哪个字。 |No pronunciation evidence on this line (old log, model not reached or interrupted inference). Omissions cannot be determined.|この行に発音証拠なし（旧ログ、モデル未実行、または中断）。欠落文字は判定できません。|이 줄의 발음 근거 없음(이전 로그, 모델 미실행 또는 중단). 누락을 판단할 수 없습니다.|Aucune preuve de prononciation (ancien journal, modèle non atteint ou interrompu). Omissions indéterminées.|Kein Aussprachebeleg (alter Verlauf, Modell nicht erreicht oder unterbrochen). Auslassungen unbestimmt.|Sin evidencia de pronunciación (registro antiguo, modelo no ejecutado o interrupción). Omisiones indeterminadas.|Sem evidência de pronúncia (registro antigo, modelo não executado ou interrompido). Omissões indeterminadas.|Нет доказательств произношения (старый журнал, модель не запущена или прервана). Пропуски не определены.

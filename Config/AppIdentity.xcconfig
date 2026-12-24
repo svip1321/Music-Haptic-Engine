@@ -1,0 +1,6 @@
+// Shared product identity. Do not put signing credentials in this file.
+CODA_APP_NAME = 触感引擎
+CODA_BUNDLE_IDENTIFIER = com.lubao.musichapticspreview
+CODA_DEVELOPMENT_BUNDLE_IDENTIFIER = $(CODA_BUNDLE_IDENTIFIER).dev
+CODA_REPOSITORY =
+CODA_DEVELOPER_NAME = svip1321

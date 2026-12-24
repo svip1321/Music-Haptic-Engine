@@ -1,0 +1,732 @@
+import SwiftUI
+
+/// Shared rhythm for the recommendation page, including its nested song sections.
+enum HomeLayout {
+    static let sectionSpacing = Theme.Spacing.discoverySection
+    static let headerSpacing = Theme.Spacing.component
+    static let headerHeight: CGFloat = 44
+    /// Song sections sit directly under their title, without a rule between them.
+    static let songHeaderHeight: CGFloat = 36
+    static let songHeaderSpacing = Theme.Spacing.tight
+    /// Every home cover shelf matches the radar cards in the first row, on all platforms.
+    static let coverSize: CGFloat = Theme.Layout.cardSize
+    /// Covers share the radar cards' continuous corner radius.
+    static let coverCornerRadius: CGFloat = Theme.Radius.cover
+}
+
+@MainActor
+final class HomeViewModel: ObservableObject {
+    /// Every aggregated platform's charts, on the explore page.
+    static let aggregateToplists = HomeViewModel()
+
+    enum State {
+        case idle, loading, loaded
+        case error(String)
+    }
+
+    typealias RadarPlaylist = NeteaseAPI.RadarPlaylist
+    typealias ToplistPreview = (tracks: [Track], previousRanks: [Int: Int], growthRatios: [Int: Double])
+    private let fetchRadarPlaylists: () async throws -> [RadarPlaylist]
+    private let fetchToplistPreview: (Int) async throws -> ToplistPreview
+    private let toplistAccountScope: @MainActor (MusicProvider) -> String
+    private let refreshGate = PanelRefreshGate()
+    private var authentication: String?
+    private var radarFetchedAt: Date?
+    private var radarAuthentication: String?
+    private var radarRequest: UUID?
+
+    init(fetchRadarPlaylists: @escaping () async throws -> [RadarPlaylist] = { try await NeteaseAPI.radarPlaylists() },
+         fetchToplistPreview: @escaping (Int) async throws -> ToplistPreview = { try await NeteaseAPI.toplistPreviewTracks(id: $0) },
+         toplistAccountScope: @escaping @MainActor (MusicProvider) -> String = HomeViewModel.liveToplistAccountScope) {
+        self.fetchRadarPlaylists = fetchRadarPlaylists
+        self.fetchToplistPreview = fetchToplistPreview
+        self.toplistAccountScope = toplistAccountScope
+    }
+
+    enum Module: Hashable { case features, toplists, albums, artists }
+    @Published private(set) var loadingModules: Set<Module> = [.features, .toplists, .albums, .artists]
+    @Published var state: State = .idle
+    @Published var radarPlaylists: [RadarPlaylist] = []
+    @Published var toplists: [ToplistItem] = []
+    @Published var toplistGrowthRatios: [Int: [Int: Double]] = [:]
+    @Published var toplistPreviousRanks: [Int: [Int: Int]] = [:]
+    @Published var toplistTracks: [Int: [Track]] = [:]
+    @Published var failedToplistIDs: Set<Int> = []
+    private var toplistRequests: [Int: UUID] = [:]
+    private var toplistFetchedAt: [Int: Date] = [:]
+    /// The platform of each chart, when several platforms share the list.
+    @Published private(set) var toplistProviders: [Int: MusicProvider] = [:]
+    @Published private(set) var toplistsByProvider: [MusicProvider: [ToplistItem]] = [:]
+    @Published private(set) var failedToplistProviders: Set<MusicProvider> = []
+    static let homeToplistIDs = [19_723_756, 3_778_678, 3_779_629]
+
+    struct ToplistScope: Hashable {
+        let provider: MusicProvider
+        fileprivate let account: String
+    }
+
+    private struct ExploreChartKey: Hashable {
+        let scope: ToplistScope
+        let id: Int
+    }
+
+    private struct ExploreChartSnapshot {
+        let preview: ToplistPreview
+        let fetchedAt: Date
+    }
+
+    private struct ExploreChartWork {
+        let id: UUID
+        let task: Task<Void, Never>
+    }
+
+    @Published private var toplistScopesByProvider: [MusicProvider: ToplistScope] = [:]
+    @Published private var exploreChartSnapshots: [ExploreChartKey: ExploreChartSnapshot] = [:]
+    @Published private var failedExploreCharts: Set<ExploreChartKey> = []
+    private var exploreChartWork: [ExploreChartKey: ExploreChartWork] = [:]
+
+    private static func liveToplistAccountScope(_ provider: MusicProvider) -> String {
+        let user = AggregateMode.shared.userID(of: provider) ?? "guest"
+        let session = MusicProviderContext.shared.ticket.uuidString
+        let authentication = provider == .netease ? NeteaseClient.shared.authenticationFingerprint ?? "" : ""
+        return "\(session):\(user):\(authentication)"
+    }
+
+    private func toplistScope(_ provider: MusicProvider) -> ToplistScope {
+        .init(provider: provider, account: toplistAccountScope(provider))
+    }
+
+    func toplistIndexIdentity(of providers: [MusicProvider]) -> [ToplistScope] {
+        providers.filter { $0.supports(.toplists) }.map(toplistScope)
+    }
+
+    func scopedToplists(of provider: MusicProvider) -> [ToplistItem]? {
+        guard toplistScopesByProvider[provider] == toplistScope(provider) else { return nil }
+        return toplistsByProvider[provider]
+    }
+
+    func isExploreIndexLoading(of providers: [MusicProvider]) -> Bool {
+        let scopes = toplistIndexIdentity(of: providers)
+        return loadingModules.contains(.toplists)
+            || scopes.contains { toplistScopesByProvider[$0.provider] != $0 }
+    }
+
+    func visibleExploreToplists(of providers: [MusicProvider]) -> [(chart: ToplistItem, provider: MusicProvider)] {
+        let groups = providers.map { provider in
+            (scopedToplists(of: provider) ?? []).map { (chart: $0, provider: provider) }
+        }
+        var seen = Set<Int>()
+        return (0..<(groups.map(\.count).max() ?? 0)).flatMap { index in
+            groups.compactMap { $0.indices.contains(index) ? $0[index] : nil }
+        }.filter { seen.insert($0.chart.id).inserted }
+    }
+
+    func exploreChartPreview(id: Int, provider: MusicProvider) -> ToplistPreview? {
+        exploreChartSnapshots[.init(scope: toplistScope(provider), id: id)]?.preview
+    }
+
+    func exploreChartFailed(id: Int, provider: MusicProvider) -> Bool {
+        failedExploreCharts.contains(.init(scope: toplistScope(provider), id: id))
+    }
+
+    /// Work belongs to the scoped chart, not to the tab cell that can disappear.
+    /// A rapid return joins the original request and never drops warm rows.
+    func loadExploreChartPreview(id: Int, provider: MusicProvider,
+                                 force: Bool = false, now: Date = Date()) async {
+        let key = ExploreChartKey(scope: toplistScope(provider), id: id)
+        if !force, let work = exploreChartWork[key] {
+            await work.task.value
+            return
+        }
+        if !force, let fetchedAt = exploreChartSnapshots[key]?.fetchedAt,
+           now.timeIntervalSince(fetchedAt) >= 0, now.timeIntervalSince(fetchedAt) < 1800 { return }
+
+        let request = UUID()
+        if force { exploreChartWork[key]?.task.cancel() }
+        failedExploreCharts.remove(key)
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { if exploreChartWork[key]?.id == request { exploreChartWork[key] = nil } }
+            do {
+                let preview = try await MusicProviderContext.scope(provider) { try await self.fetchToplistPreview(id) }
+                try Task.checkCancellation()
+                guard exploreChartWork[key]?.id == request, key.scope == toplistScope(provider) else { return }
+                if preview.tracks.isEmpty, let old = exploreChartSnapshots[key], !old.preview.tracks.isEmpty {
+                    // A transient empty response is not a refresh of displayed rows.
+                    // Leave both old ranks and TTL untouched so the next visit can retry.
+                    failedExploreCharts.insert(key)
+                    return
+                }
+                exploreChartSnapshots[key] = .init(preview: preview, fetchedAt: now)
+            } catch {
+                guard !Task.isCancelled, exploreChartWork[key]?.id == request,
+                      key.scope == toplistScope(provider) else { return }
+                failedExploreCharts.insert(key)
+            }
+        }
+        exploreChartWork[key] = .init(id: request, task: task)
+        await task.value
+    }
+
+    let albumPages = HorizontalPageSource<AlbumSummary>(pageSize: 20)
+    @Published var newAlbums: [AlbumSummary] = []
+    @Published var topArtists: [ArtistSummary] = []
+    @Published var dailyFirstCover: String?
+    @Published var refreshError: String?
+    func load(loggedIn: Bool, force: Bool = false) async {
+        let binding = MusicProviderContext.shared.authenticationKey
+        if binding != authentication {
+            authentication = binding; refreshGate.invalidate()
+            dailyFirstCover = nil
+            toplists = []; newAlbums = []; topArtists = []
+            albumPages.replace([], hasMore: false)
+            state = .idle
+            toplistRequests = [:]; toplistFetchedAt = [:]
+            toplistTracks = [:]; toplistPreviousRanks = [:]; toplistGrowthRatios = [:]
+            failedToplistIDs = []
+        }
+        guard let ticket = refreshGate.begin(key: binding ?? "guest", lifetime: 1800, force: force) else {
+            for chart in toplists.prefix(3) { await loadToplistTracks(id: chart.id) }
+            await refreshRadarPlaylists(loggedIn: loggedIn, force: force)
+            await refreshDailyCover(loggedIn: loggedIn, force: force)
+            return
+        }
+        var success = false
+        defer { refreshGate.finish(ticket, success: success) }
+        albumPages.invalidate()
+        loadingModules = [.features, .toplists, .albums, .artists]
+        if toplists.isEmpty && newAlbums.isEmpty { state = .loading }
+
+        let provider = MusicProviderContext.shared.current
+        // Each module commits a complete batch and clears its own skeleton.
+        // Slow modules never hold the rest of the page behind a loading state.
+        @MainActor func acceptContent() -> Bool {
+            !Task.isCancelled && refreshGate.accepts(ticket)
+                && binding == MusicProviderContext.shared.authenticationKey
+        }
+        @MainActor @Sendable func loadCharts() async -> Bool {
+            defer { if refreshGate.isCurrent(ticket) { loadingModules.remove(.toplists) } }
+            guard let charts = try? await NeteaseAPI.toplists(), acceptContent() else { return false }
+            let ordered = Self.leadingFirst(charts)
+            await withTaskGroup(of: Void.self) { group in
+                for chart in ordered.prefix(3) {
+                    group.addTask { await self.loadToplistTracks(id: chart.id, force: force) }
+                }
+            }
+            guard acceptContent() else { return false }
+            toplists = ordered
+            state = .loaded
+            return true
+        }
+        @MainActor @Sendable func loadAlbums() async -> Bool {
+            defer { if refreshGate.isCurrent(ticket) { loadingModules.remove(.albums) } }
+            guard provider.supports(.newAlbums) else { return true }
+            guard let albums = try? await NeteaseAPI.newAlbums(limit: 20), acceptContent() else { return false }
+            newAlbums = albums
+            albumPages.replace(albums, hasMore: albums.count == 20)
+            if !albums.isEmpty { state = .loaded }
+            return true
+        }
+        @MainActor @Sendable func loadArtists() async -> Bool {
+            defer { if refreshGate.isCurrent(ticket) { loadingModules.remove(.artists) } }
+            guard provider.supports(.topArtists) else { return true }
+            guard let artists = try? await NeteaseAPI.topArtists(), acceptContent() else { return false }
+            topArtists = artists.shuffled()
+            return true
+        }
+        @MainActor @Sendable func loadFeatures() async {
+            defer { if refreshGate.isCurrent(ticket) { loadingModules.remove(.features) } }
+            async let daily: Void = refreshDailyCover(loggedIn: loggedIn, force: force)
+            async let radar: Void = refreshRadarPlaylists(loggedIn: loggedIn, force: force)
+            _ = await (daily, radar)
+        }
+        async let chartsTask = loadCharts()
+        async let albumsTask = loadAlbums()
+        async let artistsTask = loadArtists()
+        async let featuresTask: Void = loadFeatures()
+        let (charts, albums, artists) = await (chartsTask, albumsTask, artistsTask)
+        await featuresTask
+        guard refreshGate.accepts(ticket), binding == MusicProviderContext.shared.authenticationKey else { return }
+        success = charts && albums && artists
+        refreshError = success ? nil : HapticL10n.string( "部分推荐刷新失败，请重试")
+        state = toplists.isEmpty && newAlbums.isEmpty ? .error(HapticL10n.string( "网络连接失败")) : .loaded
+    }
+
+    private func refreshDailyCover(loggedIn: Bool, force: Bool) async {
+        guard loggedIn, MusicProviderContext.shared.current.supports(.dailySongs) else { dailyFirstCover = nil; return }
+        let binding = MusicProviderContext.shared.authenticationKey
+        await SidebarResources.daily.load(lifetime: 86_400, key: SidebarResources.dailyPeriod(), force: force) {
+            try await NeteaseAPI.dailyRecommendSongs()
+        }
+        guard !Task.isCancelled, binding == MusicProviderContext.shared.authenticationKey else { return }
+        dailyFirstCover = SidebarResources.daily.value.first?.album.picUrl
+    }
+
+    nonisolated static func leadingFirst(_ charts: [ToplistItem]) -> [ToplistItem] {
+        let leading = homeToplistIDs.compactMap { id in charts.first { $0.id == id } }
+        var seen = Set<Int>()
+        return (leading + charts).filter { seen.insert($0.id).inserted }
+    }
+
+    /// Loads several platforms' charts side by side; a slow or failing one never
+    /// holds back the rest. Not cancelled by the page that asked for it.
+    func loadToplists(of providers: [MusicProvider], force: Bool = false,
+                      fetch: @escaping @MainActor () async throws -> [ToplistItem] = { try await NeteaseAPI.toplists() }) async {
+        await Task {
+            let providers = providers.filter { $0.supports(.toplists) }
+            let scopes = toplistIndexIdentity(of: providers)
+            let key = scopes.map { "\($0.provider.rawValue):\($0.account)" }.joined(separator: "|")
+            guard let ticket = refreshGate.begin(key: key, lifetime: 1800, force: force) else { return }
+            var failed: Set<MusicProvider> = []
+            let retainedScopes = Set(scopes)
+            toplistsByProvider = toplistsByProvider.filter { provider, _ in
+                toplistScopesByProvider[provider].map(retainedScopes.contains) ?? false
+            }
+            toplistScopesByProvider = toplistScopesByProvider.filter { retainedScopes.contains($0.value) }
+            exploreChartSnapshots = exploreChartSnapshots.filter { retainedScopes.contains($0.key.scope) }
+            failedExploreCharts = failedExploreCharts.filter { retainedScopes.contains($0.scope) }
+            for (_, work) in exploreChartWork.filter({ !retainedScopes.contains($0.key.scope) }) {
+                work.task.cancel()
+            }
+            failedToplistProviders = []
+            mixToplists(of: providers)
+            if toplists.isEmpty { loadingModules.insert(.toplists) } else { loadingModules.remove(.toplists) }
+            await withTaskGroup(of: (MusicProvider, [ToplistItem]?).self) { group in
+                for provider in providers {
+                    group.addTask { @MainActor in
+                        (provider, try? await MusicProviderContext.scope(provider) { try await fetch() })
+                    }
+                }
+                for await (provider, charts) in group {
+                    guard refreshGate.accepts(ticket) else { continue }
+                    let scope = toplistScope(provider)
+                    guard scopes.contains(scope) else { failed.insert(provider); continue }
+                    if let charts, !charts.isEmpty || toplistsByProvider[provider]?.isEmpty != false {
+                        toplistsByProvider[provider] = Self.leadingFirst(charts)
+                        toplistScopesByProvider[provider] = scope
+                        mixToplists(of: providers)
+                        if !toplists.isEmpty { loadingModules.remove(.toplists) }
+                    } else {
+                        // Mark cold errors as answered, but keep any same-scope list.
+                        toplistScopesByProvider[provider] = scope
+                        failed.insert(provider)
+                        failedToplistProviders = failed
+                    }
+                }
+            }
+            if refreshGate.isCurrent(ticket) { loadingModules.remove(.toplists) }
+            refreshGate.finish(ticket, success: failed.isEmpty)
+        }.value
+    }
+
+    /// Charts take turns by platform, so every platform appears near the start.
+    private func mixToplists(of providers: [MusicProvider]) {
+        let groups = providers.map { toplistsByProvider[$0] ?? [] }
+        toplistProviders = Dictionary(zip(providers, groups).flatMap { provider, charts in
+            charts.map { ($0.id, provider) }
+        }, uniquingKeysWith: { first, _ in first })
+        toplists = (0..<(groups.map(\.count).max() ?? 0)).flatMap { index in
+            groups.compactMap { $0.indices.contains(index) ? $0[index] : nil }
+        }
+    }
+
+    func reload(loggedIn: Bool) async {
+        await load(loggedIn: loggedIn, force: true)
+    }
+
+    /// Cache previews and request additional charts only as they become visible.
+    func loadToplistTracks(id: Int, force: Bool = false, now: Date = Date()) async {
+        if !force {
+            guard toplistRequests[id] == nil else { return }
+            if let fetchedAt = toplistFetchedAt[id], now.timeIntervalSince(fetchedAt) >= 0,
+               now.timeIntervalSince(fetchedAt) < 1800 { return }
+        }
+        let request = UUID()
+        let binding = MusicProviderContext.shared.authenticationKey
+        toplistRequests[id] = request
+        defer { if toplistRequests[id] == request { toplistRequests[id] = nil } }
+        do {
+            let tracks = try await fetchToplistPreview(id)
+            try Task.checkCancellation()
+            guard toplistRequests[id] == request, binding == MusicProviderContext.shared.authenticationKey else { return }
+            toplistGrowthRatios[id] = tracks.growthRatios
+            toplistPreviousRanks[id] = tracks.previousRanks
+            toplistTracks[id] = tracks.tracks
+            toplistFetchedAt[id] = now
+            failedToplistIDs.remove(id)
+        } catch {
+            if !Task.isCancelled, toplistRequests[id] == request,
+               binding == MusicProviderContext.shared.authenticationKey { failedToplistIDs.insert(id) }
+        }
+    }
+
+    func retryToplistTracks(id: Int) async {
+        failedToplistIDs.remove(id)
+        await loadToplistTracks(id: id, force: true)
+    }
+
+    func refreshRadarPlaylists(loggedIn: Bool, force: Bool = false, now: Date = Date()) async {
+        let authentication = MusicProviderContext.shared.authenticationKey
+        if !loggedIn || radarAuthentication != authentication {
+            radarPlaylists = []
+            radarFetchedAt = nil
+            radarRequest = nil
+            radarAuthentication = authentication
+        }
+        guard loggedIn, MusicProviderContext.shared.current.supports(.radarPlaylists) else { radarPlaylists = []; return }
+        if !force {
+            guard radarRequest == nil else { return }
+            if let fetchedAt = radarFetchedAt,
+               now.timeIntervalSince(fetchedAt) < 300,
+               Calendar.current.isDate(fetchedAt, inSameDayAs: now) { return }
+        }
+        let request = UUID()
+        radarRequest = request
+        defer { if radarRequest == request { radarRequest = nil } }
+        do {
+            let fresh = try await fetchRadarPlaylists()
+            guard !Task.isCancelled, radarRequest == request,
+                  authentication == MusicProviderContext.shared.authenticationKey else { return }
+            // Replace the whole successful snapshot: removals and reordering are source updates too.
+            radarPlaylists = fresh
+            radarFetchedAt = now
+        } catch {
+            // Keep the previous snapshot on transport/schema failure and retry on the next refresh.
+        }
+    }
+
+
+}
+
+struct HomeView: View {
+    var body: some View {
+        AggregateHomeView()
+            .environment(\.denseTrackRows, true)
+    }
+}
+
+/// Card body without its own Button wrapper (for use inside NavigationLink).
+struct CoverCardBody: View {
+    let coverURL: URL?
+    var playlistID: Int?
+    let title: String
+    var subtitle: String?
+    var playCount: Int = 0
+    var size: CGFloat = Theme.Layout.cardSize
+    var cornerRadius: CGFloat = Theme.Radius.cover
+    var reservesTitleSpace = false
+    var badge: MusicProvider?
+    var collectionBadges: [MusicProvider]? = nil
+    var onPlay: (() -> Void)?
+
+    @State private var isHovering = false
+    @Environment(\.flexibleCardWidth) private var flexibleWidth
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            artwork
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(.primary.opacity(0.08), lineWidth: 0.5)
+                )
+                .overlay(alignment: .topTrailing) {
+                    if playCount > 0 {
+                        PlayCountBadge(count: playCount)
+                            .padding(Theme.Spacing.small)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if let collectionBadges {
+                        CoverPlatformMarks(providers: collectionBadges)
+                    } else if let badge {
+                        CoverPlatformMarks(providers: [badge])
+                    }
+                }
+                // The phone animates each card independently. Keep the
+                // decoded image and lightweight overlays as native layers;
+                // do not force a fresh offscreen bitmap under every cover.
+                #if os(macOS)
+                .drawingGroup()
+                #endif
+                .overlay(alignment: .bottomLeading) {
+                    if let onPlay {
+                        PlayOverlayButton(visible: isHovering, action: onPlay)
+                            .padding(Theme.Spacing.small)
+                    }
+                }
+                .appPageElementMotion(.card)
+
+            VStack(alignment:.leading,spacing:Theme.Spacing.small) {
+                Text(title)
+                    .font(Theme.Typography.body.weight(.medium))
+                    .lineLimit(2, reservesSpace: reservesTitleSpace)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(.primary)
+                    .appPageWrappedCardTitle(title,style:.bodyMedium,reservesTitleSpace:reservesTitleSpace)
+                    .frame(maxWidth: flexibleWidth ? .infinity : size, alignment: .leading)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(Theme.Typography.caption)
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: flexibleWidth ? .infinity : size, alignment: .leading)
+                        .appPageCardSubtitle(subtitle,style:.caption)
+                }
+            }
+            .appPageElementMotion(.rowText,pairedText:true,thirdText:subtitle?.isEmpty == false)
+        }
+        .frame(maxWidth: flexibleWidth ? .infinity : size, alignment: .leading)
+        .contentShape(Rectangle())
+        #if os(macOS)
+        .scrollAwareHover { isHovering = $0 }
+        #endif
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        if flexibleWidth {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    PlaylistArtwork(coverURL: coverURL, playlistID: playlistID, animated: false)
+                        .equatable()
+                }
+        } else {
+            PlaylistArtwork(coverURL: coverURL, playlistID: playlistID, animated: false)
+                        .equatable()
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+
+/// Playlist rows with chart position in the trailing duration slot.
+struct HomeToplistsSection: View {
+    @ObservedObject var model: HomeViewModel
+    let providers: [MusicProvider]
+    let contentInset: CGFloat
+    @Environment(\.openDestination) private var openDestination
+    // Read, not observed: playback updates must not rebuild every chart row.
+    private let player = PlayerService.shared
+    private var phoneLayout = PhonePageLayout()
+
+    init(model: HomeViewModel, providers: [MusicProvider], contentInset: CGFloat) {
+        self.model = model
+        self.providers = providers
+        self.contentInset = contentInset
+    }
+
+    @ScaledMetric(relativeTo: .body) private var chartRowHeight: CGFloat = Theme.Layout.denseTrackRowHeight
+
+    /// Chart header followed by the visible preview rows, with no space reserved for hidden songs.
+    private var toplistHeight: CGFloat {
+        let rows = HomeToplistPreview.visibleSongRows
+        return chartRowHeight + HomeToplistPreview.headerGap
+            + chartRowHeight * CGFloat(rows) + CGFloat(max(0, rows - 1))
+    }
+
+    var body: some View {
+        let charts = model.visibleExploreToplists(of: providers)
+        VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
+            NavigationLink(value: Destination.toplists) {
+                HStack(spacing: Theme.Spacing.small) {
+                    Text("排行榜").font(Theme.Typography.sectionTitle.bold())
+                    DisclosureChevron()
+                }
+                .foregroundStyle(.primary)
+                .frame(minHeight: HomeLayout.headerHeight)
+                .appPageElementMotion(.section)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.headerPress)
+            .accessibilityHint("查看全部排行榜")
+            .padding(.horizontal, contentInset)
+            .aboveHorizontalScroller()
+
+            if charts.isEmpty, model.isExploreIndexLoading(of: providers) {
+                MusicLibraryLoadingView(rowsPerColumn: HomeToplistPreview.visibleSongRows,
+                                        scrollsHorizontally: true, showsHorizontalPanel: false,
+                                        horizontalInset: Theme.Layout.trackListInset)
+                    .frame(height: toplistHeight, alignment: .top)
+            } else {
+                GeometryReader { geometry in
+                    // Same column geometry as the home song shelves.
+                    let available = geometry.size.width - 2 * Theme.Layout.trackListInset
+                    let peek: CGFloat = phoneLayout.isEnabled && charts.count > 1 ? 20 : 0
+                    let width = Theme.Layout.songShelfColumnWidth(available: available, peek: peek)
+                    HorizontalPagingScrollView(itemCount: charts.count,
+                                               resetKey: charts.first?.chart.id, pageSize: 3,
+                                               horizontalInset: Theme.Layout.trackListInset,
+                                               spacing: Theme.Spacing.group) { visibleCount in
+                        LazyHStack(alignment: .top, spacing: Theme.Spacing.group) {
+                            ForEach(charts.prefix(visibleCount), id: \.chart.id) { entry in
+                                let chart = entry.chart
+                                let provider = entry.provider
+                                let preview = model.exploreChartPreview(id: chart.id, provider: provider)
+                                HomeToplistPreview(
+                                    chart: chart,
+                                    provider: provider,
+                                    reservedHeight: toplistHeight,
+                                    tracks: preview?.tracks,
+                                    previousRanks: preview?.previousRanks ?? [:],
+                                    growthRatios: preview?.growthRatios ?? [:],
+                                    failed: model.exploreChartFailed(id: chart.id, provider: provider),
+                                    onRetry: { Task { await model.loadExploreChartPreview(id: chart.id, provider: provider, force: true) } },
+                                    onOpen: { openDestination(.playlist(chart.id)) },
+                                    onPlay: { track, tracks in
+                                        player.play(tracks: tracks, source: .playlist(chart.id), startAt: track,
+                                                    context: .playlist(id: chart.id, name: chart.name))
+                                    }
+                                )
+                                .equatable()
+                                .frame(width: width)
+                                .task(id: model.toplistIndexIdentity(of: [provider])) {
+                                    await model.loadExploreChartPreview(id: chart.id, provider: provider)
+                                }
+                            }
+                        }
+                    } placeholder: {
+                        EmptyView()
+                    }
+                }
+                .frame(height: charts.isEmpty ? 0 : toplistHeight)
+            }
+        }
+    }
+}
+
+/// Equatable on its data only: one chart finishing its load must not rebuild
+/// the visible rows of every other chart. The closures act on the same chart id.
+private struct HomeToplistPreview: View, Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.chart.id == rhs.chart.id && lhs.provider == rhs.provider && lhs.chart.name == rhs.chart.name
+            && lhs.chart.coverImgUrl == rhs.chart.coverImgUrl
+            && lhs.chart.updateFrequency == rhs.chart.updateFrequency
+            && lhs.reservedHeight == rhs.reservedHeight && lhs.failed == rhs.failed
+            && lhs.tracks?.map(\.id) == rhs.tracks?.map(\.id)
+            && lhs.previousRanks == rhs.previousRanks && lhs.growthRatios == rhs.growthRatios
+    }
+
+    let chart: ToplistItem
+    /// Shown beside the chart's name when several platforms share the shelf.
+    let provider: MusicProvider?
+    let reservedHeight: CGFloat
+    let tracks: [Track]?
+    let previousRanks: [Int: Int]
+    let growthRatios: [Int: Double]
+    let failed: Bool
+    let onRetry: () -> Void
+    let onOpen: () -> Void
+    let onPlay: (Track, [Track]) -> Void
+
+    static let visibleSongRows = 5
+
+    /// The space between the chart's header row and its songs.
+    static let headerGap: CGFloat = Theme.Spacing.tight
+
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = Theme.Layout.denseTrackRowHeight
+    @ScaledMetric(relativeTo: .body) private var artworkSize: CGFloat = Theme.Layout.denseTrackArtworkSize
+
+    private var subtitle: String {
+        [provider?.name, chart.updateFrequency].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private var contentMinHeight: CGFloat { reservedHeight - rowHeight - Self.headerGap }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The chart header is laid out exactly like a song row.
+            Button(action: onOpen) {
+                HStack(spacing: Theme.Spacing.control) {
+                    CachedAsyncImage(url: chart.coverImgUrl?.resizedImageURL(160), animated: false)
+                        .frame(width: artworkSize, height: artworkSize)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                        .accessibilityHidden(true)
+                        .appPageElementMotion(.rowArtwork)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                        HStack(spacing: Theme.Spacing.tight) {
+                            if let provider {
+                                PlatformMark(provider: provider, size: 16).accessibilityHidden(true)
+                                    .appPageNativePairLine(0,key:"chart-provider:\(provider)")
+                            }
+                            Text(chart.name)
+                                .font(Theme.Typography.trackTitle)
+                                .lineLimit(1)
+                                .appPageNativePairLine(0,key:"chart:\(chart.name)")
+                        }
+                        if !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(Theme.Typography.secondary)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .appPageNativePairLine(1,key:"chart-subtitle:\(subtitle)")
+                        }
+                    }
+                    .appPageElementMotion(.rowText, pairedText: true)
+                    Spacer(minLength: 8)
+                    DisclosureChevron()
+                        .frame(width: TrackRow.chartRankColumnWidth)
+                        .appPageNativeElementMotion("chart-chevron",kind:.button)
+                }
+                .padding(.horizontal, Theme.Layout.trackRowHorizontalInset)
+                .foregroundStyle(.primary)
+                .frame(height: rowHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.rowPress)
+            .padding(.bottom, Self.headerGap)
+            if let tracks, !tracks.isEmpty {
+                LazyVStack(spacing: 1) {
+                    ForEach(Array(tracks.prefix(Self.visibleSongRows).enumerated()), id: \.element.id) { index, track in
+                        TrackRow(track: track, index: index + 1, style: .likedMusic,
+                                 showsLikeButton: false,
+                                 showsAlbumSubtitle: true,
+                                 chartRank: index + 1, previousChartRank: previousRanks[track.id],
+                                 chartGrowthRatio: growthRatios[track.id]) {
+                            onPlay(track, tracks)
+                        }
+                        .accessibilityLabel("第 \(index + 1) 名，\(track.name)，\(track.artistNames)")
+                    }
+                }
+            } else if failed {
+                VStack(spacing: Theme.Spacing.control) {
+                    Text("榜单歌曲加载失败").foregroundStyle(.secondary)
+                    Button("重试", action: onRetry).frame(minHeight: 44).appPageControlMotion()
+                }
+                .frame(maxWidth: .infinity, minHeight: contentMinHeight)
+            } else if tracks != nil {
+                Text("暂无榜单歌曲")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: contentMinHeight)
+            } else {
+                VStack(spacing: 1) {
+                    ForEach(0..<Self.visibleSongRows, id: \.self) { _ in coldRowPlaceholder }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("正在加载榜单歌曲")
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: reservedHeight, alignment: .topLeading)
+    }
+
+    /// Quiet, fixed-height rows. No shimmer, tab motion, or independent scroll.
+    private var coldRowPlaceholder: some View {
+        HStack(spacing: Theme.Spacing.control) {
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
+                .fill(.quaternary.opacity(0.45))
+                .frame(width: artworkSize, height: artworkSize)
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Capsule().fill(.quaternary.opacity(0.48)).frame(width: 112, height: 9)
+                Capsule().fill(.quaternary.opacity(0.36)).frame(width: 72, height: 7)
+            }
+            Spacer(minLength: 0)
+            Capsule().fill(.quaternary.opacity(0.37)).frame(width: 14, height: 8)
+                .frame(width: TrackRow.chartRankColumnWidth)
+        }
+        .padding(.horizontal, Theme.Layout.trackRowHorizontalInset)
+        .frame(height: rowHeight)
+    }
+}

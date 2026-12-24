@@ -1,0 +1,99 @@
+连唱|Connected lines|連続歌唱|이어 부른 줄|Lignes enchaînées|Verbundene Zeilen|Líneas enlazadas|Linhas encadeadas|Связанные строки
+局部补查|Local recheck|局所再確認|국소 재검사|Vérification locale|Lokale Nachprüfung|Revisión local|Revisão local|Локальная перепроверка
+扩窗补查|Extended-window recheck|拡張区間再確認|확장 구간 재검사|Vérification élargie|Erweiterte Nachprüfung|Revisión ampliada|Revisão ampliada|Расширенная перепроверка
+自动邻句补齐|Automatic adjacent-line repair|隣接行の自動補完|인접 줄 자동 보완|Correction automatique des lignes voisines|Automatische Nachbarzeilenkorrektur|Corrección automática de líneas vecinas|Correção automática de linhas vizinhas|Автокоррекция соседних строк
+整句|Full line|行全体|전체 줄|Ligne entière|Ganze Zeile|Línea completa|Linha inteira|Вся строка
+无明确证据|No clear evidence|明確な証拠なし|명확한 근거 없음|Aucune preuve claire|Kein klarer Nachweis|Sin evidencia clara|Sem evidência clara|Нет явных доказательств
+对齐诊断|Alignment diagnostics|同期診断|정렬 진단|Diagnostic de synchronisation|Abgleichdiagnose|Diagnóstico de sincronización|Diagnóstico de sincronização|Диагностика синхронизации
+诊断记录|Diagnostics|診断記録|진단 기록|Diagnostics|Diagnoseprotokolle|Diagnósticos|Diagnósticos|Диагностика
+播放过渡采样、调试记录与登录诊断，仅用于排查问题。|Playback transition samples and diagnostic records, used only for troubleshooting.|再生遷移のサンプルと診断記録は問題調査専用です。|재생 전환 샘플과 진단 기록은 문제 해결에만 사용됩니다.|Échantillons de transition et journaux de diagnostic, uniquement pour le dépannage.|Wiedergabeübergänge und Diagnoseprotokolle nur zur Fehlersuche.|Muestras de transición y registros de diagnóstico, solo para resolver problemas.|Amostras de transição e registros de diagnóstico, apenas para solução de problemas.|Образцы переходов и журналы диагностики только для устранения неполадок.
+diagnostic.outcome.started|开始|Started|開始|시작|Démarré|Gestartet|Iniciado|Iniciado|Начато
+diagnostic.outcome.completed|完成|Completed|完了|완료|Terminé|Abgeschlossen|Completado|Concluído|Завершено
+diagnostic.outcome.skipped|跳过|Skipped|スキップ|건너뜀|Ignoré|Übersprungen|Omitido|Ignorado|Пропущено
+diagnostic.outcome.cancelled|已取消|Cancelled|キャンセル|취소됨|Annulé|Abgebrochen|Cancelado|Cancelado|Отменено
+diagnostic.outcome.failed|失败|Failed|失敗|실패|Échec|Fehlgeschlagen|Fallido|Falhou|Ошибка
+diagnostic.outcome.deferred|已暂缓|Deferred|保留|보류됨|Reporté|Zurückgestellt|Aplazado|Adiado|Отложено
+diagnostic.stage.taskLifecycle|任务状态|Task lifecycle|タスク状態|작업 상태|Cycle de tâche|Aufgabenstatus|Estado de tarea|Estado da tarefa|Состояние задачи
+diagnostic.stage.singingPlaybackCheck|演唱播放检查|Singing playback check|歌唱再生確認|노래 재생 검사|Contrôle de lecture chant|Gesangswiedergabe prüfen|Comprobar reproducción vocal|Verificar reprodução vocal|Проверка вокального воспроизведения
+diagnostic.stage.singingStemWrite|写入演唱分轨|Save singing stems|歌唱トラック保存|노래 분리 트랙 저장|Enregistrer les pistes vocales|Gesangsspuren speichern|Guardar pistas vocales|Salvar faixas vocais|Сохранение вокальных дорожек
+diagnostic.stage.sharedVocalBlocks|共享人声片段|Shared vocal blocks|共有ボーカル区間|공유 보컬 블록|Blocs vocaux partagés|Gemeinsame Gesangsblöcke|Bloques vocales compartidos|Blocos vocais compartilhados|Общие вокальные блоки
+diagnostic.stage.fullVocalTrack|完整人声轨|Full vocal track|全ボーカルトラック|전체 보컬 트랙|Piste vocale complète|Vollständige Gesangsspur|Pista vocal completa|Faixa vocal completa|Полная вокальная дорожка
+diagnostic.stage.connectedBoundary|连唱边界|Connected-line boundary|連続歌唱の境界|이어 부른 줄 경계|Limite des lignes enchaînées|Verbundene Zeilengrenze|Límite de líneas enlazadas|Limite de linhas encadeadas|Граница связанных строк
+diagnostic.stage.anchoredWordRepair|锚点补字|Anchored word repair|アンカーによる語の補完|앵커 기반 단어 보완|Correction de mots ancrée|Ankerbasierte Wortkorrektur|Corrección de palabras con anclaje|Correção de palavras com âncora|Восстановление слов по опоре
+diagnostic.stage.anchoredUniformHighlight|锚点均匀高亮|Anchored uniform highlight|アンカー均等強調|앵커 균등 강조|Surlignage uniforme ancré|Gleichmäßige Anker-Hervorhebung|Resaltado uniforme con anclaje|Destaque uniforme com âncora|Равномерная подсветка по опоре
+diagnostic.stage.partialWordSaved|保存部分字证据|Save partial word evidence|部分的な語の証拠保存|부분 단어 근거 저장|Enregistrer les preuves partielles|Teilwortnachweise speichern|Guardar evidencia parcial|Salvar evidência parcial|Сохранение частичных доказательств
+diagnostic.stage.midpointBoundaryRepair|中点边界修复|Midpoint boundary repair|中点境界の修正|중간점 경계 수정|Correction de limite médiane|Mittelpunktgrenze korrigieren|Corregir límite medio|Corrigir limite médio|Исправление средней границы
+diagnostic.stage.terminalOnsetReview|末尾起音复查|Final onset review|末尾の発音開始再確認|끝부분 발음 시작 재검사|Révision de l’attaque finale|Letzten Einsatz prüfen|Revisar inicio final|Revisar início final|Перепроверка последнего начала
+diagnostic.stage.autoAnchorCompletion|自动锚点补齐|Automatic anchor completion|アンカー自動補完|자동 앵커 보완|Complétion automatique par ancrage|Automatische Ankerergänzung|Compleción automática con anclaje|Complemento automático por âncora|Автодополнение по опоре
+diagnostic.stage.supplementContext|补齐上下文|Completion context|補完コンテキスト|보완 문맥|Contexte de complétion|Ergänzungskontext|Contexto de compleción|Contexto de complemento|Контекст дополнения
+diagnostic.stage.linePreflight|句前检查|Line preflight check|行の事前確認|줄 사전 검사|Contrôle préalable de ligne|Zeilenvorprüfung|Comprobación previa de línea|Verificação prévia de linha|Предварительная проверка строки
+diagnostic.stage.smoothedLyricDisplay|歌词平滑显示|Smoothed lyric display|歌詞の滑らかな表示|부드러운 가사 표시|Affichage fluide des paroles|Geglättete Textanzeige|Visualización fluida de letras|Exibição suave das letras|Плавное отображение текста
+diagnostic.stage.vocalAudioRead|读取人声音频|Read vocal audio|ボーカル音声読み込み|보컬 오디오 읽기|Lire l’audio vocal|Gesangsaudio lesen|Leer audio vocal|Ler áudio vocal|Чтение вокального аудио
+diagnostic.stage.vocalSignalPreparation|人声信号准备|Vocal signal preparation|ボーカル信号準備|보컬 신호 준비|Préparation du signal vocal|Gesangssignal vorbereiten|Preparar señal vocal|Preparar sinal vocal|Подготовка вокального сигнала
+diagnostic.stage.vocalInference|人声推理|Vocal inference|ボーカル推論|보컬 추론|Inférence vocale|Gesangsinferenz|Inferencia vocal|Inferência vocal|Вокальный вывод
+diagnostic.stage.vocalAssembly|拼接人声|Assemble vocals|ボーカル結合|보컬 결합|Assembler les voix|Gesang zusammensetzen|Ensamblar voces|Montar vocais|Сборка вокала
+diagnostic.stage.vocalScratchWrite|写入人声临时文件|Write temporary vocal file|ボーカル一時ファイル保存|보컬 임시 파일 저장|Écrire le fichier vocal temporaire|Temporäre Gesangsdatei schreiben|Escribir archivo vocal temporal|Gravar arquivo vocal temporário|Запись временного файла вокала
+diagnostic.stage.download|下载|Download|ダウンロード|다운로드|Téléchargement|Download|Descarga|Download|Загрузка
+diagnostic.stage.checksum|校验和|Checksum|チェックサム|체크섬|Somme de contrôle|Prüfsumme|Suma de verificación|Soma de verificação|Контрольная сумма
+diagnostic.stage.load|加载|Load|読み込み|불러오기|Chargement|Laden|Carga|Carregamento|Загрузка
+diagnostic.stage.separation|人声分离|Vocal separation|ボーカル分離|보컬 분리|Séparation vocale|Gesangstrennung|Separación vocal|Separação vocal|Разделение вокала
+diagnostic.stage.pronunciation|发音分析|Pronunciation analysis|発音分析|발음 분석|Analyse de prononciation|Ausspracheanalyse|Análisis de pronunciación|Análise de pronúncia|Анализ произношения
+diagnostic.stage.alignment|对齐|Alignment|同期|정렬|Synchronisation|Abgleich|Sincronización|Sincronização|Синхронизация
+diagnostic.stage.timestampValidation|时间戳校验|Timestamp validation|タイムスタンプ検証|타임스탬프 검증|Validation des horodatages|Zeitstempelprüfung|Validación de marcas de tiempo|Validação de marcas de tempo|Проверка временных меток
+diagnostic.stage.fallback|回退|Fallback|フォールバック|대체 처리|Repli|Ersatzverfahren|Alternativa|Alternativa|Резервный вариант
+diagnostic.stage.lineAttempt|整句对齐|Line alignment|行同期|줄 정렬|Synchronisation de ligne|Zeilenabgleich|Sincronización de línea|Sincronização de linha|Синхронизация строки
+diagnostic.stage.headProbe|句首探测|Line onset probe|行頭検出|줄 시작 탐색|Détection du début de ligne|Zeilenbeginn suchen|Detectar inicio de línea|Detectar início de linha|Поиск начала строки
+diagnostic.stage.jointRetry|连唱补查|Connected-line recheck|連続歌唱再確認|이어 부른 줄 재검사|Vérifier les lignes enchaînées|Verbundene Zeilen nachprüfen|Revisar líneas enlazadas|Revisar linhas encadeadas|Перепроверка связанных строк
+diagnostic.stage.boundaryRetry|边界补查|Boundary recheck|境界再確認|경계 재검사|Vérifier les limites|Grenzen nachprüfen|Revisar límites|Revisar limites|Перепроверка границ
+diagnostic.stage.acousticRetry|声学补查|Acoustic recheck|音響再確認|음향 재검사|Vérification acoustique|Akustische Nachprüfung|Revisión acústica|Revisão acústica|Акустическая перепроверка
+diagnostic.stage.existingCalibration|既有校准|Existing calibration|既存補正|기존 보정|Calibrage existant|Vorhandene Kalibrierung|Calibración existente|Calibração existente|Существующая калибровка
+diagnostic.stage.songAlignment|歌曲对齐|Song alignment|曲の同期|곡 정렬|Synchronisation du morceau|Songabgleich|Sincronización de canción|Sincronização da música|Синхронизация песни
+diagnostic.stage.alignmentScratchCleanup|清理对齐临时文件|Clean alignment temporary files|同期一時ファイル削除|정렬 임시 파일 정리|Nettoyer les fichiers temporaires|Temporäre Abgleichdateien löschen|Limpiar archivos temporales|Limpar arquivos temporários|Очистка временных файлов
+diagnostic.stage.taskEnding|结束任务|End task|タスク終了|작업 종료|Terminer la tâche|Aufgabe beenden|Finalizar tarea|Encerrar tarefa|Завершение задачи
+diagnostic.stage.checkpointRead|读取断点|Read checkpoint|チェックポイント読み込み|체크포인트 읽기|Lire le point de reprise|Prüfpunkt lesen|Leer punto de control|Ler ponto de retomada|Чтение контрольной точки
+diagnostic.stage.checkpointWrite|保存断点|Save checkpoint|チェックポイント保存|체크포인트 저장|Enregistrer le point de reprise|Prüfpunkt speichern|Guardar punto de control|Salvar ponto de retomada|Сохранение контрольной точки
+diagnostic.stage.longLineWindow|长句分析区间|Long-line analysis window|長い行の分析区間|긴 줄 분석 구간|Fenêtre d’analyse de ligne longue|Analysefenster für lange Zeilen|Ventana de análisis de línea larga|Janela de análise de linha longa|Окно анализа длинной строки
+diagnostic.stage.sidecarWrite|写入对齐文件|Write alignment sidecar|同期ファイル保存|정렬 파일 저장|Écrire le fichier de synchronisation|Abgleichdatei schreiben|Escribir archivo de sincronización|Gravar arquivo de sincronização|Запись файла синхронизации
+diagnostic.stage.sidecarRead|读取对齐文件|Read alignment sidecar|同期ファイル読み込み|정렬 파일 읽기|Lire le fichier de synchronisation|Abgleichdatei lesen|Leer archivo de sincronización|Ler arquivo de sincronização|Чтение файла синхронизации
+diagnostic.stage.lyricTimingUsed|采用歌词时间戳|Lyric timing used|歌詞タイムスタンプ採用|가사 타임스탬프 사용|Minutage des paroles utilisé|Liedtextzeit verwendet|Tiempo de letra utilizado|Tempo da letra utilizado|Использованные метки текста
+diagnostic.stage.vocalPointStarted|人声点震启动|Vocal pulse started|ボーカルパルス開始|보컬 진동 시작|Impulsion vocale démarrée|Gesangsimpuls gestartet|Pulso vocal iniciado|Pulso vocal iniciado|Запуск вокального импульса
+diagnostic.reason.singingTrial|演唱模式试验|Singing mode trial|歌唱モード試行|노래 모드 시험|Essai du mode chant|Gesangsmodus-Test|Prueba del modo canto|Teste do modo canto|Проверка режима пения
+diagnostic.reason.singingDeckUnavailable|演唱播放器不可用|Singing player unavailable|歌唱プレーヤー利用不可|노래 플레이어 사용 불가|Lecteur de chant indisponible|Gesangsplayer nicht verfügbar|Reproductor de canto no disponible|Reprodutor de canto indisponível|Проигрыватель пения недоступен
+diagnostic.reason.singingRecordingUnavailable|演唱音源不可用|Singing recording unavailable|歌唱音源利用不可|노래 음원 사용 불가|Enregistrement de chant indisponible|Gesangsaufnahme nicht verfügbar|Grabación de canto no disponible|Gravação de canto indisponível|Запись пения недоступна
+diagnostic.reason.singingRecordingUnreadable|演唱音源无法读取|Singing recording unreadable|歌唱音源読み込み不可|노래 음원 읽기 실패|Enregistrement de chant illisible|Gesangsaufnahme nicht lesbar|Grabación de canto ilegible|Gravação de canto ilegível|Не удалось прочитать запись пения
+diagnostic.reason.singingCacheEmpty|演唱缓存为空|Singing cache empty|歌唱キャッシュが空|노래 캐시 비어 있음|Cache de chant vide|Gesangscache leer|Caché de canto vacía|Cache de canto vazio|Кэш пения пуст
+diagnostic.reason.singingNoPairForRecording|没有对应的双轨|No matching stem pair|対応する分離トラックなし|일치하는 분리 트랙 없음|Aucune paire de pistes correspondante|Kein passendes Spurpaar|Sin par de pistas correspondiente|Sem par de faixas correspondente|Нет соответствующей пары дорожек
+diagnostic.reason.singingPairUnreadable|双轨无法读取|Stem pair unreadable|分離トラック読み込み不可|분리 트랙 읽기 실패|Paire de pistes illisible|Spurpaar nicht lesbar|Par de pistas ilegible|Par de faixas ilegível|Не удалось прочитать пару дорожек
+diagnostic.reason.singingDurationMismatch|双轨时长不一致|Stem duration mismatch|分離トラックの長さ不一致|분리 트랙 길이 불일치|Durées des pistes incompatibles|Spurdauer stimmt nicht überein|Duración de pistas incompatible|Duração das faixas incompatível|Длительности дорожек не совпадают
+diagnostic.reason.blankLyric|空白歌词|Blank lyric|空白の歌詞|빈 가사|Parole vide|Leerer Liedtext|Letra vacía|Letra vazia|Пустая строка
+diagnostic.reason.invalidAuthoredTimestamp|原歌词时间戳无效|Invalid original timestamp|元の時刻が無効|원본 타임스탬프 무효|Horodatage original invalide|Ungültiger Originalzeitstempel|Marca de tiempo original no válida|Marca de tempo original inválida|Недействительная исходная метка
+diagnostic.reason.duplicateLyricLineID|歌词行编号重复|Duplicate lyric line ID|歌詞行ID重複|가사 줄 ID 중복|Identifiant de ligne dupliqué|Doppelte Liedtextzeilen-ID|ID de línea duplicado|ID de linha duplicado|Повтор идентификатора строки
+diagnostic.reason.duplicateAuthoredTimestamp|原歌词时间戳重复|Duplicate original timestamp|元の時刻が重複|원본 타임스탬프 중복|Horodatage original dupliqué|Doppelter Originalzeitstempel|Marca de tiempo original duplicada|Marca de tempo original duplicada|Повтор исходной метки
+diagnostic.reason.nonSungMetadata|非演唱元数据|Non-sung metadata|歌唱でないメタデータ|가창 없는 메타데이터|Métadonnées non chantées|Nicht gesungene Metadaten|Metadatos no cantados|Metadados não cantados|Метаданные без пения
+diagnostic.reason.invalidAuthoredWindow|原歌词分析区间无效|Invalid original timing window|元の分析区間が無効|원본 분석 구간 무효|Fenêtre originale invalide|Ungültiges Originalzeitfenster|Ventana original no válida|Janela original inválida|Недействительное исходное окно
+diagnostic.reason.reusedVocalBlocks|复用人声片段|Reused vocal blocks|ボーカル区間を再利用|보컬 블록 재사용|Blocs vocaux réutilisés|Gesangsblöcke wiederverwendet|Bloques vocales reutilizados|Blocos vocais reutilizados|Вокальные блоки использованы повторно
+diagnostic.reason.reusedFullVocalTrack|复用完整人声轨|Reused full vocal stem|全ボーカルトラックを再利用|전체 보컬 트랙 재사용|Piste vocale complète réutilisée|Vollständige Gesangsspur wiederverwendet|Pista vocal completa reutilizada|Faixa vocal completa reutilizada|Полная вокальная дорожка использована повторно
+diagnostic.reason.noCompleteAudio|没有完整音频|No complete audio|完全な音声なし|전체 오디오 없음|Audio complet absent|Kein vollständiges Audio|Sin audio completo|Sem áudio completo|Нет полного аудио
+diagnostic.reason.noLyrics|无歌词|No lyrics|歌詞なし|가사 없음|Aucune parole|Kein Liedtext|Sin letras|Sem letras|Нет текста
+diagnostic.reason.unchanged|没有变化|Unchanged|変更なし|변경 없음|Inchangé|Unverändert|Sin cambios|Sem alterações|Без изменений
+diagnostic.reason.instrumental|纯伴奏|Instrumental|インストゥルメンタル|연주곡|Instrumental|Instrumental|Instrumental|Instrumental|Инструментальная часть
+diagnostic.reason.insufficientSpace|存储空间不足|Insufficient storage|空き容量不足|저장 공간 부족|Stockage insuffisant|Zu wenig Speicherplatz|Almacenamiento insuficiente|Armazenamento insuficiente|Недостаточно места
+diagnostic.reason.network|网络错误|Network error|ネットワークエラー|네트워크 오류|Erreur réseau|Netzwerkfehler|Error de red|Erro de rede|Ошибка сети
+diagnostic.reason.authentication|身份验证失败|Authentication failed|認証失敗|인증 실패|Échec d’authentification|Authentifizierung fehlgeschlagen|Error de autenticación|Falha de autenticação|Ошибка аутентификации
+diagnostic.reason.integrityMismatch|完整性校验不符|Integrity check mismatch|整合性検証不一致|무결성 검증 불일치|Contrôle d’intégrité non conforme|Integritätsprüfung fehlgeschlagen|Verificación de integridad incorrecta|Verificação de integridade incorreta|Ошибка проверки целостности
+diagnostic.reason.incompatibleModel|模型不兼容|Incompatible model|非互換モデル|호환되지 않는 모델|Modèle incompatible|Inkompatibles Modell|Modelo incompatible|Modelo incompatível|Несовместимая модель
+diagnostic.reason.backgroundPaused|转入后台暂停|Paused in background|バックグラウンドで一時停止|백그라운드 일시 정지|Pause en arrière-plan|Im Hintergrund pausiert|Pausa en segundo plano|Pausa em segundo plano|Приостановлено в фоне
+diagnostic.reason.foregroundResumed|回前台继续|Resumed in foreground|フォアグラウンドで再開|포그라운드에서 재개|Reprise au premier plan|Im Vordergrund fortgesetzt|Reanudado en primer plano|Retomado em primeiro plano|Возобновлено на переднем плане
+diagnostic.reason.userStoppedAlignment|用户停止对齐|Alignment stopped by user|ユーザーが同期を停止|사용자가 정렬 중지|Synchronisation arrêtée par l’utilisateur|Abgleich vom Nutzer gestoppt|Sincronización detenida por el usuario|Sincronização interrompida pelo usuário|Синхронизация остановлена пользователем
+diagnostic.reason.backgroundPermissionGranted|已获后台运行许可|Background permission granted|バックグラウンド実行許可|백그라운드 실행 허용|Autorisation d’arrière-plan accordée|Hintergrundausführung erlaubt|Permiso de segundo plano concedido|Permissão de segundo plano concedida|Фоновое выполнение разрешено
+diagnostic.reason.runtime|推理运行错误|Inference runtime error|推論実行エラー|추론 실행 오류|Erreur d’exécution de l’inférence|Inferenz-Laufzeitfehler|Error de ejecución de inferencia|Erro de execução de inferência|Ошибка выполнения вывода
+diagnostic.reason.notStarted|尚未开始|Not started|未開始|시작 전|Non démarré|Nicht begonnen|No iniciado|Não iniciado|Не начато
+diagnostic.reason.noStoredMatch|没有已保存的匹配|No stored match|保存済み一致なし|저장된 일치 없음|Aucune correspondance enregistrée|Keine gespeicherte Übereinstimmung|Sin coincidencia guardada|Sem correspondência salva|Нет сохранённого совпадения
+diagnostic.reason.continuedTaskExpiration|后台继续任务时限到期|Continued task expired|継続タスクの期限切れ|계속 작업 시간 만료|Tâche prolongée expirée|Fortsetzungsaufgabe abgelaufen|Tarea continuada caducada|Tarefa continuada expirada|Время продолженной задачи истекло
+diagnostic.reason.legacyTimeExpiration|后台时限到期|Background time expired|バックグラウンド時間切れ|백그라운드 시간 만료|Temps d’arrière-plan écoulé|Hintergrundzeit abgelaufen|Tiempo en segundo plano agotado|Tempo em segundo plano esgotado|Фоновое время истекло
+diagnostic.reason.leftForeground|离开前台|Left foreground|フォアグラウンドを離れた|포그라운드 벗어남|Sortie du premier plan|Vordergrund verlassen|Salida de primer plano|Saiu do primeiro plano|Выход с переднего плана
+diagnostic.reason.userStoppedForeground|用户停止前台任务|Foreground task stopped by user|ユーザーが実行中のタスクを停止|사용자가 포그라운드 작업 중지|Tâche active arrêtée par l’utilisateur|Vordergrundaufgabe vom Nutzer gestoppt|Tarea de primer plano detenida por usuario|Tarefa em primeiro plano interrompida pelo usuário|Активная задача остановлена пользователем
+diagnostic.reason.invalidSourceLine|原歌词行无效|Invalid source line|元の歌詞行が無効|원본 가사 줄 무효|Ligne source invalide|Ungültige Quellzeile|Línea de origen no válida|Linha de origem inválida|Недействительная исходная строка
+diagnostic.reason.rejectedKoreanTiming|韩语时间校验未通过|Korean timing rejected|韓国語の時刻検証失敗|한국어 시간 검증 실패|Minutage coréen rejeté|Koreanische Zeitprüfung fehlgeschlagen|Tiempo coreano rechazado|Tempo coreano rejeitado|Корейские метки отклонены
+diagnostic.timing.modelPriority|优先模型时间|Model timing preferred|モデル時刻を優先|모델 시간 우선|Minutage du modèle prioritaire|Modellzeit bevorzugt|Tiempo del modelo preferido|Tempo do modelo preferido|Приоритет времени модели
+diagnostic.timing.authoredFallback|回退原时间|Original timing fallback|元の時刻へ戻す|원본 시간 대체|Repli sur le minutage original|Originalzeit als Ersatz|Tiempo original alternativo|Tempo original alternativo|Исходное время как резерв
