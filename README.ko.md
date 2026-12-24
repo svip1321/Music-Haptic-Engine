@@ -1,6 +1,6 @@
 # Music Haptic Engine
 
-[简体中文](README.zh.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md)
+[🇨🇳 简体中文](README.zh.md) · [🇬🇧 English](README.en.md) · [🇯🇵 日本語](README.ja.md) · [🇰🇷 한국어](README.ko.md) · [🇪🇸 Español](README.es.md) · [🇫🇷 Français](README.fr.md)
 
 > 음악을 듣는 데 그치지 않고 느낄 수 있도록.
 >
