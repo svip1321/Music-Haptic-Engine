@@ -1,153 +1,5 @@
 import SwiftUI
 
-/// Product information, updates, project links and notices, shown inline in
-/// Settings. `licensesRoute` is pushed on the hosting stack, which differs per
-/// platform; the disclaimer sheet is hosted on the Form by the caller.
-struct AboutSections<LicensesRoute: Hashable>: View {
-    let licensesRoute: LicensesRoute
-    @Binding var showsDisclaimer: Bool
-    private let info = AppAboutInfo()
-
-    var body: some View {
-        Section {
-            AboutHeader(info: info)
-
-            Group {
-                LabeledContent { Text(info.version) } label: { Label("版本", systemImage: "number") }
-                LabeledContent { Text(info.build) } label: { Label("构建号", systemImage: "hammer") }
-                if let commit = info.commit {
-                    LabeledContent { Text(commit) } label: { Label("提交", systemImage: "arrow.triangle.branch") }
-                }
-                LabeledContent { Text(info.developer) } label: { Label("开发者", systemImage: "person") }
-            }
-            .textSelection(.enabled)
-
-            #if os(macOS)
-            AboutUpdateRows()
-            #endif
-
-            if let url = info.websiteURL {
-                AboutLinkRow(title: "官网", systemImage: "globe", detail: AppAboutInfo.displayAddress(url), url: url)
-            }
-            if let url = info.repositoryURL {
-                AboutLinkRow(title: "GitHub 仓库", systemImage: "chevron.left.forwardslash.chevron.right",
-                             detail: info.repository, url: url)
-            }
-            if let url = info.communityURL {
-                AboutLinkRow(title: "交流群", systemImage: "bubble.left.and.bubble.right", detail: "Telegram", url: url)
-            }
-            if let url = info.issuesURL {
-                AboutLinkRow(title: "问题反馈", systemImage: "exclamationmark.bubble", detail: nil, url: url)
-            }
-            #if os(macOS)
-            if let url = info.releasesURL {
-                AboutLinkRow(title: "版本发布", systemImage: "shippingbox", detail: nil, url: url)
-            }
-            #endif
-
-            NavigationLink(value: licensesRoute) {
-                Label("开源许可与致谢", systemImage: "doc.text")
-            }
-            .pageFormNavigationRow().appPageControlMotion()
-
-            Button {
-                showsDisclaimer = true
-            } label: {
-                Label("查看完整免责声明", systemImage: "exclamationmark.shield")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).appPageControlMotion()
-        } header: {
-            Text("关于")
-        } footer: {
-            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                Text("Music 以 GNU AGPL v3.0 开源，使用并参考了多个开源项目。")
-                Text("Music 是非官方的第三方客户端，与各音乐平台无关。音乐内容与数据均来自当前选择的音乐平台，版权归原权利人所有。")
-            }
-        }
-    }
-}
-
-#if os(macOS)
-private struct AboutUpdateRows: View {
-    @EnvironmentObject private var settings: SettingsManager
-    @ObservedObject private var updater = UpdaterManager.shared
-
-    var body: some View {
-        Toggle(isOn: $settings.autoCheckUpdates) {
-            Label("启动时自动检查更新", systemImage: "clock.arrow.circlepath")
-        }.appPageControlMotion()
-        Button {
-            updater.checkForUpdates()
-        } label: {
-            Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!updater.canCheckForUpdates).appPageControlMotion()
-    }
-}
-#endif
-
-private struct AboutHeader: View {
-    let info: AppAboutInfo
-
-    var body: some View {
-        VStack(spacing: 10) {
-            AppIconImage()
-                .frame(width: 72, height: 72)
-                .accessibilityHidden(true)
-            Text(info.name)
-                .font(.title2.bold())
-            Text("多平台音乐客户端")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Also the sidebar's identity mark.
-struct AppIconImage: View {
-    var cornerRadius: CGFloat = 16
-
-    var body: some View {
-        #if os(macOS)
-        Image(nsImage: NSApp.applicationIconImage)
-            .resizable()
-            .scaledToFit()
-        #else
-        if let icon = Self.primaryIcon {
-            Image(uiImage: icon)
-                .resizable()
-                .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            Image(systemName: "music.note")
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(.tint)
-        }
-        #endif
-    }
-
-    #if os(iOS)
-    private static let primaryIcon: UIImage? = {
-        for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
-            guard let icons = Bundle.main.object(forInfoDictionaryKey: key) as? [String: Any],
-                  let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
-                  let name = (primary["CFBundleIconFiles"] as? [String])?.last,
-                  let image = UIImage(named: name) else { continue }
-            return image
-        }
-        return nil
-    }()
-    #endif
-}
-
 private struct AboutLinkRow: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -177,7 +29,7 @@ private struct AboutLinkRow: View {
     }
 }
 
-/// Coda's own licenses plus the acknowledgement index from ThirdPartyNotices.
+/// Project licenses and genuine upstream acknowledgements.
 struct OpenSourceLicensesView: View {
     private let info = AppAboutInfo()
     private let groups = BundledLegalDocument.thirdPartyNotices.text.map(ThirdPartyNotices.parse) ?? []
@@ -188,7 +40,7 @@ struct OpenSourceLicensesView: View {
         Form {
             Group {
                 Section {
-                    documentRow(.license, title: "Coda", license: "GNU AGPL v3.0")
+                    documentRow(.license, title: "Music Haptic Engine", license: "GNU AGPL v3.0")
                     documentRow(.copying, title: "GNU GPL v3.0", license: "LGPL 引用的通用条款")
                     documentRow(.thirdPartyNotices, title: "第三方声明", license: "完整的引用说明与修改记录")
                 } header: {
@@ -220,9 +72,7 @@ struct OpenSourceLicensesView: View {
         .pageFormStyle()
         .nativeTabBarScrolling()
         .navigationTitle("开源许可与致谢")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .sheet(item: $document) { LegalDocumentSheet(document: $0) }
     }
 
@@ -299,9 +149,7 @@ private struct LegalDocumentSheet: View {
                     .padding()
             }
             .navigationTitle(Text(verbatim: document.rawValue))
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }.appPageControlMotion()
@@ -309,8 +157,5 @@ private struct LegalDocumentSheet: View {
             }
         }
         .appPageDestinationMotion(forceLocal: true)
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 520)
-        #endif
     }
 }

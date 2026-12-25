@@ -1,4 +1,3 @@
-#if os(iOS)
 import AVFoundation
 import CryptoKit
 import Foundation
@@ -54,11 +53,17 @@ final class LocalMusicLibrary: ObservableObject {
         "local-auto-artwork:" + key
     }
 
+    func cachedArtworkAddress(for track:Track) -> String? {
+        guard let cached=covers[track],Date().timeIntervalSince(cached.0)<1800,
+              let address=cached.1 else {return nil}
+        return LocalArtworkStorage.rebased(address)?.absoluteString
+    }
+
     func artwork(for track: Track) async -> String? {
         if let local = await localArtwork(for: track) { return local }
-        guard let key = await ManualLyricsRequest(track:track,account:nil).storageKey(),
+        guard let key = await ManualLyricsRequest(track: track).storageKey(),
               !Task.isCancelled else { return nil }
-        return CloudCoverStorage.existing(Self.automaticArtworkScope(key))?.absoluteString
+        return LocalArtworkStorage.existing(Self.automaticArtworkScope(key))?.absoluteString
     }
 
     private func localArtwork(for track: Track) async -> String? {
@@ -73,8 +78,8 @@ final class LocalMusicLibrary: ObservableObject {
                       let size = try? cover.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                       size > 0, size <= 2 * 1024 * 1024,
                       let data = try? Data(contentsOf: cover),
-                      (try? CloudCoverStorage.load(data)) != nil else { continue }
-                if let stored = try? CloudCoverStorage.write(data, scope: "imported-track:" + String(track.id)) {
+                      (try? LocalArtworkStorage.load(data)) != nil else { continue }
+                if let stored = try? LocalArtworkStorage.write(data, scope: "imported-track:" + String(track.id)) {
                     return stored.absoluteString
                 }
             }
@@ -105,7 +110,7 @@ final class LocalMusicLibrary: ObservableObject {
             CGImageDestinationAddImage(writer, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
             guard CGImageDestinationFinalize(writer) else { return nil }
             let key = "imported-track:\(track.id)"
-            return (try? CloudCoverStorage.write(encoded as Data, scope: key))?.absoluteString
+            return (try? LocalArtworkStorage.write(encoded as Data, scope: key))?.absoluteString
         }.value
     }
 
@@ -179,7 +184,7 @@ final class LocalMusicLibrary: ObservableObject {
                 entries = change.entries
                 if tracks != change.tracks { tracks = change.tracks }
                 if unreadableFileCount != change.unreadable { unreadableFileCount = change.unreadable }
-                if changed { NotificationCenter.default.post(name: .codaStorageFootprintDidChange, object: nil) }
+                if changed { NotificationCenter.default.post(name: .hapticEngineStorageFootprintDidChange, object: nil) }
                 enqueueAutomaticPairing(change.tracks)
             }
         } while refreshAgain
@@ -235,7 +240,7 @@ final class LocalMusicLibrary: ObservableObject {
     }
 
     private func pairAutomatically(_ track:Track) async {
-        let request=ManualLyricsRequest(track:track,account:nil)
+        let request=ManualLyricsRequest(track: track)
         guard let path=track.localRelativePath, let key=await request.storageKey(),
               !Task.isCancelled, entries[path]?.track == track else {return}
         let manualFolder = await DeviceLyricsFolder.shared.read(key,manual:true)
@@ -244,7 +249,7 @@ final class LocalMusicLibrary: ObservableObject {
         let localResponse = manualLyrics == nil ? await lyricsResponse(for:track) : nil
         let cachedLyrics = await DeviceLyricsFolder.shared.read(key)
         let localCover = manualArtwork == nil ? await localArtwork(for:track) : nil
-        let cachedCover=CloudCoverStorage.existing(Self.automaticArtworkScope(key))
+        let cachedCover=LocalArtworkStorage.existing(Self.automaticArtworkScope(key))
         let plan=LocalAutomaticPairingPlan(manualLyrics:manualLyrics != nil,
              localLyrics:localResponse != nil,cachedLyrics:cachedLyrics != nil,
              manualArtwork:manualArtwork != nil,localArtwork:localCover != nil,cachedArtwork:cachedCover != nil)
@@ -271,13 +276,13 @@ final class LocalMusicLibrary: ObservableObject {
            await request.storageKey() == key,
            await ManualLyricsStore.shared.artwork(key) == nil {
             let scope=Self.automaticArtworkScope(key)
-            if (try? CloudCoverStorage.write(jpeg,scope:scope)) != nil {
+            if (try? LocalArtworkStorage.write(jpeg,scope:scope)) != nil {
                 gotArtwork=true
                 NotificationCenter.default.post(name:.localAutomaticArtworkChanged,object:track.id)
             }
         }
         if gotLyrics || gotArtwork {
-            NotificationCenter.default.post(name:.codaStorageFootprintDidChange,object:nil)
+            NotificationCenter.default.post(name:.hapticEngineStorageFootprintDidChange,object:nil)
             await PlayerService.shared.reloadAutomaticLocalMetadata(for:track,lyricsReady:gotLyrics,artworkReady:gotArtwork)
         }
     }
@@ -460,4 +465,3 @@ final class LocalMusicLibrary: ObservableObject {
         return LyricsMatching.qualityScore(response, duration: track.duration, track: track) == nil ? nil : response
     }
 }
-#endif

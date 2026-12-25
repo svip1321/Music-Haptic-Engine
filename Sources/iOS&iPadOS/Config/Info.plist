@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>HapticEnginePlaybackDiagnosticsEnabled</key>
-    <string>$(CODA_PLAYBACK_DIAGNOSTICS_ENABLED)</string>
+    <string>$(MHE_PLAYBACK_DIAGNOSTICS_ENABLED)</string>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <!-- An empty UILaunchScreen opts the app into native full-screen rendering
@@ -43,13 +43,9 @@
          maps keys it knows), so they are declared here and expanded from
          Config/AppIdentity.xcconfig at build time. -->
     <key>HapticEngineReleaseRepository</key>
-    <string>$(CODA_REPOSITORY)</string>
+    <string>$(MHE_REPOSITORY)</string>
     <key>HapticEngineDeveloperName</key>
-    <string>$(CODA_DEVELOPER_NAME)</string>
-    <!-- CarPlay is deliberately absent from this file. UISupportsCarPlay and the
-         CPTemplateApplicationSceneSessionRoleApplication scene declaration are injected
-         into a generated copy of this plist by `make configure-carplay`, because the
-         CarPlay audio entitlement they depend on requires per-app approval from Apple.
-         See Scripts/configure-ios.sh and the CarPlay section of the README. -->
+    <string>$(MHE_DEVELOPER_NAME)</string>
+    
 </dict>
 </plist>

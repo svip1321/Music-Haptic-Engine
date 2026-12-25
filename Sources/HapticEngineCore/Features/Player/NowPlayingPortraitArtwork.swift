@@ -3,7 +3,6 @@
 // 09713edb847a0f0a3515a34f779cc630d4fe5985. See ThirdPartyNotices/MeloX.md.
 import SwiftUI
 
-#if os(iOS)
 /// Portrait artwork backed by the already-loaded cover image.
 struct NowPlayingPortraitArtwork: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,4 +91,3 @@ struct PortraitLyricsEntranceID: Equatable {
     let trackID: Int?
     let prepared: Bool
 }
-#endif

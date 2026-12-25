@@ -1,4 +1,3 @@
-#if os(iOS)
 import AVFoundation
 import Foundation
 import NaturalLanguage
@@ -87,4 +86,3 @@ enum LyricLocalSpeechEvidence {
         return Task.isCancelled ? [] : results
     }
 }
-#endif

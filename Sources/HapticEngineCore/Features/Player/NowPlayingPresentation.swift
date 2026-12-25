@@ -1,6 +1,5 @@
 import SwiftUI
 
-#if os(iOS)
 /// Shared geometry and interaction constants for the iPhone Now Playing
 /// presentation. Keeping these values together makes the relationship between
 /// the drag indicator and the track header explicit and regression-testable.
@@ -266,14 +265,10 @@ private struct NowPlayingLockHandle: View {
         .frame(width: width, height: height)
     }
 }
-#endif
 
-#if os(iOS)
-/// Keep all three slots stable; only the live glyphs translate.
-struct LyricsTouchLockActions<Favorite: View, More: View>: View {
+/// Keep lock and more slots stable; only the live glyphs translate.
+struct LyricsTouchLockActions<More: View>: View {
     @Binding var isLocked: Bool
-    let liked: Bool
-    @ViewBuilder var favorite: () -> Favorite
     @ViewBuilder var more: () -> More
     @Environment(\.nowPlayingLockMotion) private var motion
 
@@ -285,11 +280,6 @@ struct LyricsTouchLockActions<Favorite: View, More: View>: View {
         ZStack(alignment: .trailing) {
             // Keep native Menu and like-button state outside the frame clock.
             more()
-                .opacity(showsActions ? 1 : 0)
-                .allowsHitTesting(showsActions)
-                .accessibilityHidden(!showsActions)
-            favorite()
-                .offset(x: -step)
                 .opacity(showsActions ? 1 : 0)
                 .allowsHitTesting(showsActions)
                 .accessibilityHidden(!showsActions)
@@ -306,13 +296,6 @@ struct LyricsTouchLockActions<Favorite: View, More: View>: View {
                             .opacity(1 - collapse)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
-                        PlayerHeartIcon(liked: liked, size: 22, tint: .white)
-                            .frame(width: side, height: side)
-                            .offset(x: -step * (1 - collapse), y: 2 * collapse)
-                            .scaleEffect(1 - 0.27 * collapse, anchor: .trailing)
-                            .opacity(1 - collapse)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
                     }
                     Button { isLocked.toggle() } label: {
                         LyricsTouchLockGlyph(openness: pose.openness)
@@ -323,15 +306,15 @@ struct LyricsTouchLockActions<Favorite: View, More: View>: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
-                    .offset(x: -2 * step * (1 - collapse))
+                    .offset(x: -step * (1 - collapse))
                     .accessibilityLabel(isLocked ? "解锁歌词触摸" : "锁定歌词触摸")
                     .accessibilityValue(isLocked ? "已锁定" : "未锁定")
                     .accessibilityIdentifier("lyricsTouchLock")
                 }
-                .frame(width: side + 2 * step, height: side, alignment: .trailing)
+                .frame(width: side + step, height: side, alignment: .trailing)
             }
         }
-        .frame(width: side + 2 * step, height: side, alignment: .trailing)
+        .frame(width: side + step, height: side, alignment: .trailing)
     }
 }
 
@@ -366,4 +349,3 @@ private struct LyricsTouchLockGlyph: Shape {
         return path
     }
 }
-#endif

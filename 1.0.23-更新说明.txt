@@ -1,0 +1,10 @@
+Music Haptic Engine 1.0.23（Build 23）候选版
+基线 v1.0.21，保留 1.0.22 分轨专项诊断。
+修复两个真机日志复现的 6 声道 FLAC 分轨拒绝问题，通过真实声道布局下混模型输入；歌词分析共享同一立体声处理。原始文件与正常多声道播放均保持不变，演唱模式切换为前方双轨并平滑回到原始混音。
+主页长按菜单分成「歌曲操作」「使用模型」两个原生分组，直接显示 Kim 生成及逐字对齐，取消二级卡片，保留中断/继续/更正及现有交互逻辑。
+English: Add layout-aware multichannel model input and stereo stem playback, preserve original multichannel playback, flatten the home context menu into Song actions and Use models. Preserve local diagnostics and existing controls. Candidate not published.
+
+本机验证：9 种 Apple 声道布局、2319 项数值检查、实际 44.1kHz 六声道 FLAC 解码返回完整 44100 帧双声道、3 项演唱混音回归通过。用户两首真机歌曲仍待复测。
+
+Xcode Release unsigned BUILD SUCCEEDED；IPA 信息与压缩完整性核验通过。未提交 Git，未发布 GitHub。
+IPA SHA-256: 7edcc2a84ecf2f8935f7123a024d4b82acbb5e89cbcb016cc3f74ce3fac228e8

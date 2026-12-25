@@ -1,8 +1,6 @@
 import Combine
 import SwiftUI
-#if os(iOS)
 import UIKit
-#endif
 
 private struct NowPlayingLyricsPresentedKey: EnvironmentKey {
     static let defaultValue = true
@@ -15,7 +13,6 @@ extension EnvironmentValues {
     }
 }
 
-#if os(iOS)
 import UIKit
 
 struct NowPlayingLyricsInterface {
@@ -44,7 +41,6 @@ extension EnvironmentValues {
         set { self[NowPlayingLyricsInterfaceKey.self] = newValue }
     }
 }
-#endif
 
 /// Playback following uses the MeloX line-position cascade. The native scroll
 /// view still owns browsing, hit testing and accessibility.
@@ -60,46 +56,30 @@ struct AppleMusicLyricsColumn: View {
     @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nowPlayingLyricsPresented) private var isPresented
-    #if os(iOS)
     @Environment(\.nowPlayingLyricsInterface) private var lyricsInterface
     @Environment(\.nowPlayingLyricsInitialFocusPrepared) private var onInitialFocusPrepared
-    #endif
     @Environment(\.nowPlayingFlushPanelEdges) private var flushPanelEdges
     @State private var activeIndex: Int?
     @State private var isUserScrolling = false
     @State private var scrollGeometry = LyricScrollGeometry()
-    #if os(macOS)
-    @State private var movement: DesktopLyricScrollTransition?
-    #else
     @State private var movement: LyricScrollMovement?
-    #endif
     @State private var seekFeedback: LyricSeekFeedback?
-    #if os(iOS)
     @State private var suspendedActiveRows: Set<Int>?
     @State private var foregroundCatchUp: UUID?
     @State private var naturalRewind: UInt?
-    #endif
 
     private var displayedActiveRows: Set<Int> {
-        #if os(iOS)
         if let suspendedActiveRows { return suspendedActiveRows }
-        #endif
         return cursor.activeIndices
     }
 
     private var isWaitingForForegroundCatchUp: Bool {
-        #if os(iOS)
         return suspendedActiveRows != nil
-        #else
-        return false
-        #endif
     }
 
     private func cancelForegroundCatchUp() {
-        #if os(iOS)
         foregroundCatchUp = nil
         suspendedActiveRows = nil
-        #endif
     }
 
     private let anchor = UnitPoint(x: 0.5, y: 0.36)
@@ -109,11 +89,7 @@ struct AppleMusicLyricsColumn: View {
     /// lines vanished at once. Extend it above the visible column instead; the
     /// surrounding clip and content shape keep the extra area inert.
     private var overscan: CGFloat {
-        #if os(macOS)
-        320
-        #else
         0
-        #endif
     }
 
     /// `scrollTo` aligns one unit point of the row with the same point of the
@@ -178,11 +154,7 @@ struct AppleMusicLyricsColumn: View {
                             // Rows only re-render when their own visual inputs
                             // change; a line change touches a handful of rows.
                             .equatable()
-                            #if os(macOS)
-                            .modifier(DesktopLyricScrollPosition(phase: movement?.position(for: index) ?? .idle))
-                            #else
                             .modifier(LyricScrollPosition(index: index, movement: movement, geometry: scrollGeometry))
-                            #endif
                             // Measure outside the follow offset: a frame read
                             // inside it includes the animated displacement, and
                             // the next line change would start from that error.
@@ -212,7 +184,6 @@ struct AppleMusicLyricsColumn: View {
                             )
                         }
                     }
-                    #if os(iOS)
                     .background {
                         // A background receives only unclaimed taps, which
                         // toggle the controls. Lyric buttons only seek.
@@ -226,12 +197,7 @@ struct AppleMusicLyricsColumn: View {
                             LyricsInterfaceScrollObserver(interface: lyricsInterface)
                         }
                     }
-                    #endif
                 }
-                #if os(macOS)
-                .scrollClipDisabled()
-                .padding(.top, -overscan)
-                #endif
                 .coordinateSpace(name: "appleMusicLyricViewport")
                 // Scroll masks only affect drawing. Keep offscreen lyric-row
                 // buttons from receiving taps outside the visible column.
@@ -242,26 +208,20 @@ struct AppleMusicLyricsColumn: View {
                     lyricsViewportMask(height: viewport.size.height)
                 }
                 .task(id: movement?.id) {
-                    #if os(macOS)
-                    await runDesktopMovement(proxy: proxy, height: viewport.size.height)
-                    #else
                     // A revised lazy height can end the native scroll short of
                     // the destination; never leave rows displaced afterwards.
                     guard let current = movement else { return }
                     do { try await Task.sleep(for: .seconds(current.duration + 0.4)) } catch { return }
                     if movement?.id == current.id { movement = nil }
-                    #endif
                 }
                 .onPreferenceChange(LyricsScrollOffset.self) { offset in
                     scrollGeometry.offset = offset
-                    #if os(iOS)
                     if let movement {
                         scrollGeometry.movingOffset = offset
                         if let offset, movement.hasArrived(at: offset) {
                             self.movement = nil
                         }
                     }
-                    #endif
                 }
                 .task(id: seekFeedback?.id) {
                     guard let feedback = seekFeedback else { return }
@@ -285,8 +245,7 @@ struct AppleMusicLyricsColumn: View {
                     guard seekFeedback?.id == feedback.id else { return }
                     seekFeedback = nil
                 }
-                #if os(iOS)
-                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
                     foregroundCatchUp = nil
                     guard isPresented, !isUserScrolling else {
                         suspendedActiveRows = nil
@@ -318,8 +277,6 @@ struct AppleMusicLyricsColumn: View {
                     follow(target, proxy: proxy, height: viewport.size.height,
                            animated: !reduceMotion, isBrowsingReturn: true)
                 }
-                #endif
-                #if os(iOS)
                 .task(id: naturalRewind) {
                     guard let revision = naturalRewind else { return }
                     do { try await Task.sleep(for: .milliseconds(440)) } catch { return }
@@ -331,21 +288,16 @@ struct AppleMusicLyricsColumn: View {
                         follow(index, proxy: proxy, height: viewport.size.height, animated: !reduceMotion)
                     }
                 }
-                #endif
                 .onChange(of: isUserScrolling) { browsing in
                     if browsing {
-                        #if os(iOS)
                         naturalRewind = nil
-                        #endif
                         cancelForegroundCatchUp()
                         seekFeedback = nil
                         movement = nil
                     }
                 }
                 .onDisappear {
-                    #if os(iOS)
                     naturalRewind = nil
-                    #endif
                     cancelForegroundCatchUp()
                     seekFeedback = nil
                     movement = nil
@@ -369,14 +321,11 @@ struct AppleMusicLyricsColumn: View {
                     // Wait for the scroll view to lay out before restoring position.
                     DispatchQueue.main.async {
                         follow(cursor.activeIndex, proxy: proxy, height: viewport.size.height, animated: false)
-                        #if os(iOS)
                         DispatchQueue.main.async { onInitialFocusPrepared?() }
-                        #endif
                     }
                 }
                 .onChange(of: cursor.activeIndex) { index in
                     guard isPresented, !isWaitingForForegroundCatchUp else { return }
-                    #if os(iOS)
                     if followNaturalRepeat(proxy, height: viewport.size.height) { return }
                     if naturalRewind != nil {
                         // Asset loading and seek completion can resync the clock.
@@ -384,7 +333,6 @@ struct AppleMusicLyricsColumn: View {
                         guard cursor.explicitSeekRevision == cursor.seekRevision else { return }
                         naturalRewind = nil
                     }
-                    #endif
                     // A seek publishes its new line together with a revision:
                     // restore the position instead of animating across the song.
                     let seeked = scrollGeometry.handledRevision.map { $0 != cursor.seekRevision } ?? false
@@ -406,7 +354,6 @@ struct AppleMusicLyricsColumn: View {
                 }
                 .onChange(of: cursor.seekRevision) { _ in
                     guard !isWaitingForForegroundCatchUp else { return }
-                    #if os(iOS)
                     if followNaturalRepeat(proxy, height: viewport.size.height) ||
                         (cursor.naturalRepeatRevision == cursor.seekRevision &&
                          scrollGeometry.handledNaturalRepeat == cursor.seekRevision) { return }
@@ -416,7 +363,6 @@ struct AppleMusicLyricsColumn: View {
                         guard cursor.explicitSeekRevision == cursor.seekRevision else { return }
                         naturalRewind = nil
                     }
-                    #endif
                     scrollGeometry.handledRevision = cursor.seekRevision
                     if let feedback = seekFeedback,
                        feedback.revision == cursor.seekRevision || feedback.index == cursor.activeIndex { return }
@@ -428,27 +374,12 @@ struct AppleMusicLyricsColumn: View {
                     follow(cursor.activeIndex, proxy: proxy, height: viewport.size.height, animated: false)
                 }
                 .onChange(of: lyrics) { _ in
-                    #if os(iOS)
                     naturalRewind = nil
-                    #endif
                     guard !isWaitingForForegroundCatchUp else { return }
                     cancelForegroundCatchUp()
                     seekFeedback = nil
                     follow(cursor.activeIndex, proxy: proxy, height: viewport.size.height, animated: false)
                 }
-                #if os(macOS)
-                .task(id: viewport.size) {
-                    // Live resize can deliver a new size each frame. Only the
-                    // final layout needs to restore the current lyric's anchor.
-                    do {
-                        try await Task.sleep(nanoseconds: 120_000_000)
-                    } catch {
-                        return
-                    }
-                    guard !Task.isCancelled, !isUserScrolling else { return }
-                    follow(activeIndex, proxy: proxy, height: viewport.size.height, animated: false)
-                }
-                #else
                 .onChange(of: viewport.size) { _ in
                     DispatchQueue.main.async {
                         if !isUserScrolling, !isWaitingForForegroundCatchUp, naturalRewind == nil {
@@ -456,7 +387,6 @@ struct AppleMusicLyricsColumn: View {
                         }
                     }
                 }
-                #endif
                 .lyricsScrollTracking(isUserScrolling: $isUserScrolling) {
                     follow(cursor.activeIndex, proxy: proxy, height: viewport.size.height, animated: true, isBrowsingReturn: true)
                 }
@@ -464,7 +394,6 @@ struct AppleMusicLyricsColumn: View {
         }
     }
 
-    #if os(iOS)
     private func followNaturalRepeat(_ proxy: ScrollViewProxy, height: CGFloat) -> Bool {
         let revision = cursor.seekRevision
         guard cursor.naturalRepeatRevision == revision else { return false }
@@ -486,14 +415,9 @@ struct AppleMusicLyricsColumn: View {
         scroll(proxy, to: 0, height: height, transaction: transaction, settleUnmeasured: false)
         return true
     }
-    #endif
 
     private func lyricsViewportMask(height: CGFloat) -> some View {
-        #if os(iOS)
         let overlay = lyricsInterface.map { $0.isVisible ? $0.bottomOverlayHeight : 0 } ?? 0
-        #else
-        let overlay: CGFloat = 0
-        #endif
         let bottom = min(1, max(0.12, (height - overlay) / max(height, 1)))
         return LinearGradient(stops: [
             .init(color: .clear, location: 0),
@@ -514,11 +438,7 @@ struct AppleMusicLyricsColumn: View {
             activeIndex = nil
             movement = nil
             if !lyrics.lines.isEmpty {
-                #if os(iOS)
                 let shouldAnimatePreludeReturn = animated && isBrowsingReturn && !reduceMotion
-                #else
-                let shouldAnimatePreludeReturn = false
-                #endif
                 var transaction = Transaction(animation: shouldAnimatePreludeReturn ? .easeInOut(duration: 0.35) : nil)
                 transaction.disablesAnimations = !shouldAnimatePreludeReturn
                 withTransaction(transaction) {
@@ -533,21 +453,6 @@ struct AppleMusicLyricsColumn: View {
         let remaining = !isManualSeek && lyrics.lines.indices.contains(next)
             ? cursor.timeUntilFocus(at: lyrics.lines[next].time) : nil
         let hasTime = remaining.map { $0 >= 0.12 } ?? true
-        #if os(macOS)
-        let nextMovement = allowsMotion && hasTime
-            ? makeDesktopMovement(to: index, from: previous, height: height, remaining: remaining,
-                                  forced: isManualSeek || isBrowsingReturn)
-            : nil
-        activeIndex = index
-        movement = nextMovement
-        if nextMovement != nil { return }
-        var transaction = Transaction(animation: nil)
-        if allowsMotion {
-            transaction.animation = .easeInOut(duration: min(0.35, max(0.10, remaining ?? 0.35)))
-        } else {
-            transaction.disablesAnimations = true
-        }
-        #else
         let nextMovement = allowsMotion && hasTime
             ? makeMovement(to: index, from: previous, height: height, remaining: remaining,
                            forced: isManualSeek || isBrowsingReturn)
@@ -565,69 +470,14 @@ struct AppleMusicLyricsColumn: View {
         activeIndex = index
         if nextMovement != nil { scrollGeometry.movingOffset = scrollGeometry.offset }
         movement = nextMovement
-        #endif
         scroll(proxy, to: index, height: height, transaction: transaction,
                settleUnmeasured: !(animated && isBrowsingReturn))
     }
 
     private var isDesktopAnimating: Bool {
-        #if os(macOS)
-        return movement != nil
-        #else
         return false
-        #endif
     }
 
-    #if os(macOS)
-    private func makeDesktopMovement(
-        to index: Int, from previous: Int?, height: CGFloat, remaining: TimeInterval?, forced: Bool
-    ) -> DesktopLyricScrollTransition? {
-        guard height > 0, let offset = scrollGeometry.offset, let target = scrollGeometry.frames[index] else {
-            return nil
-        }
-        let distance = target.minY + offset - (height - target.height) * anchor.y
-        guard abs(distance) >= 1, abs(distance) < height * 0.75 else { return nil }
-        return DesktopLyricScrollTransition(
-            targetIndex: index, originIndex: previous, originOffset: offset, frames: scrollGeometry.frames,
-            viewportHeight: height, timedWordGap: timedWordGap(from: previous, to: index, forced: forced),
-            maximumDuration: remaining.map { $0 * 0.8 }, carrying: movement
-        )
-    }
-
-    private func runDesktopMovement(proxy: ScrollViewProxy, height: CGFloat) async {
-        guard var current = movement, current.startedAt == nil else { return }
-        let index = current.targetIndex
-        guard lyrics.lines.indices.contains(index) else { return }
-        // Install the preparation phase before issuing the one-way scroll
-        // request. The visual effect keeps each row at its current screen Y.
-        await Task.yield()
-        guard !Task.isCancelled, movement?.id == current.id else { return }
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        scroll(proxy, to: index, height: height, transaction: transaction)
-        do {
-            for _ in 0..<12 {
-                try await Task.sleep(for: .milliseconds(8))
-                guard movement?.id == current.id else { return }
-                if let offset = scrollGeometry.offset, let frame = scrollGeometry.frames[index],
-                   abs(frame.minY + offset - (height - frame.height) * anchor.y) <= 1 {
-                    break
-                }
-            }
-            guard let offset = scrollGeometry.offset else {
-                withTransaction(transaction) { movement = nil }
-                return
-            }
-            // If the lazy stack revised its estimated heights, settle at
-            // the measured positions instead of dropping the prepared offset.
-            current.start(at: .now, frames: scrollGeometry.frames, scrollOffset: offset, viewportHeight: height)
-            withTransaction(transaction) { movement = current }
-            try await Task.sleep(for: .seconds(current.duration + 0.05))
-        } catch { return }
-        guard !Task.isCancelled, movement?.id == current.id else { return }
-        withTransaction(transaction) { movement = nil }
-    }
-    #else
     private func makeMovement(
         to index: Int, from previous: Int?, height: CGFloat, remaining: TimeInterval?, forced: Bool
     ) -> LyricScrollMovement? {
@@ -664,7 +514,6 @@ struct AppleMusicLyricsColumn: View {
             movement?.offset(for: row, scrollOffset: offset) ?? 0
         }
     }
-    #endif
 
     private func timedWordGap(from previous: Int?, to index: Int, forced: Bool) -> TimeInterval? {
         guard !forced, let previous, let timeline = lyrics.timeline,
@@ -688,13 +537,10 @@ private final class LyricScrollGeometry: ObservableObject {
     var followedIndex: Int?
     var handledRevision: UInt?
     var offset: CGFloat?
-    #if os(iOS)
     var handledNaturalRepeat: UInt?
     @Published var movingOffset: CGFloat?
-    #endif
 }
 
-#if os(iOS)
 private struct LyricScrollMovement {
     let id = UUID()
     let duration: TimeInterval
@@ -787,7 +633,6 @@ private struct LyricScrollPosition: ViewModifier {
             .animation(nil, value: offset)
     }
 }
-#endif
 
 private struct LyricSeekFeedback {
     let id = UUID()
@@ -795,7 +640,6 @@ private struct LyricSeekFeedback {
     let revision: UInt
 }
 
-#if os(iOS)
 /// Bridges normalized scroll-offset tracking to iOS 16. Observing the
 /// existing scroll view avoids an extra recognizer competing with lyric taps.
 private struct LyricsInterfaceScrollObserver: UIViewRepresentable {
@@ -901,7 +745,6 @@ private struct LyricsInterfaceScrollObserver: UIViewRepresentable {
         }
     }
 }
-#endif
 
 /// Each blurred row is its own offscreen pass. While the player zooms in or
 /// out, or the system scales the window for the app switcher, every one of
@@ -913,7 +756,6 @@ final class LyricBlurGate: ObservableObject {
     @Published private(set) var suppressed = false
 
     private var transitioning = false
-    private var inactive = false
     private var settle: Task<Void, Never>?
     private var subscriptions: Set<AnyCancellable> = []
 
@@ -923,15 +765,8 @@ final class LyricBlurGate: ObservableObject {
             .dropFirst()
             .sink { [weak self] _ in self?.beginTransition() }
             .store(in: &subscriptions)
-        // Blur yields as soon as the app resigns (the switcher scales the window
-        // then), even though the karaoke wipe keeps running until background.
-        MainWindowVisibility.shared.$isActive
-            .removeDuplicates()
-            .sink { [weak self] active in
-                self?.inactive = !active
-                self?.refresh()
-            }
-            .store(in: &subscriptions)
+        // Keep row appearance stable across external system overlays.
+        // Only the player's own zoom uses the original blur admission gate.
     }
 
     private func beginTransition() {
@@ -948,7 +783,7 @@ final class LyricBlurGate: ObservableObject {
     }
 
     private func refresh() {
-        let next = transitioning || inactive
+        let next = transitioning
         if next != suppressed { suppressed = next }
     }
 }
@@ -968,9 +803,7 @@ private struct AppleMusicLyricRow: View, Equatable {
     @EnvironmentObject private var settings: SettingsManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    #if os(iOS)
     @Environment(\.nowPlayingLyricsPresented) private var lyricsAreVisible
-    #endif
     @ObservedObject private var blurGate = LyricBlurGate.shared
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -1001,11 +834,7 @@ private struct AppleMusicLyricRow: View, Equatable {
     }
 
     private var annotationSize: CGFloat {
-        #if os(iOS)
         let size = UIFont.preferredFont(forTextStyle: .title3).pointSize
-        #else
-        let size: CGFloat = 20
-        #endif
         return size
     }
 
@@ -1021,12 +850,10 @@ private struct AppleMusicLyricRow: View, Equatable {
             LyricMainText(line: line, isActive: isActive, size: primary ? fontSize : annotationSize,
                           weight: .bold, verbatim: settings.verbatimLyrics,
                           inactiveOpacity: primary ? 1 : 0.25)
-            #if os(iOS)
                 .task(id: isActive && lyricsAreVisible && settings.verbatimLyrics ? line.words : nil) {
                     guard !Task.isCancelled, isActive, lyricsAreVisible, settings.verbatimLyrics else { return }
                     PlayerService.shared.noteModelLyricRendered(lineID: line.id, displayed: line.words)
                 }
-            #endif
         } else if source == .romanization, let romaji = line.romaji {
             let romanizedLine = line.timedRomanizationLine ?? LyricLine(id: line.id, time: line.time, text: romaji)
             LyricMainText(line: romanizedLine, isActive: isActive, size: primary ? fontSize : annotationSize,

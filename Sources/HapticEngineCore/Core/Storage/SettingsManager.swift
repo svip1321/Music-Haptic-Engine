@@ -131,15 +131,6 @@ final class SettingsManager: ObservableObject {
         static let legacyUnblock = ["settings.enableUnblock", "settings.enabledUnblockSources"]
         static let autoCheckUpdates = "settings.autoCheckUpdates"
         static let desktopLyrics = "settings.showDesktopLyrics"
-        #if os(macOS)
-        static let automix = "settings.automixEnabled"
-        static let automixTransitions = "settings.automixTransitions"
-        static let automixOrder = "settings.automixOrder"
-        static let loudnessCompensation = "settings.loudnessCompensation"
-        static let audioCacheLimit = "settings.audioCacheLimit"
-        static let outputDevice = "settings.outputDeviceUID"
-        #endif
-        #if os(iOS)
         static let showDeveloperModeEntry = "settings.showDeveloperModeEntry"
         static let showPrivateMediaEntry = "settings.showPrivateMediaEntry"
         static let keepNowPlayingAwake = "settings.keepNowPlayingAwake"
@@ -152,7 +143,6 @@ final class SettingsManager: ObservableObject {
         static let musicReactiveHapticsMode = "settings.musicReactiveHapticsMode"
         static let musicBedStrength = "settings.musicBedStrength"
         static let musicBedEnabled = "settings.musicBedEnabled"
-        #endif
         static let desktopLyricsCentered = "settings.desktopLyricsCentered"
         static let mainWindowAmbientBackground = "settings.showMainWindowAmbientBackground"
         static let mainWindowAmbientBackgroundIntensity = "settings.mainWindowAmbientBackgroundIntensity"
@@ -196,7 +186,6 @@ final class SettingsManager: ObservableObject {
         didSet { UserDefaults.standard.set(autoPreferSource, forKey: Keys.autoPreferSource) }
     }
 
-    #if os(iOS)
     @Published var musicReactiveHaptics: Bool {
         didSet { UserDefaults.standard.set(musicReactiveHaptics, forKey: Keys.musicReactiveHaptics) }
     }
@@ -215,7 +204,6 @@ final class SettingsManager: ObservableObject {
     @Published var lyricOnsetCalibration: Bool {
         didSet { UserDefaults.standard.set(lyricOnsetCalibration, forKey: Keys.lyricOnsetCalibration) }
     }
-    #endif
 
     @Published var enableAudioCache: Bool {
         didSet { UserDefaults.standard.set(enableAudioCache, forKey: Keys.enableAudioCache) }
@@ -253,6 +241,12 @@ final class SettingsManager: ObservableObject {
     @Published var appearance: AppAppearance {
         didSet { UserDefaults.standard.set(appearance.rawValue, forKey: Keys.appearance) }
     }
+    @Published var themePalette: AppThemePalette = AppThemePalette.load() {
+        didSet {
+            themePalette.save()
+            AppThemeIconSynchronizer.shared.request(themePalette, explicit:true)
+        }
+    }
     @Published var appLanguage:HapticAppLanguage = HapticL10n.language {
         didSet { UserDefaults.standard.set(appLanguage.rawValue,forKey:HapticAppLanguage.preferenceKey) }
     }
@@ -268,9 +262,6 @@ final class SettingsManager: ObservableObject {
     @Published var autoCheckUpdates: Bool {
         didSet {
             UserDefaults.standard.set(autoCheckUpdates, forKey: Keys.autoCheckUpdates)
-            #if os(macOS)
-            UpdaterManager.shared.setAutomaticChecks(autoCheckUpdates)
-            #endif
         }
     }
 
@@ -288,62 +279,7 @@ final class SettingsManager: ObservableObject {
     @Published var showDesktopLyrics: Bool {
         didSet { UserDefaults.standard.set(showDesktopLyrics, forKey: Keys.desktopLyrics) }
     }
-    #if os(macOS)
 
-    /// The AutoMix master switch. Off means no per-track analysis at all, and
-    /// every sub-setting below is inert. Opt-in: AutoMix costs CPU (analysis),
-    /// sometimes network (the order's candidates),
-    /// so it does not turn itself on. macOS-only for now (spec §7).
-    @Published var automixEnabled: Bool {
-        didSet { UserDefaults.standard.set(automixEnabled, forKey: Keys.automix) }
-    }
-
-    /// Beat-matched / crossfaded hand-overs between queue tracks. Off still
-    /// gives gapless playback, and off is *only* a statement about the seam:
-    /// analysis still runs when another sub-setting below wants it.
-    @Published var automixTransitionsEnabled: Bool {
-        didSet {
-            UserDefaults.standard.set(automixTransitionsEnabled,
-                                      forKey: Keys.automixTransitions)
-        }
-    }
-
-    /// The `.autoMix` queue order — reorder the queue by how well the seams
-    /// come out. It scores candidates, which means downloading tracks the
-    /// listener has not asked for yet, so it is off by default even under an
-    /// AutoMix that is on.
-    @Published var automixOrderEnabled: Bool {
-        didSet { UserDefaults.standard.set(automixOrderEnabled, forKey: Keys.automixOrder) }
-    }
-
-    /// Even out mastering loudness differences between songs, so the next
-    /// track does not arrive several dB louder. Needs AutoMix's per-track
-    /// analysis, so it is inert while AutoMix is off.
-    @Published var loudnessCompensationEnabled: Bool {
-        didSet {
-            UserDefaults.standard.set(loudnessCompensationEnabled,
-                                      forKey: Keys.loudnessCompensation)
-        }
-    }
-
-    /// Audio cache LRU limit in bytes; 0 = unlimited. AudioCache reads the
-    /// same defaults key at startup and receives changes from here.
-    @Published var audioCacheLimit: Int64 {
-        didSet {
-            UserDefaults.standard.set(audioCacheLimit, forKey: Keys.audioCacheLimit)
-            Task { await EngineAudioCache.shared.setLimitBytes(audioCacheLimit) }
-        }
-    }
-
-    /// CoreAudio UID of the chosen output device; "" follows the system
-    /// default. UID rather than the numeric AudioDeviceID, which is not
-    /// stable across launches. Written by `AudioOutputController`.
-    @Published var outputDeviceUID: String {
-        didSet { UserDefaults.standard.set(outputDeviceUID, forKey: Keys.outputDevice) }
-    }
-    #endif
-
-    #if os(iOS)
     // Presentation preferences only; neither unlock behavior nor stored data is changed.
     @Published var showDeveloperModeEntry: Bool {
         didSet { UserDefaults.standard.set(showDeveloperModeEntry, forKey: Keys.showDeveloperModeEntry) }
@@ -368,7 +304,6 @@ final class SettingsManager: ObservableObject {
     @Published var shakeToRotate: Bool {
         didSet { UserDefaults.standard.set(shakeToRotate, forKey: Keys.shakeToRotate) }
     }
-    #endif
 
     /// Lock the desktop-lyrics capsule to the horizontal centre of the screen
     /// instead of the free-drag position (#48).
@@ -378,11 +313,6 @@ final class SettingsManager: ObservableObject {
 
     static let mainWindowAmbientBackgroundIntensityRange = 0.5...1.5
 
-    #if os(macOS)
-    /// Default song-cache ceiling, shared with `AudioCache` so the two cannot
-    /// disagree about what "unset" means.
-    nonisolated static let defaultAudioCacheLimit: Int64 = 2_147_483_648  // 2 GB
-    #endif
 
     /// Retained for compatibility with existing views and older sync records.
     @Published private(set) var showMainWindowAmbientBackground = false
@@ -401,7 +331,6 @@ final class SettingsManager: ObservableObject {
         audioQuality = defaults.string(forKey: Keys.quality).flatMap(AudioQuality.init) ?? .exhigh
         alwaysHighestAudioQuality = defaults.bool(forKey: Keys.highestQuality)
         autoPreferSource = defaults.bool(forKey: Keys.autoPreferSource)
-        #if os(iOS)
         musicReactiveHaptics = defaults.object(forKey: Keys.musicReactiveHaptics) as? Bool ?? true
         musicBedEnabled = defaults.object(forKey: Keys.musicBedEnabled) as? Bool ?? true
         musicBedStrength = MusicHapticBedLevel.nearest(defaults.object(forKey: Keys.musicBedStrength) as? Double ?? MusicHapticBedLevel.medium.rawValue).rawValue
@@ -410,14 +339,13 @@ final class SettingsManager: ObservableObject {
             saved: defaults.object(forKey: Keys.musicPointHapticStrength) as? Double,
             legacy: defaults.string(forKey: Keys.musicReactiveHapticsIntensity))
         lyricOnsetCalibration = defaults.object(forKey: Keys.lyricOnsetCalibration) as? Bool ?? true
-        #endif
         downloadQuality = defaults.string(forKey: Keys.downloadQuality).flatMap(DownloadQuality.init) ?? .followPlayback
         enableAudioCache = defaults.object(forKey: Keys.enableAudioCache) as? Bool ?? true
         // A size somebody chose stays chosen; the untouched default becomes automatic.
         audioCacheAutomatic = defaults.object(forKey: Keys.audioCacheAutomatic) as? Bool
-            ?? (defaults.object(forKey: Keys.audioCacheSizeMB) as? Int).map { $0 == AudioCache.defaultMaximumSizeMB } ?? true
+            ?? (defaults.object(forKey: Keys.audioCacheSizeMB) as? Int).map { $0 == 500 } ?? true
         let storedAudioCacheSizeMB = defaults.object(forKey: Keys.audioCacheSizeMB) as? Int
-            ?? AudioCache.defaultMaximumSizeMB
+            ?? 500
         let normalizedAudioCacheSizeMB = Self.normalizedAudioCacheSizeMB(storedAudioCacheSizeMB)
         audioCacheSizeMB = normalizedAudioCacheSizeMB
         defaults.set(normalizedAudioCacheSizeMB, forKey: Keys.audioCacheSizeMB)
@@ -435,24 +363,11 @@ final class SettingsManager: ObservableObject {
         Keys.legacyUnblock.forEach(defaults.removeObject(forKey:))
         autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
         showDesktopLyrics = defaults.object(forKey: Keys.desktopLyrics) as? Bool ?? false
-        #if os(macOS)
-        automixEnabled = defaults.object(forKey: Keys.automix) as? Bool ?? false
-        automixTransitionsEnabled =
-            defaults.object(forKey: Keys.automixTransitions) as? Bool ?? true
-        automixOrderEnabled = defaults.object(forKey: Keys.automixOrder) as? Bool ?? false
-        loudnessCompensationEnabled =
-            defaults.object(forKey: Keys.loudnessCompensation) as? Bool ?? true
-        audioCacheLimit = (defaults.object(forKey: Keys.audioCacheLimit) as? Int64)
-            ?? Self.defaultAudioCacheLimit
-        outputDeviceUID = defaults.string(forKey: Keys.outputDevice) ?? ""
-        #endif
-        #if os(iOS)
         showDeveloperModeEntry = defaults.object(forKey: Keys.showDeveloperModeEntry) as? Bool ?? true
         showPrivateMediaEntry = defaults.object(forKey: Keys.showPrivateMediaEntry) as? Bool ?? true
         keepNowPlayingAwake = defaults.bool(forKey: Keys.keepNowPlayingAwake)
         mixWithOtherApps = defaults.bool(forKey: Keys.mixWithOtherApps)
         shakeToRotate = defaults.bool(forKey: Keys.shakeToRotate)
-        #endif
         desktopLyricsCentered = defaults.object(forKey: Keys.desktopLyricsCentered) as? Bool ?? false
         defaults.set(false, forKey: Keys.mainWindowAmbientBackground)
         let storedAmbientBackgroundIntensity = defaults.object(

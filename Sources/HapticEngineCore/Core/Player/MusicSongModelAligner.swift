@@ -1,4 +1,3 @@
-#if os(iOS)
 import CryptoKit
 import Foundation
 
@@ -1375,4 +1374,3 @@ actor MusicSongModelAligner {
         return result
     }
 }
-#endif

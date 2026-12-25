@@ -1,7 +1,4 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// One material recipe for navigation and playback chrome on every platform.
 /// Native Liquid Glass owns its lighting on OS 26+. Older systems use a live
@@ -59,15 +56,7 @@ struct LegacyGlassBackground<S: Shape>: View {
 
     @ViewBuilder
     private var surface: some View {
-        #if os(macOS)
-        // The fallback is used on macOS 15. A live backdrop across the
-        // full-height floating sidebar makes native window transforms sample
-        // and blur the desktop repeatedly, and AppKit's material is far more
-        // diffused and grey than iOS's. Keep this surface self-contained.
-        shape.fill(Color(nsColor: .windowBackgroundColor))
-        #else
         shape.fill(.ultraThinMaterial)
-        #endif
     }
 
     /// Light gathers under the touch and lights the nearby rim. Nothing is
@@ -105,14 +94,8 @@ struct LegacyGlassSurface<S: Shape>: ViewModifier {
     @State private var light: CGPoint?
     @State private var hovering = false
     @State private var size: CGSize = .zero
-    #if os(macOS)
-    @StateObject private var press = GlassPressMonitor()
-    private var pressed: Bool { press.pressed }
-    private var stretch: CGSize { press.stretch }
-    #else
     @State private var pressed = false
     @State private var stretch: CGSize = .zero
-    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var glow: Double { pressed ? 1 : (hovering ? 0.45 : 0) }
@@ -120,13 +103,7 @@ struct LegacyGlassSurface<S: Shape>: ViewModifier {
     /// Only button-sized glass reacts to presses. Some interactive surfaces
     /// are whole panels with lists inside; those must not squash or track drags.
     private var respondsToPress: Bool {
-        #if os(macOS)
-        // On iOS 16–25 a zero-distance drag on a control inside a scroll view
-        // can hold up scrolling; keep the press response to the pointer platform.
-        return interactive && size.width > 0 && max(size.width, size.height) <= 160
-        #else
         return false
-        #endif
     }
 
     func body(content: Content) -> some View {
@@ -137,24 +114,9 @@ struct LegacyGlassSurface<S: Shape>: ViewModifier {
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .modifier(PressDeformation(active: respondsToPress && !reduceMotion, pressed: pressed, stretch: stretch))
-            #if os(macOS)
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point):
-                    light = point
-                    hovering = true
-                case .ended:
-                    hovering = false
-                }
-                press.track(hovering: hovering && respondsToPress)
-            }
-            .onDisappear { press.track(hovering: false) }
-            #else
             .simultaneousGesture(pressTracking, including: respondsToPress ? .all : .subviews)
-            #endif
     }
 
-    #if !os(macOS)
     private var pressTracking: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
@@ -170,72 +132,8 @@ struct LegacyGlassSurface<S: Shape>: ViewModifier {
                 stretch = .zero
             }
     }
-    #endif
 }
 
-#if os(macOS)
-/// Follows the mouse button for glass the pointer is over. A gesture would do
-/// the same, but this glass sits inside Button labels, and on macOS a
-/// zero-distance drag there takes the click away from the Button. Window
-/// events are observed and passed on unchanged, so the Button still acts.
-@MainActor
-final class GlassPressMonitor: ObservableObject {
-    @Published private(set) var pressed = false
-    @Published private(set) var stretch: CGSize = .zero
-    private var monitor: Any?
-    private var hovering = false
-    private var origin: CGPoint?
-
-    func track(hovering: Bool) {
-        self.hovering = hovering
-        if hovering { install() } else if !pressed { remove() }
-    }
-
-    private func install() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(event) }
-            return event
-        }
-    }
-
-    private func remove() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        origin = nil
-        if pressed { pressed = false }
-        if stretch != .zero { stretch = .zero }
-    }
-
-    private func handle(_ event: NSEvent) {
-        switch event.type {
-        case .leftMouseDown:
-            guard hovering else { return }
-            origin = event.locationInWindow
-            pressed = true
-        case .leftMouseDragged:
-            guard pressed, let origin else { return }
-            // A little give toward the drag, capped so it stays a squish.
-            // Window coordinates grow upward; the view's grow downward.
-            let limit: CGFloat = 0.06
-            stretch = CGSize(width: max(-limit, min(limit, (event.locationInWindow.x - origin.x) / 400)),
-                             height: max(-limit, min(limit, (origin.y - event.locationInWindow.y) / 400)))
-        case .leftMouseUp:
-            guard pressed else { return }
-            pressed = false
-            stretch = .zero
-            origin = nil
-            if !hovering { remove() }
-        default:
-            break
-        }
-    }
-
-    deinit {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-    }
-}
-#endif
 
 private struct PressDeformation: ViewModifier {
     let active: Bool
@@ -269,23 +167,7 @@ struct FloatingGlassSurface<S: Shape>: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        #if os(macOS)
-        if #unavailable(macOS 26.0) {
-            content
-                .compatGlass(in: shape)
-                .clipShape(shape)
-                .background {
-                    // Shadow only the outline behind the opaque fallback.
-                    shape.fill(Color(nsColor: .windowBackgroundColor))
-                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.09),
-                                radius: 12, y: 4)
-                }
-        } else {
-            nativeSurface(content)
-        }
-        #else
         nativeSurface(content)
-        #endif
     }
 
     private func nativeSurface(_ content: Content) -> some View {
@@ -307,7 +189,6 @@ extension View {
             shape.fill(Color.clear)
                 .contentShape(shape)
                 .onTapGesture {}
-                #if os(iOS)
                 // Before iOS 18 the root hosting view can return the page's
                 // nested hosting view from UIKit hit testing even where
                 // SwiftUI chrome sits on top, so a tap on a chrome Button also
@@ -315,13 +196,11 @@ extension View {
                 // ends UIKit hit testing here; the chrome's SwiftUI controls
                 // still receive the touch through their own hosting view.
                 .background(UIKitTouchBarrier())
-                #endif
                 .accessibilityHidden(true)
         }
     }
 }
 
-#if os(iOS)
 private struct UIKitTouchBarrier: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -333,4 +212,3 @@ private struct UIKitTouchBarrier: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
-#endif

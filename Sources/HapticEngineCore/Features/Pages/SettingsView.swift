@@ -1,7 +1,5 @@
 import SwiftUI
-#if os(iOS)
 import UIKit
-#endif
 
 /// Stable owner without forwarding StorageSpaceModel.objectWillChange to
 /// the entire Settings form. StorageSpaceSections still observes its model.
@@ -11,27 +9,19 @@ private final class SettingsStorageOwner:ObservableObject {
 }
 
 struct SettingsView: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @EnvironmentObject private var settings: SettingsManager
-    @EnvironmentObject private var account: AccountStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var appLocale
-    #if os(macOS)
-    @StateObject private var accountsPresentation = MusicAccountsPresentation()
-    #endif
     @Environment(\.openDestination) private var openDestination
     @StateObject private var storageOwner = SettingsStorageOwner()
     private var storageModel:StorageSpaceModel {storageOwner.model}
     @State private var pendingStorageDeletion: StorageItem?
     @State private var automaticCacheLimitMB: Int?
     @State private var showsDisclaimer = false
-    #if os(iOS)
+    @State private var showsThemePalette = false
     @StateObject private var musicBedPreview = MusicHapticBedPreview()
     @Environment(\.scenePhase) private var hapticPreviewScene
-    #endif
-    #if os(macOS)
-    @StateObject private var customSourcesPresentation = CustomSourcesPresentation()
-    @StateObject private var fileImporter = FilePicker()
-    #endif
 
     /// iPhone presents settings in a sheet with its own stack; Mac and iPad
     /// show them in the main content column and push shared destinations.
@@ -41,25 +31,14 @@ struct SettingsView: View {
     }
 
     private var usesMainColumn: Bool {
-        #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .pad
-        #else
-        true
-        #endif
     }
 
     var body: some View {
-        // Login and custom-source sheets hang off this plain container, not the Form:
-        // a sheet on the Form is rebuilt when iOS snapshots the app on the way to
-        // the background, which reset a QR login the user was scanning elsewhere.
         VStack(spacing: 0) {
             settingsForm
                 .accessibilityIdentifier("settingsForm")
         }
-        #if os(macOS)
-        .modifier(MusicAccountsPresenter(presentation: accountsPresentation))
-        #endif
-        #if os(iOS)
         .onDisappear { musicBedPreview.stop() }
         .onReceive(PlayerService.shared.$isPlaying) { playing in
             if playing { musicBedPreview.stop() }
@@ -67,37 +46,142 @@ struct SettingsView: View {
         .onChange(of: hapticPreviewScene) { phase in
             if phase != .active { musicBedPreview.stop() }
         }
-        #endif
-        #if os(macOS)
-        .modifier(CustomSourcesPresenter(presentation: customSourcesPresentation))
-        #endif
+    }
+
+    /// All three trailing values share exactly the same baseline, type size,
+    /// arrow width and trailing inset. Keeping the native menu presentation
+    /// for appearance/language preserves original selection behavior.
+    private func selectionValue(_ value:String, swatch:Color? = nil) -> some View {
+        HStack(spacing: 7) {
+            if let swatch {
+                RoundedRectangle(cornerRadius:4)
+                    .fill(swatch)
+                    .frame(width:17,height:17)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim:value)
+                .font(.body)
+                .lineLimit(1).minimumScaleFactor(0.72)
+            Image(systemName:"chevron.up.chevron.down")
+                .font(.caption.weight(.semibold))
+                .frame(width:12,alignment:.center)
+        }
+        .foregroundStyle(appThemePalette.accent)
+        .padding(.trailing,12)
+        .contentShape(Rectangle())
     }
 
     private var appearancePicker: some View {
-        #if os(iOS)
-        HStack {
-            Text("主题颜色").hapticSettingsInk()
-            Spacer(minLength: 8)
-            Picker("主题颜色", selection: $settings.appearance) {
-                ForEach(AppAppearance.allCases) { appearance in
-                    Text(verbatim: appearance.displayName(locale:appLocale)).tag(appearance)
-                }
+        HStack(spacing:12) {
+            Text(verbatim:HapticL10n.raw("外观",locale:appLocale)).hapticSettingsInk()
+            Spacer(minLength:8)
+            Menu {
+                Picker(HapticL10n.raw("外观",locale:appLocale),selection:$settings.appearance) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(verbatim:appearance.displayName(locale:appLocale)).tag(appearance)
+                    }
+                }.pickerStyle(.inline)
+            } label: {
+                selectionValue(settings.appearance.displayName(locale:appLocale))
             }
-            .labelsHidden().pickerStyle(.menu)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
             .hapticSettingsInk(.button)
-            .accessibilityIdentifier("coda-appearance-picker")
-            .id(appLocale.identifier)
+            .accessibilityIdentifier("haptic-engine-appearance-picker")
+            .accessibilityLabel(Text(verbatim:HapticL10n.raw("外观",locale:appLocale)))
+            .accessibilityValue(Text(verbatim:settings.appearance.displayName(locale:appLocale)))
         }
-        #else
-        Picker("主题", selection: $settings.appearance) {
-            ForEach(AppAppearance.allCases) { appearance in
-                Text(verbatim: appearance.displayName(locale:appLocale)).tag(appearance)
-            }
-        }
-        #endif
     }
 
-    #if os(iOS)
+    private var themePalettePicker: some View {
+        HStack(spacing:12) {
+            Text(verbatim:HapticL10n.raw("主题颜色",locale:appLocale)).hapticSettingsInk()
+            Spacer(minLength:8)
+            Button { showsThemePalette = true } label: {
+                selectionValue(HapticL10n.raw(settings.themePalette.title,locale:appLocale),
+                               swatch:settings.themePalette.accent)
+            }
+            .buttonStyle(.plain)
+            .hapticSettingsInk(.button)
+            .accessibilityIdentifier("haptic-engine-theme-palette")
+            .accessibilityLabel(Text(verbatim:HapticL10n.raw("主题颜色",locale:appLocale)))
+            .accessibilityValue(Text(verbatim:HapticL10n.raw(settings.themePalette.title,locale:appLocale)))
+            .popover(isPresented:$showsThemePalette,arrowEdge:.top) {
+                if #available(iOS 16.4, *) {
+                    themePaletteChoices.presentationCompactAdaptation(.popover)
+                } else {
+                    themePaletteChoices
+                }
+            }
+        }
+    }
+
+    private func currentLanguageName(_ language:HapticAppLanguage) -> String {
+        language == .system ? HapticL10n.raw("跟随系统",locale:appLocale) : language.displayName
+    }
+    private var languagePicker: some View {
+        HStack(spacing:12) {
+            Text(verbatim:HapticL10n.raw("语言",locale:appLocale)).hapticSettingsInk()
+            Spacer(minLength:8)
+            Menu {
+                Picker(HapticL10n.raw("语言",locale:appLocale),selection:$settings.appLanguage) {
+                    ForEach(HapticAppLanguage.allCases) { language in
+                        Text(verbatim:currentLanguageName(language)).tag(language)
+                    }
+                }.pickerStyle(.inline)
+            } label: {
+                selectionValue(currentLanguageName(settings.appLanguage))
+            }
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .hapticSettingsInk(.button)
+            .accessibilityIdentifier("haptic-app-language")
+            .accessibilityLabel(Text(verbatim:HapticL10n.raw("语言",locale:appLocale)))
+            .accessibilityValue(Text(verbatim:currentLanguageName(settings.appLanguage)))
+        }
+    }
+
+    /// A system-presented popover guarantees the coloured swatch is on the
+    /// leading edge and the selection checkmark on the trailing edge. The
+    /// standard Picker menu otherwise moves icons to a platform-chosen edge.
+    private var themePaletteChoices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(AppThemePalette.allCases) { palette in
+                Button {
+                    settings.themePalette = palette
+                    showsThemePalette = false
+                } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(palette.accent)
+                            .frame(width:22,height:22)
+                            .accessibilityHidden(true)
+                        Text(verbatim: HapticL10n.raw(palette.title,locale:appLocale))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false,vertical: true)
+                        Spacer(minLength: 12)
+                        if settings.themePalette == palette {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(minHeight:44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("haptic-engine-theme-\(palette.rawValue)")
+                .accessibilityAddTraits(settings.themePalette == palette ? .isSelected : [])
+                if palette != AppThemePalette.allCases.last { Divider() }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(idealWidth: 252, maxWidth: 300)
+        .fixedSize(horizontal: false,vertical: true)
+    }
+
     /// A native system URL action opens HTTPS links in the configured browser.
     private func musicAboutLink(_ title: String, name: String, url: String) -> some View {
         HStack(spacing: Theme.Spacing.control) {
@@ -109,7 +193,7 @@ struct SettingsView: View {
                 } label: {
                     Text(name)
                         .bold()
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(appThemePalette.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
@@ -125,72 +209,24 @@ struct SettingsView: View {
             }
         })
     }
-    #endif
 
     private var settingsForm: some View {
         Form {
             Group {
-                #if os(macOS)
-                MusicAccountsSection(presentation: accountsPresentation)
 
-                AutoMixSettingsSection()
-                #endif
 
-                #if os(macOS)
-                CustomSourcesSection(presentation: customSourcesPresentation)
-                #endif
-
-                #if os(macOS)
-                Section("外观") {
-                    appearancePicker
-                    Toggle("桌面歌词", isOn: $settings.showDesktopLyrics)
-                    if settings.showDesktopLyrics {
-                        Toggle("桌面歌词水平居中", isOn: $settings.desktopLyricsCentered)
-                    }
-                    Text("在屏幕上悬浮显示当前歌词，可拖动调整位置")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                }
-                #endif
 
                 // On iPhone the sheet's openDestination closes settings first.
                 StorageSpaceSections(model: storageModel, pendingDeletion: $pendingStorageDeletion,
                                      automaticLimitMB: automaticCacheLimitMB) {
-                    openDestination(.downloaded)
+                    openDestination(.localMusic)
                 }
 
-                #if os(macOS)
-                Section("通用") {
-                    NavigationLink(value: Destination.shortcuts) {
-                        Label("快捷键", systemImage: "keyboard")
-                    }
-                    .pageFormNavigationRow().appPageControlMotion()
-                }
-                #endif
 
-                #if os(macOS)
-                if account.provider == .netease { SyncSettingsSection() }
-                if usesMainColumn {
-                    AboutSections(licensesRoute: Destination.openSourceLicenses, showsDisclaimer: $showsDisclaimer)
-                } else {
-                    AboutSections(licensesRoute: SettingsPage.licenses, showsDisclaimer: $showsDisclaimer)
-                }
-                #endif
-                #if os(iOS)
                 Section("显示与语言") {
+                    themePalettePicker
                     appearancePicker
-                    HStack(spacing:12) {
-                        Text("语言").hapticSettingsInk()
-                        Spacer(minLength:8)
-                        Picker("语言",selection:$settings.appLanguage) {
-                            ForEach(HapticAppLanguage.allCases) { language in
-                                Text(verbatim:language == .system ? HapticL10n.raw("跟随系统",locale:appLocale) : language.displayName).tag(language)
-                            }
-                        }
-                        .labelsHidden().pickerStyle(.menu)
-                        .hapticSettingsInk(.button)
-                        .accessibilityIdentifier("haptic-app-language")
-                    }
+                    languagePicker
                 }
 
                 Section("触感反馈") {
@@ -263,19 +299,11 @@ struct SettingsView: View {
                     .accessibilityHint("锁屏、控制中心与车载将不显示播放的歌曲")
                 }
 
-                #endif
 
             }
             .pageFormRows()
         }
-        #if os(iOS)
         .hapticSettingsForm(rootTitle: true)
-        #else
-        .pageFormStyle()
-        #endif
-        #if os(macOS)
-        .filePickerHost(fileImporter)
-        #endif
         .storageSpaceHost(model: storageModel, pendingDeletion: $pendingStorageDeletion,
                           automaticLimitMB: $automaticCacheLimitMB)
         .sheet(isPresented: $showsDisclaimer) {
@@ -293,10 +321,10 @@ struct SettingsView: View {
 
 }
 
-#if os(iOS)
 /// Read-only provenance and attributions. Native Form and navigation retain
 /// Settings' static rows. Every external HTTPS link is opened by UIKit.
 struct MusicTechnologyCreditsPage: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     var originalOnly = true
     private struct Entry: Identifiable {
         var id: String { title }
@@ -392,7 +420,7 @@ struct MusicTechnologyCreditsPage: View {
         .appTabRootNavigationTitle("协议")
         .appNavigationBarBackground()
         .nativeTabBarScrolling()
-        .tint(Theme.accent)
+        .tint(appThemePalette.accent)
         .accessibilityIdentifier("musicTechnologyCreditsPage")
     }
 
@@ -448,7 +476,7 @@ struct MusicTechnologyCreditsPage: View {
                     HStack(spacing: 4) {
                         Text(HapticL10n.raw(linkTitle))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(entry.sourceCredit == nil ? Theme.accent : Color(uiColor: .systemBlue))
+                            .foregroundStyle(entry.sourceCredit == nil ? appThemePalette.accent : Color(uiColor: .systemBlue))
                         Image(systemName: "chevron.right")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.tertiary)
@@ -464,7 +492,7 @@ struct MusicTechnologyCreditsPage: View {
             if entry.original {
                 Text("原创实现及新增代码  © 2026 粗糙的鹿包")
                     .font(.caption)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(appThemePalette.accent)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let sourceCredit = entry.sourceCredit {
                 Text(sourceCredit + " · 版权归原权利人")
@@ -478,4 +506,3 @@ struct MusicTechnologyCreditsPage: View {
         .contentShape(Rectangle())
     }
 }
-#endif

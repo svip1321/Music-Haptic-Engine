@@ -15,34 +15,22 @@ struct NowPlayingFluidBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.scenePhase) private var scenePhase
-    #if os(iOS)
     @Environment(\.nowPlayingFluidPresented) private var presented
     @State private var appeared = false
-    #endif
     @ObservedObject private var visibility = MainWindowVisibility.shared
 
     private var allowsAnimation: Bool {
-        #if os(iOS)
         // The native view suspends on didEnterBackground and resumes on
         // didBecomeActive itself. Inside the pre-iOS 18 cover, iPadOS 16 can
         // leave scenePhase at `.background` after the player is shown, which
         // stopped the artwork motion.
         return true
-        #else
-        // A visible Mac window keeps moving when another app takes focus;
-        // occlusion and miniaturising are covered by `visibility`.
-        return scenePhase != .background
-        #endif
     }
 
     private var mayRender: Bool {
-        #if os(iOS)
         // The artwork, queue and lyric pages are one visible player.
         // Only closing the player or leaving visibility suspends rendering.
         return presented && appeared && visibility.isVisible
-        #else
-        return true
-        #endif
     }
 
     var body: some View {
@@ -50,10 +38,8 @@ struct NowPlayingFluidBackground: View {
             running: playing && !reduceMotion && allowsAnimation && visibility.isVisible,
             dark: colorScheme == .dark, increasedContrast: contrast == .increased,
             reduceMotion: reduceMotion, mayRender: mayRender)
-            #if os(iOS)
             .onAppear { appeared = true }
             .onDisappear { appeared = false }
-            #endif
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .ignoresSafeArea()
@@ -70,14 +56,9 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
     let reduceMotion: Bool
     let mayRender: Bool
 
-    #if os(macOS)
-    func makeNSView(context: Context) -> FluidBackgroundNativeView { makeView() }
-    func updateNSView(_ view: FluidBackgroundNativeView, context: Context) { update(view) }
-    #else
     func makeUIView(context: Context) -> FluidBackgroundNativeView { makeView() }
     func updateUIView(_ view: FluidBackgroundNativeView, context: Context) { update(view) }
     static func dismantleUIView(_ view: FluidBackgroundNativeView, coordinator: ()) { view.stopVisibleRendering() }
-    #endif
 
     private func makeView() -> FluidBackgroundNativeView {
         let view = FluidBackgroundNativeView(frame: .zero)
@@ -91,7 +72,6 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
     }
 }
 
-#if os(iOS)
 /// Rebase only the artwork crossfade, not the fluid motion or playback clock.
 private enum FluidArtworkTransitionTiming {
     static func resumedStart(_ started: CFTimeInterval, suspendedAt: CFTimeInterval,
@@ -101,7 +81,6 @@ private enum FluidArtworkTransitionTiming {
         started + max(0, resumedAt - max(started, suspendedAt))
     }
 }
-#endif
 
 /// Per-band response for the background's lenses.
 ///
@@ -571,11 +550,22 @@ final class ArtworkFlowFrameProducer: @unchecked Sendable {
 
         func draw(isCurrent: () -> Bool) {
             guard isCurrent(), let drawable = surface.nextDrawable(), isCurrent() else { return }
+            #if targetEnvironment(simulator)
+            // The simulator SDK has no drawable presentation callback. This
+            // completion is only for simulator visibility testing, not real
+            // display presentation or frame-rate measurements.
+            let command = renderer.render(target: drawable.texture, current: current, previous: previous,
+                                          uniforms: uniforms, drawable: drawable)
+            if let onPresented {
+                command?.addCompletedHandler { _ in onPresented() }
+            }
+            #else
             if let onPresented {
                 drawable.addPresentedHandler { _ in onPresented() }
             }
             renderer.render(target: drawable.texture, current: current, previous: previous,
                             uniforms: uniforms, drawable: drawable)
+            #endif
         }
     }
 
@@ -632,7 +622,6 @@ final class FluidBackgroundNativeView: PlatformView {
     private var link: CADisplayLink?
     private var lastTime: CFTimeInterval?
     private var running = false
-    #if os(iOS)
     private var presentationAllowsRendering = false
     private var lifecycleSuspended = false
     private var awaitingFirstPresent = true
@@ -642,7 +631,6 @@ final class FluidBackgroundNativeView: PlatformView {
 
     private var transitionSuspendedAt: CFTimeInterval?
     private let spectrumInterest = VisibleSpectrumInterest()
-    #endif
     private var needsFrame = false
     private var reducedMotion = false
     private var motion = FluidBackgroundMotion()
@@ -658,30 +646,20 @@ final class FluidBackgroundNativeView: PlatformView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        #if os(macOS)
-        wantsLayer = true
-        layer?.addSublayer(fallback)
-        #else
         backgroundColor = .black
         isUserInteractionEnabled = false
         layer.addSublayer(fallback)
         NotificationCenter.default.addObserver(self, selector: #selector(suspendRendering),
-            name: UIApplication.willResignActiveNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(suspendRendering),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(sceneWillDeactivate(_:)),
-            name: UIScene.willDeactivateNotification, object: nil)
+            name: UIScene.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)),
-            name: UIScene.didActivateNotification, object: nil)
+            name: UIScene.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeRendering),
             name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rotationDidEnd),
             name: CoverRotation.didEnd, object: nil)
-        #endif
         target.view = self
-        #if os(macOS)
-        initializeRendererIfNeeded()
-        #endif
     }
 
     private func initializeRendererIfNeeded() {
@@ -697,13 +675,9 @@ final class FluidBackgroundNativeView: PlatformView {
             surface.isOpaque = true
             surface.isHidden = true
             surface.presentsWithTransaction = false
-            #if os(macOS)
-            self.layer?.addSublayer(surface)
-            #else
             // Leave the correctly graded fallback above an unpresented
             // drawable. Move it away only after Metal actually presents.
             self.layer.insertSublayer(surface,below:self.fallback)
-            #endif
             self.surface = surface
             self.layoutSurface()
             self.preparePendingArtworkIfVisible()
@@ -718,11 +692,10 @@ final class FluidBackgroundNativeView: PlatformView {
         preparation?.cancel()
     }
 
-    #if os(iOS)
     private var canRender: Bool {
         presentationAllowsRendering && !lifecycleSuspended && !isHidden &&
-        UIApplication.shared.applicationState == .active &&
-        window?.windowScene?.activationState == .foregroundActive
+        UIApplication.shared.applicationState != .background &&
+        (window?.windowScene?.activationState == .foregroundActive || window?.windowScene?.activationState == .foregroundInactive)
     }
 
     func stopVisibleRendering() {
@@ -738,6 +711,7 @@ final class FluidBackgroundNativeView: PlatformView {
     }
 
     @objc private func suspendRendering() {
+        guard !lifecycleSuspended else{return}
         lifecycleSuspended = true
         // UIApplication and UIScene both deliver deactivation notifications.
         // Record the first one so the frozen interval doesn't lose frames.
@@ -746,6 +720,8 @@ final class FluidBackgroundNativeView: PlatformView {
     }
 
     @objc private func resumeRendering() {
+        guard lifecycleSuspended, UIApplication.shared.applicationState != .background,
+              window?.windowScene?.activationState != .background else{return}
         lifecycleSuspended = false
         restoreVisibleRendering()
     }
@@ -778,15 +754,12 @@ final class FluidBackgroundNativeView: PlatformView {
 
     @objc private func rotationDidEnd() { layoutSurface() }
 
-    #endif
 
     func update(artwork: PlatformImage?, artworkKey: String? = nil, colors: ArtworkColors, running: Bool,
                 dark: Bool, increasedContrast: Bool, reduceMotion: Bool, mayRender: Bool = true) {
-        #if os(iOS)
         let presentationChanged = presentationAllowsRendering != mayRender
         presentationAllowsRendering = mayRender
         if presentationChanged && !mayRender { stopVisibleRendering() }
-        #endif
         let redraw = self.running != running || self.increasedContrast != increasedContrast
             || self.reducedMotion != reduceMotion || (reduceMotion && targetDark != (dark ? 1 : 0))
         self.running = running
@@ -796,13 +769,8 @@ final class FluidBackgroundNativeView: PlatformView {
         if reduceMotion || window == nil { self.dark = targetDark }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        #if os(iOS)
         fallback.colors = colors.fluidFallback(dark:dark,contrast:increasedContrast).map{PlatformColor($0).cgColor}
         fallback.opacity = 1
-        #else
-        fallback.colors = [PlatformColor(colors.primary).cgColor, PlatformColor(colors.secondary).cgColor]
-        fallback.opacity = dark ? 0.73 : 0.98
-        #endif
         fallback.startPoint = .zero
         fallback.endPoint = CGPoint(x: 1, y: 1)
         CATransaction.commit()
@@ -814,7 +782,6 @@ final class FluidBackgroundNativeView: PlatformView {
                 preparePendingArtworkIfVisible()
             }
         } else {
-            #if os(iOS)
             // A genuinely missing cover must not retain the prior song's
             // texture. NowPlaying retains old artwork only while loading.
             if artworkID != nil {
@@ -825,20 +792,15 @@ final class FluidBackgroundNativeView: PlatformView {
                 fallback.isHidden=false;surface?.isHidden=true
                 CATransaction.commit()
             }
-            #endif
         }
         if reduceMotion { motion.silence(); previous = nil; transitionStart = nil }
-        #if os(iOS)
         if canRender && (presentationChanged || renderer == nil) { restoreVisibleRendering() }
-        #endif
         updateLink()
         if redraw { drawFrame() }
     }
 
     private func preparePendingArtworkIfVisible() {
-        #if os(iOS)
         guard canRender else { return }
-        #endif
         guard renderer != nil, let pending = pendingArtwork else { return }
         pendingArtwork = nil
         prepare(pending.image, id: pending.id, key: pending.key)
@@ -850,14 +812,12 @@ final class FluidBackgroundNativeView: PlatformView {
         preparation = Task { [weak self] in
             let texture = await ArtworkFlowTextureCache.shared.texture(for: image, key: key, renderer: renderer)
             guard !Task.isCancelled, let self, self.artworkID == id, let texture else { return }
-            #if os(iOS)
             if self.current == nil,let key,let prior=Self.lastVisibleMotion,prior.key==key {
                 self.motion=prior.motion
                 if self.reducedMotion { self.motion.silence() }
             }
             self.visibleArtworkKey=key
             if self.awaitingFirstPresent {self.firstPresentationEpoch &+= 1}
-            #endif
             self.previous = self.reducedMotion ? nil : self.current
             self.current = texture
             self.transitionStart = self.previous == nil ? nil : CACurrentMediaTime()
@@ -866,11 +826,6 @@ final class FluidBackgroundNativeView: PlatformView {
         }
     }
 
-    #if os(macOS)
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func layout() { super.layout(); layoutSurface() }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); updateLink(); drawFrame() }
-    #else
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
     override func layoutSubviews() { super.layoutSubviews(); layoutSurface() }
     override func didMoveToWindow() {
@@ -878,7 +833,6 @@ final class FluidBackgroundNativeView: PlatformView {
         if canRender { restoreVisibleRendering() }
         else { stopVisibleRendering() }
     }
-    #endif
 
     private func layoutSurface() {
         CATransaction.begin()
@@ -886,37 +840,27 @@ final class FluidBackgroundNativeView: PlatformView {
         if fallback.frame != bounds { fallback.frame = bounds }
         if surface?.frame != bounds { surface?.frame = bounds }
         CATransaction.commit()
-        #if os(iOS)
         guard canRender else { return }
-        #endif
         guard let surface, bounds.width > 0, bounds.height > 0 else { return }
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        #if os(iOS)
         // It is already blurred before upload; spend fewer pixels on the
         // moving background, not on the sharp artwork or lyrics above it.
         let limit: CGFloat = lowPower ? 480 : 720
         let fit = min(lowPower ? 0.65 : 0.78, limit / max(bounds.width, bounds.height))
-        #else
-        let limit: CGFloat = lowPower ? 640 : 960
-        let fit = min(1, limit / max(bounds.width, bounds.height))
-        #endif
         let size = CGSize(width: max(1, (bounds.width * fit).rounded()),
                           height: max(1, (bounds.height * fit).rounded()))
         // Reassigning drawableSize on every SwiftUI layout invalidates drawable
         // storage even when a slide changes only the position of the player.
         guard surface.drawableSize != size else { return }
-        #if os(iOS)
         // A new drawable stays black until its frame is presented. While the
         // window turns, keep the current frame stretched to the new bounds and
         // resize once the rotation ends.
         if CoverRotation.isActive, current != nil, !surface.isHidden { return }
-        #endif
         surface.drawableSize = size
         drawFrame()
     }
 
     private func updateLink() {
-        #if os(iOS)
         // Also guard native callbacks (layout/artwork completion) while the
         // SwiftUI scene environment is still catching up with UIKit.
         guard canRender else {
@@ -925,12 +869,7 @@ final class FluidBackgroundNativeView: PlatformView {
             return
         }
         spectrumInterest.setEnabled(running && !reducedMotion)
-        #endif
-        #if os(iOS)
         let awaitingPresentation=awaitingFirstPresent
-        #else
-        let awaitingPresentation=false
-        #endif
         guard window != nil, surface != nil, current != nil,
               running || awaitingPresentation || needsFrame || previous != nil || abs(dark - targetDark) > 0.001
                 || (!reducedMotion && !motion.isAtRest) else {
@@ -940,34 +879,22 @@ final class FluidBackgroundNativeView: PlatformView {
             return
         }
         guard link == nil else { return }
-        #if os(macOS)
-        let display = displayLink(target: target, selector: #selector(FluidBackgroundLinkTarget.step(_:)))
-        display.preferredFrameRateRange = AppDisplayMotion.range(
-            maximumFPS: window?.screen?.maximumFramesPerSecond)
-        #else
         let display = CADisplayLink(target: target, selector: #selector(FluidBackgroundLinkTarget.step(_:)))
         display.preferredFrameRateRange = AppDisplayMotion.range(
             maximumFPS: window?.windowScene?.screen.maximumFramesPerSecond)
-        #endif
         display.add(to: .main, forMode: .common)
         link = display
     }
 
     fileprivate func step(_ display: CADisplayLink) {
-        #if os(iOS)
         guard canRender else { stopVisibleRendering(); return }
-        #endif
         let now = CACurrentMediaTime()
         guard let lastTime else { self.lastTime = now; return }
         // No secondary wall-clock throttle: the compositor link already sets
         // the adaptive cadence. The worker's existing single-frame backpressure
         // keeps slow GPU frames from accumulating while preserving elapsed time.
         guard now > lastTime else { return }
-        #if os(macOS)
-        let maximum = window?.screen?.maximumFramesPerSecond
-        #else
         let maximum = window?.windowScene?.screen.maximumFramesPerSecond
-        #endif
         let requested = AppDisplayMotion.range(maximumFPS:maximum)
         let current = display.preferredFrameRateRange
         if current.minimum != requested.minimum || current.maximum != requested.maximum || current.preferred != requested.preferred {
@@ -991,9 +918,7 @@ final class FluidBackgroundNativeView: PlatformView {
     }
 
     private func drawFrame() {
-        #if os(iOS)
         guard canRender else { return }
-        #endif
         guard window != nil, let renderer, let surface, let current,
               bounds.width > 0, bounds.height > 0 else { return }
         let blend = transitionStart.map { min(1, max(0, (CACurrentMediaTime() - $0) / 0.6)) } ?? 1
@@ -1013,7 +938,6 @@ final class FluidBackgroundNativeView: PlatformView {
         }
         var frame = ArtworkFlowFrameProducer.Frame(surface:surface,renderer:renderer,
             current:current,previous:previous,uniforms:uniforms)
-        #if os(iOS)
         if awaitingFirstPresent {
             // Only startup/missing-art needs this callback; steady motion
             // has no extra presentation callback and no extra GPU rendering.
@@ -1030,7 +954,6 @@ final class FluidBackgroundNativeView: PlatformView {
                 }
             }
         }
-        #endif
         needsFrame = !producer.submit(frame)
         // A paused/reduced-motion cover change still retries if the worker was
         // occupied. No old frame is queued, and a static update cannot be lost.

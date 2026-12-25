@@ -1,4 +1,3 @@
-#if os(iOS)
 import CoreText
 import SwiftUI
 import UIKit
@@ -214,12 +213,13 @@ private enum MusicBedNativeCurve {
 }
 
 private struct MusicBedRingsSurface:UIViewRepresentable {
+    @Environment(\.appThemePalette) private var appThemePalette
     let level:MusicHapticBedLevel
     let selected:Bool
     let pulse:MusicBedPulse?
     let reduced:Bool
     func makeUIView(context:Context)->MusicBedRingsHost {.init(count:level.ringCount)}
-    func updateUIView(_ view:MusicBedRingsHost,context:Context){view.update(selected:selected,pulse:pulse,reduced:reduced)}
+    func updateUIView(_ view:MusicBedRingsHost,context:Context){view.update(selected:selected,pulse:pulse,reduced:reduced,accent:appThemePalette.accent)}
     static func dismantleUIView(_ view:MusicBedRingsHost,coordinator:()){view.stop()}
 }
 
@@ -251,8 +251,8 @@ private final class MusicBedRingsHost:UIView {
         CATransaction.commit()
     }
     func stop(){for ring in rings {ring.removeAllAnimations();ring.transform=CATransform3DIdentity}}
-    func update(selected:Bool,pulse:MusicBedPulse?,reduced:Bool){
-        let color=UIColor(selected ? Theme.accent:Color.secondary).resolvedColor(with:traitCollection)
+    func update(selected:Bool,pulse:MusicBedPulse?,reduced:Bool,accent:Color){
+        let color=UIColor(selected ? accent:Color.secondary).resolvedColor(with:traitCollection)
         CATransaction.begin();CATransaction.setDisableActions(true)
         defer{CATransaction.commit()}
         let selectionChanged=lastSelected != selected
@@ -292,13 +292,14 @@ private final class MusicBedRingsHost:UIView {
 }
 
 private struct MusicBedLabelSurface:UIViewRepresentable {
+    @Environment(\.appThemePalette) private var appThemePalette
     let level:MusicHapticBedLevel
     let title:String
     let selected:Bool
     let pulse:MusicBedPulse?
     let reduced:Bool
     func makeUIView(context:Context)->MusicBedLabelHost {.init(level:level,title:title)}
-    func updateUIView(_ view:MusicBedLabelHost,context:Context){view.updateTitle(level:level,title:title);view.update(selected:selected,pulse:pulse,reduced:reduced)}
+    func updateUIView(_ view:MusicBedLabelHost,context:Context){view.updateTitle(level:level,title:title);view.update(selected:selected,pulse:pulse,reduced:reduced,accent:appThemePalette.accent)}
     static func dismantleUIView(_ view:MusicBedLabelHost,coordinator:()){view.stop()}
 }
 
@@ -368,13 +369,13 @@ private final class MusicBedLabelHost:UIView {
         for p in pieces {p.removeAllAnimations();p.transform=CATransform3DIdentity}
         tile.transform=CATransform3DIdentity
     }
-    func update(selected:Bool,pulse:MusicBedPulse?,reduced:Bool){
+    func update(selected:Bool,pulse:MusicBedPulse?,reduced:Bool,accent:Color){
         let tint=UIColor(selected ? Color.white:Color.primary).resolvedColor(with:traitCollection)
         CATransaction.begin();CATransaction.setDisableActions(true)
         defer{CATransaction.commit()}
         let selectionChanged=lastSelected != selected
         let priorOpacity=tile.presentation()?.opacity ?? tile.opacity
-        tile.backgroundColor=UIColor(Theme.accent).resolvedColor(with:traitCollection).cgColor
+        tile.backgroundColor=UIColor(accent).resolvedColor(with:traitCollection).cgColor
         tile.opacity=selected ? 1:0
         for piece in [full]+pieces {
             let prior=piece.presentation()?.fillColor ?? piece.fillColor
@@ -574,4 +575,3 @@ private enum MusicBedStrokeMotion {
         ]
     ]
 }
-#endif

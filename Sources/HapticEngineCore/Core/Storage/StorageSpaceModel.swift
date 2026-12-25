@@ -8,39 +8,27 @@ final class StorageSpaceModel: ObservableObject {
     @Published private(set) var clearingCategory: StorageCategory?
     @Published private(set) var message: String?
     private let reader: StorageUsageReader
-    private let audio: OfflineStore
     private let images: ImageCache
     private var reloadRequested = false
 
-    init(reader: StorageUsageReader? = nil, audio: OfflineStore = .shared, images: ImageCache = .shared) {
-        self.audio = audio
+    init(reader: StorageUsageReader? = nil, images: ImageCache = .shared) {
         self.images = images
         let musicCaches = Self.musicCacheDirectories
-        #if os(iOS)
         let musicFiles = LocalMusicStoragePaths(documents: .documentsDirectory,
             musicFolder: LocalMusicLibrary.musicDirectory.lastPathComponent,
             downloadFolder: LocalMusicLibrary.downloadFolderName, extensions: LocalMusicLibrary.audioExtensions)
         let cacheRoot: URL? = HapticEnginePaths.isOfflineUITest ? nil : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-        #else
-        let musicFiles: LocalMusicStoragePaths? = nil
-        let cacheRoot: URL? = nil
-        #endif
         self.reader = reader ?? StorageUsageReader(
             roots: HapticEnginePaths.storageRoots + [images.directory, Bundle.main.bundleURL] + musicCaches,
             imageDirectory: images.directory, musicCacheDirectories: musicCaches,
-            downloadDirectory: audio.directory.appendingPathComponent("downloads"),
+            downloadDirectory: HapticEnginePaths.applicationSupport.appendingPathComponent("Offline/downloads"),
             volumeURL: HapticEnginePaths.applicationSupport, appDataLocations: Self.appDataLocations,
-            musicFiles: musicFiles, cacheRoot: cacheRoot, manualMusicRoot: ManualPlaybackCache.libraryRoot)
+            musicFiles: musicFiles, cacheRoot: cacheRoot)
     }
 
     /// The song cache the player on this platform actually writes to.
     static var musicCacheDirectories: [URL] {
-        // Decrypted Qishui songs are played from the temporary folder.
-        #if os(macOS)
-        [HapticEngineDirectories.caches("Audio"), QishuiAudio.directory]
-        #else
-        [AudioCache.shared.directory, QishuiAudio.directory, MusicSingingStems.directory]
-        #endif
+        [MusicSingingStems.directory]
     }
 
     /// Where each kind of app data lives. Paths not listed count as `.other`.
@@ -50,24 +38,20 @@ final class StorageSpaceModel: ObservableObject {
         func at(_ kind: AppDataKind, _ base: URL, _ names: String...) -> [AppDataLocation] {
             names.map { AppDataLocation(kind: kind, url: base.appendingPathComponent($0)) }
         }
-        #if os(iOS)
         let extraLocations = [
             AppDataLocation(kind: .temporary, url: FileManager.default.temporaryDirectory),
             // The model manager reads ONNX, config and dictionary files here.
             // Unlike legacy support/Models, user-installed files are read-only in Storage.
             AppDataLocation(kind: .localModels, url: .documentsDirectory.appendingPathComponent("model", isDirectory: true))
         ]
-        #else
-        let extraLocations: [AppDataLocation] = []
-        #endif
         return extraLocations
-            + at(.library, support, "playlists", "platform-catalog.json")
+
             + at(.networkCache, network, "Cache.db", "Cache.db-shm", "Cache.db-wal", "fsCachedData")
             + at(.analysis, support, "Analysis")
             + at(.models, support, "Models")
             + at(.diagnostics, support, "Diagnostics", "seamtraces", "taps", "automix-feedback.jsonl")
-            + at(.offlineIndex, support, "Offline")
-            + at(.account, support, "cookies.json", "account-snapshot.json", "device-id")
+
+
             + [AppDataLocation(kind: .application, url: Bundle.main.bundleURL)]
     }
 
@@ -96,7 +80,7 @@ final class StorageSpaceModel: ObservableObject {
         let urls = Self.appDataLocations.filter { $0.kind == kind }.map(\.url)
         let keepAfter: Date? = kind == .temporary ? Date().addingTimeInterval(-Self.inUseWindow) : nil
         let failed = await Task.detached(priority: .userInitiated) {
-            Self.remove(urls, keepingModifiedAfter: keepAfter, sparing: kind == .temporary ? [QishuiAudio.directory] : [])
+            Self.remove(urls, keepingModifiedAfter: keepAfter, sparing: [])
         }.value
         message = failed ? HapticL10n.string( "部分数据未能删除") : HapticL10n.string( "已删除\(kind.title)")
         await reload(clearMessage: false)
@@ -143,19 +127,9 @@ final class StorageSpaceModel: ObservableObject {
         defer { isLoading = false }
         repeat {
             reloadRequested = false
-            do {
-                let files = try await audio.storageFiles()
-                let measured = await reader.read(audioFiles: files)
-                guard !Task.isCancelled else { return }
-                snapshot = measured
-            } catch {
-                var result = await reader.read(audioFiles: [])
-                guard !Task.isCancelled else { return }
-                result.partial = true
-                result.unavailableCategories = [.musicCache, .downloads, .appData]
-                snapshot = result
-                message = HapticL10n.string( "部分存储信息不可用")
-            }
+            let measured = await reader.read(audioFiles: [])
+            guard !Task.isCancelled else { return }
+            snapshot = measured
         } while reloadRequested && !Task.isCancelled
     }
 
@@ -171,23 +145,14 @@ final class StorageSpaceModel: ObservableObject {
                 try await images.clear()
                 message = HapticL10n.string( "图片缓存已清除")
             case .musicCache:
-                #if os(macOS)
-                await EngineAudioCache.shared.removeAll()
-                #else
                 PlayerService.shared.invalidateSingingCache()
                 let clearedStems = await Task.detached(priority: .userInitiated) {
                     MusicSingingStems.clearCache()
                 }.value
                 PlayerService.shared.invalidateSingingCache()
+                if clearedStems { MusicAlignmentJobs.shared.display.clearPausedStems() }
                 MusicAlignmentJobs.shared.display.singingCacheDidChange()
                 guard clearedStems else { throw CocoaError(.fileWriteUnknown) }
-                try await AudioCache.shared.clear()
-                #endif
-                let cutoff = Date().addingTimeInterval(-Self.inUseWindow)
-                _ = await Task.detached(priority: .userInitiated) {
-                    Self.remove([QishuiAudio.directory], keepingModifiedAfter: cutoff)
-                }.value
-                await DownloadManager.shared.refreshCachedTracks()
                 message = HapticL10n.string( "歌曲缓存已清除")
             default: return
             }

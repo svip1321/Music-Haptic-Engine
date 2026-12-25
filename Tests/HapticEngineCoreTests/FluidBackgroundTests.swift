@@ -350,7 +350,7 @@ import Testing
         #expect(difference(outgoing, start) > 20)
         #expect(difference(halfway, outgoing) > 5)
         #expect(difference(halfway, start) > 5)
-        if let path = ProcessInfo.processInfo.environment["CODA_BACKGROUND_PREVIEW"] {
+        if let path = ProcessInfo.processInfo.environment["MHE_BACKGROUND_PREVIEW"] {
             let frames = [start, moved, kick, dark, contrast]
             let preview = try #require(CGContext(data: nil, width: 1500, height: 210, bitsPerComponent: 8,
                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

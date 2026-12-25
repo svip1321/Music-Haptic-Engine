@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from MeloX a41ea0e1 (GPL-3.0-only). See ThirdPartyNotices/MeloX.md.
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 @preconcurrency import AVFoundation
 
 enum AudioPlaybackState: Equatable { case idle, loading, paused, playing }
+
+enum PlaybackOutputPolicy {
+    static func gain(systemControlled:Bool,stored:Float)->Float {
+        if systemControlled {return 1}
+        return stored.isFinite ? min(1,max(0,stored)) : 1
+    }
+}
 
 @MainActor
 final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
@@ -17,6 +24,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private(set) var itemID: UUID?
     private(set) var error: Error?
     private(set) var channelCount: AVAudioChannelCount = 2
+    private var multichannelSingingRoute: MusicStereoLayout.FrontRoute?
     private var player: AudioPlayer?
     private var loadContinuation: CheckedContinuation<Bool, Never>?
     private var source: URL?
@@ -35,6 +43,14 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     var hasCurrentItem: Bool { itemID != nil }
     var sourceURL: URL? { source }
     var isReady: Bool { state == .playing || state == .paused }
+    var outputActive: Bool {
+        guard let player else {return false}
+        #if targetEnvironment(simulator)
+        return player.isEngineRunning
+        #else
+        return player.isEngineRunning && player.isHardwareRunning
+        #endif
+    }
     var currentPlaybackTime: TimeInterval? {
         guard let player, !isSeeking, initialSeek == nil else { return nil }
         return finishedPosition ?? max(player.progress, 0)
@@ -68,8 +84,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     var volume: Float {
         get { outputVolume }
         set {
-            outputVolume = newValue
-            if isReady { player?.volume = newValue }
+            outputVolume = PlaybackOutputPolicy.gain(systemControlled:false,stored:newValue)
+            if isReady && !isSeeking { player?.volume = outputVolume }
         }
     }
 
@@ -86,6 +102,15 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         transition(to: .loading)
         let format = await AudioPlaybackFormat.load(from: source)
         guard itemID == id, !Task.isCancelled else { return false }
+        // A route/interruption can have deactivated the session since launch.
+        // Activate again before opening a new hardware output; never alter
+        // the system's volume or mute position.
+        do {try AVAudioSession.sharedInstance().setActive(true)}
+        catch {
+            self.error=error
+            transition(to:.paused)
+            return false
+        }
         let player = AudioPlayer(
             configuration: AudioPlayerConfiguration(
                 bufferSizeInSeconds: max(bufferDuration, 8),
@@ -93,10 +118,14 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             outputFormat: format, httpDataSink: httpDataSink)
         self.player = player
         channelCount = format?.channelCount ?? 2
+        multichannelSingingRoute = format.flatMap {
+            MusicStereoLayout.resolve(format:$0,isFLAC:source.isFileURL && source.pathExtension.lowercased()=="flac")?.route
+        }
+        player.singingMixer.setMultichannelRoute(multichannelSingingRoute)
         player.volume = 0
         player.delegate = self
         if let sampleSink {
-            player.frameFiltering.add(entry: "coda.spectrum") { buffer, when in sampleSink(buffer, when) }
+            player.frameFiltering.add(entry: "hapticEngine.spectrum") { buffer, when in sampleSink(buffer, when) }
         }
         return await withCheckedContinuation { continuation in
             loadContinuation = continuation
@@ -104,7 +133,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         }
     }
 
-    var supportsSinging: Bool { isReady && (1...2).contains(channelCount) }
+    var supportsSinging: Bool { isReady && ((1...2).contains(channelCount) || multichannelSingingRoute?.channels == Int(channelCount)) }
     func setSingingPCM(_ pcm: MusicSingingPCM?, level: Double = 1) {
         player?.singingMixer.setPCM(pcm, level: level)
     }
@@ -113,14 +142,19 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     func play() {
         cancelMiniTransport()
         wantsPlayback = true
-        #if os(iOS)
         zzTrace("deck.play playerState=\(String(describing: player?.state)) progress=\(String(describing: player?.progress))")
-        #endif
         if player?.state == .stopped { seek(to: 0) }
         player?.resume()
         // resume() can fail while the system audio session is unavailable.
         // Only report playing once the underlying player accepted the resume.
-        if isReady, let player, player.state != .paused { transition(to: .playing) }
+        if let player {
+            switch player.state {
+            case .playing: reconcileReadyOutput()
+            case .running,.bufferring: transition(to:.loading)
+            case .paused: transition(to:.paused)
+            default: break
+            }
+        }
     }
 
     func play(atRate rate: Float) { self.rate = rate }
@@ -151,7 +185,10 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
                   self.miniTransportRequestID == id else { return }
             self.miniTransportRequestID = nil
             let playing = wanted && (player.state == .playing || player.state == .running || player.state == .bufferring)
-            self.transition(to: playing ? .playing : .paused)
+            if playing {
+                if player.state == .playing {self.reconcileReadyOutput()}
+                else {self.transition(to:.loading)}
+            } else {self.transition(to:.paused)}
             completion(playing)
         }
         return true
@@ -218,29 +255,34 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         guard player === self.player else { return }
         switch newState {
         case .playing:
-            guard initialSeek == nil, !player.isSeeking, player.state == .playing else { return }
-            let completedSeek = isSeeking
-            isSeeking = false
-            if !wantsPlayback && miniTransportRequestID == nil { player.pause() }
-            player.volume = outputVolume
-            transition(to: wantsPlayback ? .playing : .paused)
-            loadContinuation?.resume(returning: true)
-            loadContinuation = nil
-            if completedSeek { onSeekCompleted?() }
+            reconcileReadyOutput()
         case .bufferring, .running:
-            transition(to: .loading)
+            if player.state == newState {transition(to: .loading)}
         case .paused:
-            if !isSeeking { transition(to: .paused) }
+            if !isSeeking && player.state == .paused { transition(to: .paused) }
         case .ready, .stopped, .error, .disposed:
             break
         }
     }
 
+    /// Reconcile against the current decoder state, not a stale queued
+    /// callback. It also closes the seek gain gate if a state notification
+    /// was coalesced during a quick pause/seek/route change.
+    func reconcileReadyOutput() {
+        guard let player,initialSeek == nil,!player.isSeeking,player.state == .playing else {return}
+        let completedSeek=isSeeking
+        isSeeking=false
+        if !wantsPlayback && miniTransportRequestID == nil {player.pause()}
+        if player.volume != outputVolume {player.volume=outputVolume}
+        transition(to:wantsPlayback ? .playing : .paused)
+        loadContinuation?.resume(returning:true)
+        loadContinuation=nil
+        if completedSeek {onSeekCompleted?()}
+    }
+
     func audioPlayerDidFinishPlaying(player: AudioPlayer, entryId: AudioEntryId,
                                      stopReason: AudioPlayerStopReason, progress: Double, duration: Double) {
-        #if os(iOS)
         zzTrace("deck.didFinish reason=\(stopReason) progress=\(progress) duration=\(duration) same=\(player === self.player) entryMatch=\(currentEntryID == entryId)")
-        #endif
         guard player === self.player, currentEntryID == entryId, stopReason == .eof else { return }
         finishedPosition = progress
         isSeeking = false

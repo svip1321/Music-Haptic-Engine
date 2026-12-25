@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -25,6 +24,7 @@ import Combine
 
 /// Eight default placeholders, with a dynamically expanding local music grid. No bundled audio.
 struct MusicHapticPreviewHome: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @Environment(\.colorScheme) private var scheme
     private let library = LocalMusicLibrary.shared
     @ObservedObject private var libraryDisplay = PreviewHomeLibraryDisplay.shared
@@ -97,7 +97,7 @@ struct MusicHapticPreviewHome: View {
                             .padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(appThemePalette.accent)
                     .padding(.horizontal, phone.contentInset)
                 }
                 if libraryDisplay.snapshot.unreadable > 0 {
@@ -150,6 +150,7 @@ struct MusicHapticPreviewHome: View {
 }
 
 private struct PreviewSongCard: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     let track: Track
     let queue: [Track]
     let library: LocalMusicLibrary
@@ -179,7 +180,7 @@ private struct PreviewSongCard: View {
         .overlay {
             if coverAddress != nil {
                 RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous)
-                    .strokeBorder(Theme.accent.opacity(0.46),lineWidth:1.5)
+                    .strokeBorder(appThemePalette.accent.opacity(0.46),lineWidth:1.5)
                     .allowsHitTesting(false)
             }
         }
@@ -200,37 +201,47 @@ private struct PreviewSongCard: View {
             .modifier(TrackContextPreview(useNativeLift: true, previewHeight: 170, preview: {
                 AnyView(cover.padding(.vertical, 12))
             }) {
-                MusicStemProgressMenuStatus(track: track)
-                Button("播放", systemImage: "play.fill") { songTap(); player.play(tracks: queue, source: .none, startAt: track) }
-                Button("手动匹配歌词", systemImage: "text.quote") { pairing = PairRequest(coverOnly: false) }
-                Button("匹配专辑封面", systemImage: "photo") { pairing = PairRequest(coverOnly: true) }
-                Divider()
-                if current && alignmentDisplay.stemStages[MusicAlignmentTrackKey(track)] != nil {
-                    Button("暂停生成音轨", systemImage: "pause") { player.cancelKimSingingStems(for: track) }
-                } else {
-                    Button("用 Kim 生成人声与伴奏", systemImage: "waveform") {
-                        guard current else { ToastCenter.shared.show("请先播放这首歌曲，再长按生成人声"); return }
-                        player.generateKimSingingStems(for: track)
-                    }
+                Section("歌曲操作") {
+                    Button("播放", systemImage: "play.fill") { songTap(); player.play(tracks: queue, source: .none, startAt: track) }
+                    Button("手动匹配歌词", systemImage: "text.quote") { pairing = PairRequest(coverOnly: false) }
+                    Button("匹配专辑封面", systemImage: "photo") { pairing = PairRequest(coverOnly: true) }
                 }
-                if player.hasAlignmentJob(for: track) {
-                    if alignmentDisplay.manuallyPausedKeys.contains(MusicAlignmentTrackKey(track)) {
-                        Button("继续对齐") { player.resumeAlignment(for: track) }
-                    } else {
-                        Button("暂停对齐") { player.pauseAlignment(for: track) }
+                Section("使用模型") {
+                    let stemAction = alignmentDisplay.stemMenuAction(for:MusicAlignmentTrackKey(track),canGenerate:true)
+                    if stemAction == .pause || stemAction == .pausing || stemAction == .resume {
+                        MusicStemProgressMenuStatus(track: track)
                     }
-                    Button("停止对齐", role: .destructive) { player.stopAlignment(for: track) }
-                } else {
-                    Menu {
-                        Button("逐字对齐歌词与触感") { chooseLanguage(false) }
+                    switch stemAction {
+                    case .pause:
+                        Button("暂停生成音轨", systemImage: "pause") { player.cancelKimSingingStems(for: track) }
+                    case .pausing:
+                        Button("正在暂停生成音轨", systemImage: "pause.circle") {}.disabled(true)
+                    case .resume:
+                        Button("继续生成音轨", systemImage: "play.fill") { player.generateKimSingingStems(for: track) }
+                    case .generate:
+                        Button("用 Kim 生成人声与伴奏", systemImage: "waveform") {
+                            guard current else { ToastCenter.shared.show("请先播放这首歌曲，再长按生成人声"); return }
+                            player.generateKimSingingStems(for: track)
+                        }
+                    case .hidden: EmptyView()
+                    }
+                    if player.hasAlignmentJob(for: track) {
+                        if alignmentDisplay.manuallyPausedKeys.contains(MusicAlignmentTrackKey(track)) {
+                            Button("继续对齐", systemImage: "play.fill") { player.resumeAlignment(for: track) }
+                        } else {
+                            Button("暂停对齐", systemImage: "pause") { player.pauseAlignment(for: track) }
+                        }
+                        Button("停止对齐", systemImage: "stop", role: .destructive) { player.stopAlignment(for: track) }
+                    } else {
+                        Button("逐字对齐歌词与触感", systemImage: "waveform.path") { chooseLanguage(false) }
                         if alignmentDisplay.hasContinuation(for: MusicAlignmentTrackKey(track)) {
-                            Button("补对齐") {
+                            Button("补对齐", systemImage: "arrow.clockwise") {
                                 guard current else { ToastCenter.shared.show("请先播放这首歌曲"); return }
                                 player.continueLyricsAndHaptics(for: track)
                             }
-                            Button("更正对齐语言") { chooseLanguage(true) }
+                            Button("更正对齐语言", systemImage: "globe") { chooseLanguage(true) }
                         }
-                    } label: { Label("模型对齐", systemImage: "waveform.path") }
+                    }
                 }
             })
             Text(track.name).font(Theme.Typography.cardTitle).lineLimit(2)
@@ -244,7 +255,7 @@ private struct PreviewSongCard: View {
             .frame(minHeight:20,alignment:.leading)
         }
         .sheet(item: $pairing) { item in
-            ManualLyricsMatchSheet(request: ManualLyricsRequest(track: track, account: nil), coverOnly: item.coverOnly)
+            ManualLyricsMatchSheet(request: ManualLyricsRequest(track: track), coverOnly: item.coverOnly)
         }
         .modifier(LocalAlignmentLanguageDialog(isPresented: $showsLanguage, correcting: correctingLanguage, onSelect: { language in
             guard current else { return }
@@ -269,6 +280,7 @@ private struct PreviewSongCard: View {
 }
 
 struct PreviewLyricsPairingPage: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @ObservedObject private var library = LocalMusicLibrary.shared
     private struct Request: Identifiable { let id = UUID(); let track: Track; let cover: Bool }
     @State private var request: Request?
@@ -286,7 +298,7 @@ struct PreviewLyricsPairingPage: View {
                                 Text(track.artistNames).font(.footnote).foregroundStyle(.secondary).hapticSettingsInk()
                             }
                             Spacer()
-                            Image(systemName: "ellipsis").foregroundStyle(Theme.accent).hapticSettingsInk(.button)
+                            Image(systemName: "ellipsis").foregroundStyle(appThemePalette.accent).hapticSettingsInk(.button)
                         }
                     }
                 }
@@ -296,7 +308,7 @@ struct PreviewLyricsPairingPage: View {
         .hapticSettingsDetailTitle("歌词与封面配对")
         .appNavigationBarBackground()
         .sheet(item: $request) { item in
-            ManualLyricsMatchSheet(request: ManualLyricsRequest(track: item.track, account: nil), coverOnly: item.cover)
+            ManualLyricsMatchSheet(request: ManualLyricsRequest(track: item.track), coverOnly: item.cover)
         }
         .task { await library.refresh() }
     }
@@ -337,28 +349,18 @@ struct MusicHapticPreviewLocalMusicPage: View {
     }
 }
 
-/// Local favorites use the same heart feedback without calling a music platform.
-@MainActor final class PreviewLocalFavorites: ObservableObject {
-    static let shared = PreviewLocalFavorites()
-    private static let key = "preview.local.favorites"
-    @Published private(set) var ids: Set<Int> = Set((UserDefaults.standard.array(forKey: "preview.local.favorites") as? [Int]) ?? [])
-    func toggle(_ id: Int) {
-        if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
-        UserDefaults.standard.set(ids.sorted(), forKey: Self.key)
-    }
-}
-
 /// One visual line per native layer. Core Text wraps at the actual width;
 /// labels never re-shape at display refresh rate. The same timestamp as
 /// Music's tab/transport cue drives an absolute native keyframe trajectory.
 struct PreviewProtocolLineText: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     enum Ink: Equatable {
         case primary, secondary, accent
-        var color: UIColor {
+        func color(accent: Color) -> UIColor {
             switch self {
             case .primary: return .label
             case .secondary: return .secondaryLabel
-            case .accent: return UIColor(Theme.accent)
+            case .accent: return UIColor(accent)
             }
         }
     }
@@ -386,9 +388,9 @@ struct PreviewProtocolLineText: View {
     var body: some View {
         let _ = appLocale
         let scopeKey = destination?.hashValue
-        let entry = scene == .active && entryCue?.scope.matches(scopeKey) == true ? entryCue?.date : nil
+        let entry = scene != .background && entryCue?.scope.matches(scopeKey) == true ? entryCue?.date : nil
         let pulse = [entry, lastPulse].compactMap { $0 }.max()
-        PreviewProtocolLineSurface(text: HapticL10n.raw(text,locale:appLocale), style: textStyle, weight: weight, ink: ink,
+        PreviewProtocolLineSurface(text: HapticL10n.raw(text,locale:appLocale), style: textStyle, weight: weight, ink: ink, accent: appThemePalette.accent,
                                    typeSize: typeSize, scheme: scheme, pulse: pulse,
                                    enabled: !reduceMotion)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -408,6 +410,7 @@ private struct PreviewProtocolLineSurface: UIViewRepresentable {
     let style: UIFont.TextStyle
     let weight: UIFont.Weight
     let ink: PreviewProtocolLineText.Ink
+    let accent: Color
     let typeSize: DynamicTypeSize
     let scheme: ColorScheme
     let pulse: Date?
@@ -420,7 +423,7 @@ private struct PreviewProtocolLineSurface: UIViewRepresentable {
     }
     func updateUIView(_ view: PreviewProtocolLinesHost, context: Context) { configure(view) }
     private func configure(_ view: PreviewProtocolLinesHost) {
-        view.configure(text: text, style: style, weight: weight, ink: ink, typeSize: typeSize,
+        view.configure(text: text, style: style, weight: weight, ink: ink, accent: accent, typeSize: typeSize,
                        scheme: scheme, pulse: pulse, enabled: enabled)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: PreviewProtocolLinesHost, context: Context) -> CGSize? {
@@ -452,13 +455,17 @@ private struct PreviewProtocolLineSurface: UIViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func configure(text: String, style: UIFont.TextStyle, weight: UIFont.Weight,
-                   ink: PreviewProtocolLineText.Ink, typeSize: DynamicTypeSize,
+                   ink: PreviewProtocolLineText.Ink, accent: Color, typeSize: DynamicTypeSize,
                    scheme: ColorScheme, pulse: Date?, enabled: Bool) {
         let size = UIFont.preferredFont(forTextStyle: style).pointSize
         let nextFont = UIFont.systemFont(ofSize: size, weight: weight)
-        let tint = ink.color.resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light))
-        if self.text != text || font != nextFont || color != tint {
-            self.text = text; font = nextFont; color = tint
+        let tint = ink.color(accent: accent).resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light))
+        if color != tint {
+            color = tint
+            for label in labels { label.textColor = tint }
+        }
+        if self.text != text || font != nextFont {
+            self.text = text; font = nextFont
             measuredWidth = -1; laidOutWidth = -1
             invalidateIntrinsicContentSize(); setNeedsLayout()
         }
@@ -588,4 +595,3 @@ private struct PreviewProtocolLineSurface: UIViewRepresentable {
         for l in labels { l.layer.removeAnimation(forKey: "preview.protocol.line") }
     }
 }
-#endif

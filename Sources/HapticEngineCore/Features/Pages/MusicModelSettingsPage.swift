@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import Combine
 
@@ -299,4 +298,3 @@ struct MusicModelSettingsPage: View {
         }
     }
 }
-#endif

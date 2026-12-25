@@ -11,7 +11,7 @@ struct PlaybackState: Codable {
 
     let audioQualityBadge: AudioQualityBadge?
     let session: PlaybackSession?
-    let recentContexts: [PlayContext]?
+    let savedAt: Date?
     let legacy: Legacy?
 
     struct Legacy: Decodable {
@@ -21,22 +21,24 @@ struct PlaybackState: Codable {
         let queueOrder: String?
     }
 
-    init(session: PlaybackSession?, recentContexts: [PlayContext], audioQualityBadge: AudioQualityBadge? = nil) {
+    init(session: PlaybackSession?, audioQualityBadge: AudioQualityBadge? = nil) {
         self.audioQualityBadge = audioQualityBadge
         self.session = session
-        self.recentContexts = recentContexts
+        self.savedAt = Date()
+
         legacy = nil
     }
 
     private enum CodingKeys: String, CodingKey {
-        case session, recentContexts, queue, audioQualityBadge
+        case session, queue, audioQualityBadge, savedAt
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         audioQualityBadge = try container.decodeIfPresent(AudioQualityBadge.self, forKey: .audioQualityBadge)
-        session = try container.decodeIfPresent(PlaybackSession.self, forKey: .session)
-        recentContexts = try container.decodeIfPresent([PlayContext].self, forKey: .recentContexts)
+        savedAt = try? container.decode(Date.self, forKey: .savedAt)
+        session = try? container.decode(PlaybackSession.self, forKey: .session)
+
         legacy = session == nil && container.contains(.queue) ? try Legacy(from: decoder) : nil
     }
 
@@ -44,6 +46,42 @@ struct PlaybackState: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(audioQualityBadge, forKey: .audioQualityBadge)
         try container.encodeIfPresent(session, forKey: .session)
-        try container.encodeIfPresent(recentContexts, forKey: .recentContexts)
+        try container.encodeIfPresent(savedAt, forKey: .savedAt)
+
+    }
+}
+
+/// Small atomic fallback independent of queue decoding and delayed full checkpoints.
+struct LocalResumeCheckpoint: Codable, Equatable {
+    let track: Track
+    let progress: TimeInterval
+    let savedAt: Date
+    init(track: Track, progress: TimeInterval, savedAt: Date = Date()) {
+        self.track = track
+        self.progress = progress.isFinite ? max(0, progress) : 0
+        self.savedAt = savedAt
+    }
+    var isLocal: Bool { LocalPlaybackAdmission.accepts(track) }
+    func session() -> PlaybackSession {
+        PlaybackSession(queue: [track], orderedQueue: [track], currentIndex: 0,
+                        currentTrack: track, playNext: [], source: .none, repeatMode: "off",
+                        shuffled: false, progress: progress)
+    }
+    /// Salvage a local current track even if a previous queue/source schema is invalid.
+    static func recover(from data: Data) -> LocalResumeCheckpoint? {
+        struct Envelope: Decodable {
+            struct Session: Decodable {
+                let tracks: [Track]
+                let currentTrack: Int
+                let progress: Double?
+            }
+            let session: Session?
+            let savedAt: Date?
+        }
+        guard let envelope=try? JSONDecoder().decode(Envelope.self,from:data),
+              let session=envelope.session,session.tracks.indices.contains(session.currentTrack) else {return nil}
+        let record=Self(track:session.tracks[session.currentTrack],progress:session.progress ?? 0,
+                        savedAt:envelope.savedAt ?? .distantPast)
+        return record.isLocal ? record : nil
     }
 }

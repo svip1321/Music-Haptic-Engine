@@ -44,7 +44,7 @@ struct ImageCacheClearTests {
     }
 
     @Test func lateRequestDoesNotRepopulateClearedDiskOrMemory() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("coda-image-clear-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mhe-image-clear-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredImageProtocol.self]
@@ -66,7 +66,7 @@ struct ImageCacheClearTests {
     }
 
     @Test func offlineArtworkSurvivesClearingOrdinaryImages() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("coda-protected-art-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mhe-protected-art-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let metadata = OfflineMetadataStore(directory: root.appendingPathComponent("offline"))
         let url = URL(string: "https://example.test/cover.png")!
@@ -82,7 +82,7 @@ struct ImageCacheClearTests {
     }
 
     @Test func expiredMemoryAndDiskRevalidateButRemainUsableOffline() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("coda-image-expiry-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mhe-image-expiry-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredImageProtocol.self]
@@ -115,7 +115,7 @@ struct ImageCacheClearTests {
     }
 
     @Test func diskBudgetEvictsLeastRecentlyUsedCover() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("coda-image-budget-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mhe-image-budget-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredImageProtocol.self]

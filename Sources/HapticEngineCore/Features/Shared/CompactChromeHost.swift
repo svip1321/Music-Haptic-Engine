@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// iPadOS 16 can route touches to NavigationStack's UIKit content underneath
@@ -86,4 +85,3 @@ private final class ChromeTouchBoundary: UIView {
         return super.hitTest(point, with: event) ?? self
     }
 }
-#endif

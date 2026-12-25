@@ -30,20 +30,12 @@ struct PhonePageLayout: DynamicProperty {
     var contentInset: CGFloat { isEnabled ? Theme.Spacing.phonePage : Theme.Layout.contentInset }
     @Environment(\.compactWindowLayout) private var compactWindowLayout
     var isEnabled: Bool {
-        #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .phone || compactWindowLayout
-        #else
-        compactWindowLayout
-        #endif
     }
 }
 
 enum WindowLayout {
     static let compactWidth: CGFloat = 760
-    #if os(macOS)
-    // Playback needs more room for two columns than browsing with a sidebar.
-    static let singleColumnPlayerWidth: CGFloat = 1180
-    #endif
     static let minimumWidth: CGFloat = 360
 }
 
@@ -51,6 +43,7 @@ enum WindowLayout {
 /// The navigation capsule stays fully expanded; every tab, search included,
 /// is a regular item in it.
 struct GlassTabBar: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     struct Item: Identifiable {
         let tab: IOSTab
         let title: LocalizedStringKey
@@ -117,20 +110,14 @@ struct GlassTabBar: View {
     private func itemLabel(_ item: GlassTabBar.Item) -> some View {
         let isSelected = selection == item.tab
         return VStack(spacing: 3) {
-            Group {
-                if item.icon == NavigationSymbol.library {
-                    LibraryStackIcon().frame(width: 26, height: 26)
-                } else {
-                    Image(systemName: item.icon)
-                        .font(.system(size: 23, weight: .semibold))
-                        .symbolVariant(.fill)
-                }
-            }
+            Image(systemName: item.icon)
+                .font(.system(size: 23, weight: .semibold))
+                .symbolVariant(.fill)
             Text(item.title)
                 .font(.system(size: 10, weight: .semibold))
         }
         .foregroundStyle(isSelected
-                         ? AnyShapeStyle(Theme.accent)
+                         ? AnyShapeStyle(appThemePalette.accent)
                          : AnyShapeStyle(Color.primary.opacity(0.8)))
         .appPageElementMotion(.button)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -192,7 +179,6 @@ private final class MiniPlayerDisplayState: ObservableObject {
         let title:String?
         let artist:String?
         let artwork:URL?
-        let fm:Bool
     }
     static let shared=MiniPlayerDisplayState()
     @Published private(set) var snapshot:Snapshot
@@ -201,11 +187,11 @@ private final class MiniPlayerDisplayState: ObservableObject {
     private var scheduled=false
     private init() {
         let player=PlayerService.shared
-        snapshot=Self.read(player.currentTrack,fm:player.isFMMode)
+        snapshot=Self.read(player.currentTrack)
         // Track metadata is not a playback toggle or a buffer progress event.
         // Only these two publishers can invalidate the artwork/title region.
-        subscription=Publishers.CombineLatest(player.$currentTrack,player.$isFMMode)
-            .map{Self.read($0.0,fm:$0.1)}
+        subscription=player.$currentTrack
+            .map{Self.read($0)}
             .removeDuplicates()
             .sink { [weak self] next in self?.enqueue(next) }
     }
@@ -221,9 +207,9 @@ private final class MiniPlayerDisplayState: ObservableObject {
             if self.snapshot != next {self.snapshot=next}
         }
     }
-    private static func read(_ track:Track?,fm:Bool)->Snapshot {
+    private static func read(_ track:Track?)->Snapshot {
         .init(trackID:track?.id,title:track?.name,artist:track?.artistNames,
-              artwork:track?.album.picUrl?.resizedImageURL(128),fm:fm)
+              artwork:track?.album.picUrl?.resizedImageURL(128))
     }
 }
 
@@ -237,11 +223,7 @@ private final class MiniPlayerPlayPauseDisplay:ObservableObject {
     private init() {
         let player=PlayerService.shared
         snapshot=Self.read(player)
-        #if os(iOS)
         let updates = player.objectWillChange.merge(with: player.miniTransportIntentChanged).eraseToAnyPublisher()
-        #else
-        let updates = player.objectWillChange.eraseToAnyPublisher()
-        #endif
         subscription=updates.sink { [weak self] _ in
             guard let self,!self.queued else{return}
             self.queued=true
@@ -254,12 +236,8 @@ private final class MiniPlayerPlayPauseDisplay:ObservableObject {
         }
     }
     private static func read(_ player:PlayerService)->Snapshot {
-        #if os(iOS)
         return .init(loading:player.showsPlaybackLoading && player.pendingMiniTransportPlayback != false,
                      playing:player.miniTransportIsPlaying)
-        #else
-        return .init(loading:player.showsPlaybackLoading,playing:player.isPlaying)
-        #endif
     }
 }
 
@@ -282,14 +260,10 @@ struct IOSMiniPlayerBar: View {
     @State private var previousMotion: MiniTransportMotionCue?
     @State private var nextMotion: MiniTransportMotionCue?
     @State private var playPauseMotion: MiniTransportMotionCue?
-    #if os(iOS)
     @State private var trackSummaryPulse = MiniTransportPulseState()
     @State private var trackSummaryRun: MiniSummaryRenderRun?
-    #endif
-    #if os(iOS)
     @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.30, dampingFraction: 0.80)))
     private var upwardPreview: CGFloat = 0
-    #endif
     let presentation: Presentation
     var tabMotion: Date?
     var tabMotionChannel:AppChromePulseChannel? = nil
@@ -298,21 +272,13 @@ struct IOSMiniPlayerBar: View {
     var onSummaryControlTap: (() -> Void)?
     
     private var phoneTransportMotion: Bool {
-        #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .phone
-        #else
-        false
-        #endif
     }
 
     /// The existing drag takes precedence over decorative glyph frames.
     /// This never alters its translation, gesture competition, or thresholds.
     private var previewingUpwardDrag: Bool {
-        #if os(iOS)
         upwardPreview > 0
-        #else
-        false
-        #endif
     }
 
     private var tabCue: MiniTransportMotionCue? {
@@ -326,10 +292,8 @@ struct IOSMiniPlayerBar: View {
     var body: some View {
         playerBarSurface
             .modifier(MiniPlayerTransportScale(isPressed: transportPressed, reduceMotion: reduceMotion))
-            #if os(iOS)
             .scaleEffect(reduceMotion ? 1 : 1 + 0.045 * upwardPreview / 36)
             .offset(y: reduceMotion ? 0 : -upwardPreview)
-            #endif
             .onPreferenceChange(MiniPlayerTransportPressKey.self) { pressed in
                 guard pressed != transportPressed else { return }
                 // Publish the press state without animating the entire accessory.
@@ -371,7 +335,7 @@ struct IOSMiniPlayerBar: View {
 
             if !presentation.isInline {
                 PlayerTransportButton(icon: "backward.fill", label: "上一首", size: controlIconSize,
-                                      width: controlSize, tint: PlayerControlAppearance.barTint, height: controlSize, disabled: display.snapshot.fm,
+                                      width: controlSize, tint: PlayerControlAppearance.barTint, height: controlSize, disabled: false,
                                       miniMotionGlyph: phoneTransportMotion,
                                       suspendsMiniMotion: previewingUpwardDrag,
                                       miniMotion: .latest(sharedCue, previousMotion),
@@ -413,23 +377,14 @@ struct IOSMiniPlayerBar: View {
                                    controlSize:controlSize,controlIconSize:controlIconSize) {
             let tap=Date()
             if phoneTransportMotion && !reduceMotion {
-                #if os(iOS)
                 playPauseMotion = .init(date:tap,grouped:true,wasPlaying:player.miniTransportIsPlaying)
-                #else
-                playPauseMotion = .init(date:tap,grouped:true,wasPlaying:player.isPlaying)
-                #endif
             }
             onTransportControlTap?(tap)
-            #if os(iOS)
             player.requestMiniTransportToggle()
-            #else
-            player.togglePlayPause()
-            #endif
         }
     }
 
     @ViewBuilder private var trackSummary: some View {
-        #if os(iOS)
         let cue = MiniTransportMotionCue.latest(sharedCue, .latest(previousMotion, nextMotion))
         let enabled = phoneTransportMotion && !reduceMotion
         trackSummaryContent(run: enabled && !previewingUpwardDrag ? trackSummaryRun : nil)
@@ -443,12 +398,8 @@ struct IOSMiniPlayerBar: View {
                 if suspended { suspendSummary(cue) }
             }
             .onDisappear { suspendSummary(cue) }
-        #else
-        trackSummaryContent(run:nil)
-        #endif
     }
 
-    #if os(iOS)
     private func startSummary(_ cue: MiniTransportMotionCue?,enabled:Bool) {
         guard cue != trackSummaryRun?.cue else { return }
         guard trackSummaryPulse.start(cue,enabled:enabled,suspended:previewingUpwardDrag,now:Date(),
@@ -462,31 +413,24 @@ struct IOSMiniPlayerBar: View {
         var t=Transaction();t.disablesAnimations=true
         withTransaction(t) { trackSummaryRun=nil }
     }
-    #endif
 
     private func trackSummaryContent(run: MiniSummaryRenderRun?) -> some View {
         HStack(spacing: presentation.isInline ? 8 : 10) {
             MiniSummaryArtwork(url:display.snapshot.artwork,size:artworkSize,corner:presentation.isInline ? 8:9, empty: display.snapshot.title == nil)
                 .equatable()
-                #if os(iOS)
                 .modifier(MiniSummaryAffineEffect(part:.artwork,progress:run?.target ?? 0,run:run).ignoredByLayout())
-                #endif
             VStack(alignment:.leading,spacing:1) {
                 Text(display.snapshot.title ?? HapticL10n.string("未在播放"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    #if os(iOS)
                     .modifier(MiniSummaryAffineEffect(part:.title,progress:run?.target ?? 0,run:run).ignoredByLayout())
-                    #endif
                 if !presentation.isInline {
                     Text(display.snapshot.artist ?? HapticL10n.raw("触感引擎"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        #if os(iOS)
                         .modifier(MiniSummaryAffineEffect(part:.subtitle,progress:run?.target ?? 0,run:run).ignoredByLayout())
-                        #endif
                 }
             }
             .frame(maxWidth:.infinity,alignment:.leading)
@@ -513,7 +457,6 @@ struct IOSMiniPlayerBar: View {
 
     private var expandGesture: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            #if os(iOS)
             .updating($upwardPreview) { value, preview, transaction in
                 guard player.hasCurrentTrack, !reduceMotion,
                       -value.translation.height > abs(value.translation.width) || preview > 0 else { return }
@@ -521,23 +464,17 @@ struct IOSMiniPlayerBar: View {
                 transaction.animation = nil
                 preview = 36 * travel / (36 + travel)
             }
-            #endif
             .onEnded { value in
-                #if os(iOS)
                 guard max(-value.translation.height, -value.predictedEndTranslation.height)
                     > abs(value.translation.width), NowPlayingPresentationMetrics.shouldExpandFromMiniPlayer(
                     translation: value.translation.height,
                     predictedTranslation: value.predictedEndTranslation.height
                 ) else { return }
-                #else
-                guard value.translation.height < -24 || value.predictedEndTranslation.height < -60 else { return }
-                #endif
                 openNowPlayingAfterPull()
             }
     }
 
     private func openNowPlayingAfterPull() {
-        #if os(iOS)
         if #available(iOS 26.0, *), !presentation.drawsBackground {
             guard let track = player.currentTrack else { return }
             let id = track.id
@@ -555,14 +492,12 @@ struct IOSMiniPlayerBar: View {
             }
             return
         }
-        #endif
         showNowPlaying()
     }
 
     private func showNowPlaying() {
         // The bar stays visible while idle; there is no player page to open yet.
         guard player.hasCurrentTrack else { return }
-        #if os(iOS)
         if #available(iOS 18.0, *) {
             player.showNowPlaying = true
         } else {
@@ -570,9 +505,6 @@ struct IOSMiniPlayerBar: View {
                 player.showNowPlaying = true
             }
         }
-        #else
-        withAnimation(AppAnimation.smooth) { player.showNowPlaying = true }
-        #endif
     }
 }
 
@@ -620,16 +552,12 @@ private struct MiniPlayerPlayPauseControl:View {
     @ViewBuilder private func miniPlayPauseGlyph(
         playing: Bool, tint: Color, cue: MiniTransportMotionCue?
     ) -> some View {
-        #if os(iOS)
         if phoneTransportMotion && !reduceMotion {
             MiniTransportAnimatedGlyph(kind: .toggle, tint: tint, size: controlIconSize,
                                        cue: cue, playing: playing, suspendsMotion: previewingUpwardDrag)
         } else {
             nativeMiniPlaybackGlyph(playing)
         }
-        #else
-        nativeMiniPlaybackGlyph(playing)
-        #endif
     }
 
     private func nativeMiniPlaybackGlyph(_ playing: Bool) -> some View {
@@ -665,17 +593,17 @@ enum LandscapeShortcut: Hashable {
     case library(Destination)
 
     static let leading: [LandscapeShortcut] = [.tab(.home), .tab(.search), .tab(.library)]
-    static let trailing: [LandscapeShortcut] = [.library(.downloaded)]
+    static let trailing: [LandscapeShortcut] = [.library(.localMusic)]
 
     var icon: String {
         switch self {
         case .tab(.home): return "house"
         case .tab(.search): return "doc.text.fill"
         case .tab(.library): return "gearshape.fill"
-        case .library(.cloud): return "icloud"
-        case .library(.recents): return "clock"
-        case .library(.downloaded): return "arrow.down"
-        default: return "star"
+
+
+        case .library(.localMusic): return "arrow.down"
+        default: return "music.note"
         }
     }
 
@@ -684,10 +612,10 @@ enum LandscapeShortcut: Hashable {
         case .tab(.home): return HapticL10n.string( "推荐")
         case .tab(.search): return HapticL10n.string( "协议")
         case .tab(.library): return HapticL10n.string( "设置")
-        case .library(.cloud): return HapticL10n.string( "云盘")
-        case .library(.recents): return HapticL10n.string( "最近")
-        case .library(.downloaded): return HapticL10n.string( "本地歌曲")
-        default: return HapticL10n.string( "收藏")
+
+
+        case .library(.localMusic): return HapticL10n.string( "本地歌曲")
+        default: return HapticL10n.string( "本地歌曲")
         }
     }
 }
@@ -697,6 +625,7 @@ enum LandscapeShortcut: Hashable {
 /// in place of the tab bar. Laid out against the whole screen, so it sits the same
 /// over Cover Flow and over ordinary pages.
 struct LandscapeChromeBar: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     static let height: CGFloat = 52
     static let shortcutSide: CGFloat = 44
     static let bottomInset: CGFloat = 12
@@ -743,7 +672,7 @@ struct LandscapeChromeBar: View {
                     onSelect(item)
                 } label: {
                     shortcutGlyph(item, isCurrent: isCurrent)
-                        .foregroundStyle(isCurrent ? Theme.accent : .primary)
+                        .foregroundStyle(isCurrent ? appThemePalette.accent : .primary)
                         .frame(width: Self.shortcutSide, height: Self.shortcutSide)
                         .compatGlass(interactive: true, in: Circle())
                         .contentShape(Circle())
@@ -763,7 +692,6 @@ struct LandscapeChromeBar: View {
 
     @ViewBuilder
     private func shortcutGlyph(_ item: LandscapeShortcut, isCurrent: Bool) -> some View {
-        #if os(iOS)
         if let kind = trailingGlyph(item) {
             LibraryShortcutAnimatedGlyph(kind: kind, pulse: activeStripMotion, strokeWeight: 1.22,synchronized:true)
                 .scaleEffect(landscapeScale(for: kind))
@@ -773,7 +701,7 @@ struct LandscapeChromeBar: View {
             if #available(iOS 26.0, *), let index = LandscapeShortcut.leading.firstIndex(of: item) {
                 let extent: CGFloat = index == 0 ? 24 : (index == 1 ? 21 : 26)
                 LandscapeTabMotionArtwork(index: index, pulse: activeStripMotion,
-                                          tint: isCurrent ? UIColor(Theme.accent) : .label, reduceMotion: reduceMotion)
+                                          tint: isCurrent ? UIColor(appThemePalette.accent) : .label, reduceMotion: reduceMotion)
                     .frame(width: extent, height: extent)
             } else {
                 originalShortcutGlyph(item)
@@ -782,9 +710,6 @@ struct LandscapeChromeBar: View {
             originalShortcutGlyph(item)
             #endif
         }
-        #else
-        originalShortcutGlyph(item)
-        #endif
     }
 
     private func originalShortcutGlyph(_ item: LandscapeShortcut) -> some View {
@@ -793,7 +718,6 @@ struct LandscapeChromeBar: View {
             .font(.system(size: 19, weight: .semibold))
     }
 
-    #if os(iOS)
     // Match the visible ink, not the already equal 44-point glass circles.
     private func landscapeScale(for kind: LibraryShortcutAnimatedGlyph.Kind) -> CGFloat {
         switch kind {
@@ -807,23 +731,18 @@ struct LandscapeChromeBar: View {
 
     private func trailingGlyph(_ item: LandscapeShortcut) -> LibraryShortcutAnimatedGlyph.Kind? {
         switch item {
-        case .library(.cloud): return .icloud
-        case .library(.recents): return .clock
-        case .library(.downloaded): return .download
-        case .library(.collections): return .star
+
+
+        case .library(.localMusic): return .download
+
         default: return nil
         }
     }
-    #endif
 
     private struct TransitionSource: ViewModifier {
         let namespace: Namespace.ID?
         func body(content: Content) -> some View {
-            #if os(iOS)
             if let namespace { content.nowPlayingTransitionSource(in: namespace) } else { content }
-            #else
-            content
-            #endif
         }
     }
 }

@@ -36,7 +36,6 @@ enum PreviewSongSlotOrdering {
     }
 }
 
-#if os(iOS)
 import SwiftUI
 import AVFoundation
 
@@ -102,4 +101,3 @@ import AVFoundation
         }
     }
 }
-#endif

@@ -236,6 +236,7 @@ struct QueuePanel: View {
 }
 
 private struct QueueRow: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @Environment(\.appSongRowTap) private var appSongRowTap
     let track: Track
     let isCurrent: Bool
@@ -260,7 +261,7 @@ private struct QueueRow: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.micro) {
                         Text(track.name)
                             .font(Theme.Typography.caption.weight(.medium))
-                            .foregroundStyle(isCurrent ? Theme.accent : .primary)
+                            .foregroundStyle(isCurrent ? appThemePalette.accent : .primary)
                             .lineLimit(1)
                             .appPageNativePairLine(0,key:"queue-inline:\(track.name):\(isCurrent)")
                         Text(track.artistNames)
@@ -276,11 +277,7 @@ private struct QueueRow: View {
             }
             .buttonStyle(.plain)
 
-            #if os(macOS)
-            TrackDownloadButton(track: track, isVisible: isHovering)
-            #else
             ModelAlignmentRowBadge(track: track)
-            #endif
 
             ZStack {
                 if isCurrent {

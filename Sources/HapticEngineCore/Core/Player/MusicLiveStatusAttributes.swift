@@ -1,4 +1,3 @@
-#if os(iOS)
 import ActivityKit
 import Foundation
 
@@ -12,4 +11,3 @@ struct MusicLiveStatusAttributes: ActivityAttributes {
         var detail: String?
     }
 }
-#endif

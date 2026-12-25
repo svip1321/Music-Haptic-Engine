@@ -69,6 +69,31 @@ final class MusicSingingMixerTests: XCTestCase {
         XCTAssertEqual(audio, original)
     }
 
+    func testMultichannelOriginalAndFrontStereoCrossfade() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let pcm = try XCTUnwrap(pair(at: directory))
+        let mixer = MusicSingingMixer()
+        mixer.setMultichannelRoute(.init(channels:6,left:1,right:2))
+        mixer.setPCM(pcm)
+        let original=(0..<12000).map{Float(($0%6)+1)/10}
+        var audio=original
+        audio.withUnsafeMutableBufferPointer{mixer.render($0.baseAddress!,count:2000,channels:6,startTime:0,sampleRate:44100)}
+        XCTAssertEqual(audio,original)
+        mixer.setLevel(0)
+        audio.withUnsafeMutableBufferPointer{mixer.render($0.baseAddress!,count:2000,channels:6,startTime:0,sampleRate:44100)}
+        let last=1999*6
+        XCTAssertEqual(audio[last+1],0.3,accuracy:0.001)
+        XCTAssertEqual(audio[last+2],0.15,accuracy:0.001)
+        for channel in [0,3,4,5]{XCTAssertEqual(audio[last+channel],0,accuracy:0.001)}
+        mixer.setLevel(1);audio=original
+        audio.withUnsafeMutableBufferPointer{mixer.render($0.baseAddress!,count:2000,channels:6,startTime:0,sampleRate:44100)}
+        for ch in 0..<6 {XCTAssertEqual(audio[last+ch],original[last+ch])}
+        mixer.setMultichannelRoute(nil);mixer.setLevel(0);audio=original
+        audio.withUnsafeMutableBufferPointer{mixer.render($0.baseAddress!,count:2000,channels:6,startTime:0,sampleRate:44100)}
+        XCTAssertEqual(audio,original)
+    }
+
     func testRefusesMismatchedFrameCount() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

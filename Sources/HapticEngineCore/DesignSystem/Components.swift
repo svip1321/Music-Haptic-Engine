@@ -1,15 +1,13 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 /// A quiet, consistent affordance for rows and section titles that navigate
 /// forward or reveal more content.
 struct DisclosureChevron: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     var body: some View {
         Image(systemName: "chevron.right")
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(appThemePalette.accent)
             .accessibilityHidden(true)
     }
 }
@@ -20,21 +18,13 @@ struct SkeletonView: View {
     var cornerRadius: CGFloat = Theme.Radius.standard
 
     var body: some View {
-        #if os(macOS)
-        // A single page can show dozens of placeholders while waiting on the
-        // network. Static shapes keep the whole window from compositing at 30 Hz.
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(.quaternary.opacity(0.5))
-        #else
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.quaternary.opacity(0.5))
             .overlay { SkeletonShimmer() }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        #endif
     }
 }
 
-#if os(iOS)
 /// One repeating animation per placeholder instead of a 30 Hz TimelineView:
 /// pages show dozens of skeletons while loading, and re-running each body
 /// every frame competed with scrolling.
@@ -63,7 +53,6 @@ private struct SkeletonShimmer: View {
         }
     }
 }
-#endif
 
 // MARK: - Staggered entrance
 
@@ -85,26 +74,9 @@ struct StaggeredAppearanceModifier: ViewModifier {
     @State private var isVisible = false
 
     @ViewBuilder func body(content: Content) -> some View {
-        #if os(iOS)
         // Same immediate phase-staggered leaf motion as the other pages;
         // do not keep cold category cards invisible until a delay elapses.
         content.appPageElementMotion(.card)
-        #else
-        content
-            .opacity(isVisible ? 1 : 0)
-            .offset(y: isVisible ? 0 : 16)
-            .onAppear {
-                if Platform.isReduceMotionEnabled
-                    || AnimationCache.hasAnimated(itemID) {
-                    isVisible = true
-                    return
-                }
-                withAnimation(AppAnimation.snappy.delay(AppAnimation.stagger(for: index))) {
-                    isVisible = true
-                }
-                AnimationCache.markAnimated(itemID)
-            }
-        #endif
     }
 }
 
@@ -182,15 +154,16 @@ struct PlayCountBadge: View {
 }
 
 struct VIPBadge: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     var body: some View {
         Text("VIP")
             .font(Theme.Typography.badge.weight(.bold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(appThemePalette.accent)
             .padding(.horizontal, Theme.Spacing.tight)
             .padding(.vertical, Theme.Spacing.micro)
             .overlay(
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .stroke(Theme.accent.opacity(0.8), lineWidth: 1)
+                    .stroke(appThemePalette.accent.opacity(0.8), lineWidth: 1)
             )
     }
 }
@@ -203,24 +176,7 @@ struct PlayOverlayButton: View {
     let action: () -> Void
 
     var body: some View {
-        #if os(macOS)
-        Button(action: action) {
-            Image(systemName: "play.fill")
-                .font(.system(size: size * 0.38, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .background(Theme.accent.opacity(0.92), in: Circle())
-                .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-        }
-        .buttonStyle(.pressable)
-        .opacity(visible ? 1 : 0)
-        .scaleEffect(visible ? 1 : 0.7)
-        .animation(AppAnimation.spring, value: visible)
-        // Opacity alone leaves it clickable while invisible.
-        .allowsHitTesting(visible)
-        #else
         EmptyView()
-        #endif
     }
 }
 
@@ -309,30 +265,6 @@ struct PlayerSlider: View {
                 showsThumb: isDragging || isHovering
             )
             .contentShape(Rectangle())
-            #if os(macOS)
-            .overlay {
-                PlayerSliderMouseInput(
-                    onChanged: { point in
-                        guard let fraction = fraction(at: point, size: geometry.size) else { return }
-                        acceptedGesture = true
-                        isDragging = true
-                        onChanged(fraction)
-                    },
-                    onEnded: { point in
-                        if acceptedGesture, let fraction = fraction(at: point, size: geometry.size) {
-                            onEnded(fraction)
-                        }
-                        acceptedGesture = false
-                        isDragging = false
-                    },
-                    onCancelled: {
-                        if acceptedGesture { onCancelled() }
-                        acceptedGesture = false
-                        isDragging = false
-                    }
-                )
-            }
-            #else
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($gestureIsActive) { _, active, _ in active = true }
@@ -352,7 +284,6 @@ struct PlayerSlider: View {
                         acceptedGesture = false
                     }
             )
-            #endif
         }
         .onHover { isHovering = $0 }
         .onChange(of: gestureIsActive) { active in
@@ -379,59 +310,6 @@ struct PlayerSlider: View {
     }
 }
 
-#if os(macOS)
-/// Own the mouse sequence so AppKit cannot turn a slider drag into a window drag.
-private struct PlayerSliderMouseInput: NSViewRepresentable {
-    var onChanged: (CGPoint) -> Void
-    var onEnded: (CGPoint) -> Void
-    var onCancelled: () -> Void
-
-    func makeNSView(context: Context) -> InputView { InputView() }
-
-    func updateNSView(_ view: InputView, context: Context) {
-        view.onChanged = onChanged
-        view.onEnded = onEnded
-        view.onCancelled = onCancelled
-    }
-
-    static func dismantleNSView(_ view: InputView, coordinator: ()) {
-        view.cancelDrag()
-    }
-
-    final class InputView: NSView {
-        var onChanged: (CGPoint) -> Void = { _ in }
-        var onEnded: (CGPoint) -> Void = { _ in }
-        var onCancelled: () -> Void = { }
-        private var isDragging = false
-
-        override var isFlipped: Bool { true }
-        override var mouseDownCanMoveWindow: Bool { false }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-        override func mouseDown(with event: NSEvent) {
-            isDragging = true
-            onChanged(convert(event.locationInWindow, from: nil))
-        }
-
-        override func mouseDragged(with event: NSEvent) {
-            guard isDragging else { return }
-            onChanged(convert(event.locationInWindow, from: nil))
-        }
-
-        override func mouseUp(with event: NSEvent) {
-            guard isDragging else { return }
-            isDragging = false
-            onEnded(convert(event.locationInWindow, from: nil))
-        }
-
-        func cancelDrag() {
-            guard isDragging else { return }
-            isDragging = false
-            onCancelled()
-        }
-    }
-}
-#endif
 
 /// Shared cover geometry for the full player and its bottom controls.
 struct PlayerArtworkFrame: ViewModifier {

@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 //
 //  IcycastHeadersProcessor.swift
 //  AudioStreaming

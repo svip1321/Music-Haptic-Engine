@@ -1,4 +1,3 @@
-#if os(iOS)
 import CryptoKit
 import Foundation
 
@@ -93,4 +92,3 @@ actor MusicModelAssets {
         return total == bytes && digest.finalize().map { String(format: "%02x", $0) }.joined() == sha
     }
 }
-#endif

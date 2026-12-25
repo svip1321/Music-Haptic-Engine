@@ -57,6 +57,24 @@ import Foundation
         """
         let old = try decoder.decode(L.Entry.self,from:Data(legacy.utf8))
         precondition(old.failureDetail == nil && old.windowEndMs == nil)
+        precondition(old.stemDetail == nil)
+        let stem = UUID()
+        await log.record(run: stem, model: .kimVocal2, stage: .vocalAudioRead, outcome: .started,
+            stemDetail: .init(phase: "decodeAudio", songTitle: "Test recording", recordingKey: String(repeating:"c",count:64),
+                attributes: ["format":"flac"], metrics: ["tileIndex":7,"tileCount":54]))
+        await log.record(run: stem, model: .kimVocal2, stage: .vocalInference, outcome: .failed, reason: .runtime,
+            failureDetail: .init(NSError(domain:"ONNXRuntime",code:17,userInfo:[NSLocalizedDescriptionKey:"/private/token=secret"]),tileIndex:7),
+            stemDetail: .init(phase: "kimInference", songTitle: "Test recording", recordingKey: String(repeating:"c",count:64),
+                attributes: [:], metrics: ["tileIndex":7,"expectedSamples":251370,"availableSamples":251370]))
+        let reopened = ModelAlignmentDiagnostics(url:logURL)
+        let stemReport = try await reopened.export(appVersion:"1.0.22",build:"22")
+        let found = try decoder.decode(L.Export.self,from:stemReport).entries.filter{$0.run==stem}
+        precondition(found.count==2 && found.last?.stemDetail?.phase=="kimInference")
+        precondition(found.last?.stemDetail?.metrics["expectedSamples"]==251370 && found.first?.stemDetail?.attributes["format"]=="flac")
+        precondition(found.last?.failureDetail?.code==17 && found.last?.failureDetail?.tileIndex==7)
+        precondition(!String(decoding:stemReport,as:UTF8.self).contains("token=secret"))
+        print("PASS: stem events persisted and exported, segment metrics, native code, redacted path, legacy compatibility")
+
         let legacySong = """
         {"run":"11111111-1111-1111-1111-111111111111","model":"sofaMandarin","startedAt":"2026-12-17T13:20:00Z","result":"failed","persistedCheckpointLineIDs":[0],"publishedLineIDs":[],"rows":[]}
         """

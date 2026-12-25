@@ -1,0 +1,21 @@
+Music Haptic Engine 1.0.28 (Build 28) — 本地测试候选 / Local candidate
+2026-12-25
+
+中文
+- 新增烟紫、Music 红、浅翠绿、雾蓝、琥珀橙主题，可独立于深浅模式实时切换并保存；词条左侧圆角色块，右侧选中勾选。
+- 通知中心、控制中心的短暂失焦不再当作真正后台：避免重复扫描本地目录、统计存储、查询模型缓存和重触发动画。
+- 保留原全屏歌词、流体背景配色、播放条、主页面动画及现有模型处理。
+- 真实后台回归减少重复任务，保持视觉状态和播放保存能力。
+- 实际清理不可达旧模块，保留真实上游许可；六语文档区分新设计界面与继承的播放器控件。
+- Release 编译成功，10 项模拟器逻辑回归通过；真实 iPhone 帧率与系统面板往返效果待验证。
+
+English
+- Added five persistent theme palettes, live recoloring of theme-bound elements and storage-band colors, a leading swatch and trailing checkmark; light/dark appearance remains independent.
+- Distinguish temporary system overlays from a genuine background transition; avoid redundant local-library, storage, model-badge and animation work on dismissal.
+- Preserve existing full-screen lyrics, fluid colors, mini-player and page motion, and model processing.
+- Keep retained visual state and playback persistence across real background transitions.
+- Remove unreachable legacy modules, retain actual attribution, and distinguish newly designed screens from inherited player controls.
+- Unsigned Xcode Release and ten simulator logic regressions passed. Physical-device frame timing remains unverified.
+
+IPA: 17,475,516 bytes
+SHA-256: 7fb5a087d9d82645e58d68022fc457b68fbe9c17b81c4b4dc6f3cc17909251df

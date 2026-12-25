@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import UIKit
 
@@ -243,4 +242,3 @@ struct MusicSingControl: View {
         withAnimation(reduceMotion ? nil : .spring(response: 0.23, dampingFraction: 0.78)) { edgeOffset = 0 }
     }
 }
-#endif

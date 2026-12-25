@@ -49,9 +49,7 @@ struct IOSInlinePlaybackQueueView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            #if os(iOS)
             .environment(\.editMode, .constant(.active))
-            #endif
             .mask {
                 LinearGradient(stops: [
                     .init(color: .clear, location: 0),
@@ -152,7 +150,6 @@ private struct InlineQueueItem: Identifiable {
 /// cancelled request's artwork for a different recording.
 private struct InlineQueueArtwork: View {
     let track:Track
-    #if os(iOS)
     @State private var resolvedTrack:Track?
     @State private var resolvedAddress:String?
     @State private var revision=0
@@ -160,12 +157,8 @@ private struct InlineQueueArtwork: View {
     private var address:String? {
         resolvedTrack == track ? resolvedAddress ?? track.album.picUrl : track.album.picUrl
     }
-    #else
-    private var address:String? { track.album.picUrl }
-    #endif
     var body:some View {
         CachedAsyncImage(url:address?.resizedImageURL(144),animated:false)
-        #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for:.manualTrackArtworkChanged)) { _ in
                 if LocalMusicLibrary.isLocal(track) { revision &+= 1 }
             }
@@ -184,6 +177,5 @@ private struct InlineQueueArtwork: View {
                 resolvedTrack=track
                 resolvedAddress=result
             }
-        #endif
     }
 }

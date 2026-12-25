@@ -1,6 +1,5 @@
 import SwiftUI
 
-#if os(iOS)
 enum IPadChrome {
     case native
     case legacy
@@ -844,9 +843,9 @@ private struct IOSAmbientArtworkSurface: View {
 
 public struct IOSMainWindow: View {
     @Environment(\.scenePhase) private var scenePhase
+    @State private var foregroundLibraryRefresh = ForegroundRefreshGate()
     private let player = PlayerService.shared
     @ObservedObject private var playerChrome = PlayerChromeState.shared
-    @StateObject private var account = AccountStore.shared
     @StateObject private var settings = SettingsManager.shared
     @StateObject private var toasts = ToastCenter.shared
     @StateObject private var artworkOwner = IOSArtworkStoreOwner()
@@ -937,23 +936,24 @@ public struct IOSMainWindow: View {
             .environment(\.nowPlayingTransitionNamespace, nowPlayingTransition)
 
             .environmentObject(player)
-            .environmentObject(account)
-        .onChange(of: account.sessionRevision) { _ in
-            homePath = []; searchPath = []; libraryPath = []; iPadPath = []
-        }
+
             .environmentObject(settings)
             .environmentObject(toasts)
             .environment(\.locale,settings.appLanguage.locale)
             .environmentObject(artworkStore)
-            .tint(Theme.accent)
+            .environment(\.appThemePalette,settings.themePalette)
+            .tint(settings.themePalette.accent)
             // Do not set a SwiftUI presentation preference here. Even a
             // sampled theme can be the previous forced scheme on iOS 27.
             .background { IOSWindowThemeBinder(style: Self.nativeWindowStyle(settings.appearance)) }
             .onAppear {
                 Self.applyWindowStyle(settings.appearance)
+                AppThemeIconSynchronizer.shared.request(settings.themePalette)
                 startInitialRootMotion()
             }
-            .onChange(of: scenePhase) { _ in
+            .onChange(of: scenePhase) { phase in
+                if phase == .background { foregroundLibraryRefresh.backgrounded() }
+                if phase == .active { AppThemeIconSynchronizer.shared.request(settings.themePalette) }
                 startInitialRootMotion()
             }
             .onChange(of: selectedTab) { tab in
@@ -967,31 +967,33 @@ public struct IOSMainWindow: View {
             .onChange(of: searchPath) { _ in navigationPathChanged(for: .search) }
             .onChange(of: libraryPath) { _ in navigationPathChanged(for: .library) }
             .onChange(of: settings.appearance) { Self.applyWindowStyle($0) }
-            .environment(\.openLogin, {})
+
             .environment(\.openDestination, openDestination)
             .environment(\.appSongRowTap, pulseForSongRowTap)
-            .modifier(PlaybackLifecycle())
             .modifier(ScreenAwake(enabled: settings.keepNowPlayingAwake && playerChrome.showNowPlaying))
             .task {
                 // Prepare independently of authentication/download setup and page transitions.
                 _ = await ArtworkFlowRenderer.prepared()
             }
             .task(id:scenePhase) {
-                guard scenePhase == .active else{return}
-                // No synchronous directory/migration I/O during notification
-                // shade dismissal or the foreground animation.
+                guard foregroundLibraryRefresh.shouldRefresh(active:scenePhase == .active) else{return}
+                let returning=foregroundLibraryRefresh.hasRefreshed
+                // Only an actual background round trip may bring new Files
+                // content. No directory reload under a transient system shade.
+                if returning {do {try await Task.sleep(for:.milliseconds(450))} catch {return}}
                 await Task.detached(priority:.utility) {
                     try? HapticEngineUserFolders.prepare()
                 }.value
                 guard !Task.isCancelled else{return}
-                // Files can finish committing a provider copy just after the
-                // foreground transition. Two bounded scans, no polling loop
-                // while scrolling; existing tags are reused.
-                await LocalMusicLibrary.shared.refresh(afterChange:true)
-                do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
-                await LocalMusicLibrary.shared.refresh(afterChange:true)
-                do { try await Task.sleep(for:.seconds(2)) } catch { return }
-                await LocalMusicLibrary.shared.refresh(afterChange:true)
+                await LocalMusicLibrary.shared.refresh(afterChange: returning)
+                guard !Task.isCancelled else{return}
+                foregroundLibraryRefresh.completed()
+                // A provider may finish its copy just after the Files app
+                // closes; one delayed follow-up only on true background.
+                if returning {
+                    do {try await Task.sleep(for:.seconds(1))} catch {return}
+                    await LocalMusicLibrary.shared.refresh(afterChange:true)
+                }
             }
             .task(id: needsSharedArtwork) {
                 artworkStore.setArtworkNeeded(needsSharedArtwork)
@@ -1150,12 +1152,13 @@ public struct IOSMainWindow: View {
                         // A UIKit presentation does not inherit this tree's environment.
                         .environment(\.nowPlayingTransitionNamespace, nowPlayingTransition)
                         .environmentObject(player)
-                        .environmentObject(account)
+
                         .environmentObject(settings)
                         .environmentObject(toasts)
                         .environmentObject(artworkStore)
-                        .tint(Theme.accent)
-                        .environment(\.openLogin, {})
+                        .environment(\.appThemePalette,settings.themePalette)
+            .tint(settings.themePalette.accent)
+
                         .environment(\.openDestination, openDestination)
                         // iPadOS 16 does not keep scenePhase current inside a
                         // UIKit-presented host; pass the window's own phase.
@@ -1184,26 +1187,6 @@ public struct IOSMainWindow: View {
     private var appContent: some View {
         Group {
             tabInterface
-                .overlay {
-                    let path = binding(for: selectedTab)
-                    Group {
-                        if let page = PhoneCoverFlow.Page(tab: selectedTab, path: path.wrappedValue) {
-                            PhoneCoverFlow(page: page,
-                                           previous: path.wrappedValue.isEmpty ? nil
-                                               : PhoneCoverFlow.Page(tab: selectedTab, path: path.wrappedValue.dropLast()),
-                                           onBack: path.wrappedValue.isEmpty ? nil : { slide(forward: false, changesTab: false) { _ = path.wrappedValue.popLast() } },
-                                           current: coverFlowShortcut(path: path.wrappedValue),
-                                           onShortcut: applyShortcut,
-                                           onLeaveShortcut: openShortcut,
-                                           pageAfter: coverFlowPage(after:))
-                                .environment(\.appPageElementCue, songRowMotion)
-                                .transition(coverFlowTransition)
-                        }
-                    }
-                    // Cover Flow is pushed over ordinary pages as it comes and goes, as the pages below are.
-                    .animation(reduceMotion ? AppAnimation.standard : AppAnimation.PageSlide.animation,
-                               value: PhoneCoverFlow.Page(tab: selectedTab, path: path.wrappedValue) != nil)
-                }
                 .overlay {
                     if isPhoneLandscape {
                         // Above Cover Flow, so the bar and the back button stay put while it is
@@ -1248,8 +1231,9 @@ public struct IOSMainWindow: View {
                 .environment(\.appPageElementCue, nowPlayingSongMotion)
                 .environment(\.appPageSongMotionChannel, playerSongMotionChannel)
                 .environmentObject(player)
-                .environmentObject(account)
+
                 .environmentObject(settings)
+                .environment(\.appThemePalette,settings.themePalette)
         }
 
         // The cover sits above the root overlay, so it shows toasts itself.
@@ -1387,7 +1371,6 @@ public struct IOSMainWindow: View {
         let path = binding(for: selectedTab)
         if !path.wrappedValue.isEmpty {
             Button {
-                if isCoverFlowUp, let back = CoverFlowControls.shared.back { return back() }
                 slide(forward: false, changesTab: false) { _ = path.wrappedValue.popLast() }
             } label: {
                 Image(systemName: "chevron.backward")
@@ -1411,14 +1394,8 @@ public struct IOSMainWindow: View {
         return LandscapeShortcut.trailing.contains(shortcut) ? shortcut : nil
     }
 
-    /// A Cover Flow row is up: it handles the bar's buttons itself.
-    private var isCoverFlowUp: Bool {
-        isPhoneLandscape && PhoneCoverFlow.Page(tab: selectedTab, path: binding(for: selectedTab).wrappedValue) != nil
-    }
-
     private func selectLandscapeShortcut(_ shortcut: LandscapeShortcut) {
         if case let .tab(tab) = shortcut { pulseForTabTap(tab) }
-        if isCoverFlowUp, let select = CoverFlowControls.shared.select { return select(shortcut) }
         openShortcut(shortcut)
     }
 
@@ -1440,17 +1417,6 @@ public struct IOSMainWindow: View {
               changesTab: targetTab != selectedTab) { applyShortcut(shortcut) }
     }
 
-    /// The Cover Flow row a shortcut would lead to, as `applyShortcut` leaves the paths.
-    private func coverFlowPage(after shortcut: LandscapeShortcut) -> PhoneCoverFlow.Page? {
-        switch shortcut {
-        case .tab(let tab):
-            let poppedToRoot = tab == .library || tab == selectedTab
-            return PhoneCoverFlow.Page(tab: tab, path: poppedToRoot ? [] : binding(for: tab).wrappedValue)
-        case .library(let destination):
-            return PhoneCoverFlow.Page(tab: .library, path: [destination])
-        }
-    }
-
     // MARK: - Pushing pages
 
     /// The mini strip's three real button actions each call this once.
@@ -1468,13 +1434,13 @@ public struct IOSMainWindow: View {
             pendingRootMotionTab=nil
             // CoverFlow owns the visible page while its overlay is up.
             // The retained ordinary stack must not launch hidden animations.
-            rootElementsTab=isCoverFlowUp ? nil : selectedTab
-            rootElementsCue=isCoverFlowUp ? nil : scoped
+            rootElementsTab=selectedTab
+            rootElementsCue=scoped
         } else {
             songMotionChannel(for:selectedTab).send(scoped)
             if #available(iOS 26.0, *) {} else { songRowMotion=cue }
         }
-        if !isCoverFlowUp && selectedTab == .library && scoped.scope == .root { libraryShortcutChannel.send(now) }
+        if selectedTab == .library && scoped.scope == .root { libraryShortcutChannel.send(now) }
     }
 
     private func pulseForSongRowTap() {
@@ -1566,17 +1532,6 @@ public struct IOSMainWindow: View {
         IOSTab.barItems.firstIndex { $0.tab == tab } ?? 0
     }
 
-    /// Landscape Cover Flow comes in from the side the next page does, and leaves towards
-    /// the other. The bar above it stays put.
-    private var coverFlowTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        // Coming in, and going back to an ordinary page, Cover Flow pushes its own picture
-        // with Core Animation (`PhoneCoverFlow.enter`, `PhoneCoverFlow.exit`).
-        return .asymmetric(
-            insertion: .identity,
-            removal: .modifier(active: CoverFlowPush(phase: 1, leaving: true), identity: CoverFlowPush(phase: 0, leaving: true)))
-    }
-
     /// Makes a change of page as a push from one side: tabs, landscape shortcuts and
     /// Cover Flow coming or going all move the same way, with the same timing.
     /// `tapped`: the native tab bar chose the tab itself, before this runs.
@@ -1589,7 +1544,6 @@ public struct IOSMainWindow: View {
         // pages over each other, so the shown page is covered with its own picture first.
         var prepared: NativeTabPush.Prepared?
         if #available(iOS 26.0, *), !reduceMotion, !tapped, changesTab { prepared = NativeTabPush.prepare() }
-        let coverFlowBefore = isCoverFlowUp
         change()
         guard selectedTab != from else {
             prepared?.cancel()
@@ -1603,7 +1557,7 @@ public struct IOSMainWindow: View {
             // before Cover Flow's own push catches up.
             if let prepared {
                 prepared.run(forward: tabForward, tab: Self.order(of: selectedTab),
-                             hidesOld: coverFlowBefore, hidesNew: isCoverFlowUp)
+                             hidesOld: false, hidesNew: false)
             } else { NativeTabPush.push(forward: tabForward) }
         }
         withAnimation(reduceMotion ? nil : AppAnimation.PageSlide.animation) { pagerTab = selectedTab }
@@ -1627,7 +1581,7 @@ public struct IOSMainWindow: View {
             if tab == .library || selectedTab == tab { popToRoot(tab) }
             selectedTab = tab
         case .library(let destination):
-            guard destination == .downloaded else { return }
+            guard destination == .localMusic else { return }
             selectedTab = .library
             libraryPath = [destination]
         }
@@ -1642,7 +1596,7 @@ public struct IOSMainWindow: View {
     }
 
     private func openDestination(_ destination: Destination) {
-        guard destination == .downloaded else { return }
+        guard destination == .localMusic else { return }
         player.showNowPlaying = false
 
         let path = binding(for: selectedTab)
@@ -1660,7 +1614,7 @@ public struct IOSMainWindow: View {
             content()
                 .navigationDestination(for: Destination.self) { destination in
                     switch destination {
-                    case .downloaded:
+                    case .localMusic:
                         MusicHapticPreviewLocalMusicPage()
                             .environment(\.pushedDestination, destination)
                     case .hapticSettings(let route):
@@ -1725,32 +1679,7 @@ enum PageSlideDirection {
     nonisolated(unsafe) static var leavingForward = true
 }
 
-/// Pushes landscape Cover Flow in or out as one piece. The side is read on every frame,
-/// not baked into the transition: a view on its way out keeps the transition it had
-/// before the change, which would send it the way the previous push went.
-struct CoverFlowPush: GeometryEffect {
-    /// Cover Flow pushes its own picture away with Core Animation (`PhoneCoverFlow.exit`):
-    /// the view on its way out then only stays in place until the push is over.
-    /// The Cover Flow doing so, while it does.
-    nonisolated(unsafe) static var drawnByLayer: UUID?
 
-    /// 0 in place, 1 a full width aside.
-    var phase: CGFloat
-    let leaving: Bool
-
-    var animatableData: CGFloat {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        guard Self.drawnByLayer == nil else { return ProjectionTransform() }
-        // Going forward it comes in from the right and leaves to the left; back, the reverse.
-        let forward = leaving ? PageSlideDirection.leavingForward : PageSlideDirection.forward
-        let side: CGFloat = forward == leaving ? -1 : 1
-        return ProjectionTransform(CGAffineTransform(translationX: side * phase * size.width, y: 0))
-    }
-}
 
 /// The native tab view (iOS 26) swaps its pages with no motion. A system push
 /// transition on the view holding the pages slides the next one in over the same
@@ -1768,7 +1697,7 @@ enum NativeTabPush {
         transition.subtype = forward ? .fromRight : .fromLeft
         transition.duration = AppAnimation.PageSlide.duration
         transition.timingFunction = AppAnimation.PageSlide.timing
-        container.layer.add(transition, forKey: "coda.tabPush")
+        container.layer.add(transition, forKey: "hapticEngine.tabPush")
     }
 
     /// A tab chosen from code. The native tab view fades the two pages over each other,
@@ -1831,7 +1760,7 @@ enum NativeTabPush {
                 hide.toValue = 0
                 // Until Cover Flow, a little behind, has covered it.
                 hide.duration = duration + 0.3
-                container.layer.add(hide, forKey: "coda.tabHide")
+                container.layer.add(hide, forKey: "hapticEngine.tabHide")
             }
             CATransaction.setCompletionBlock { [picture] in picture?.removeFromSuperview() }
             let incoming = CABasicAnimation(keyPath: "transform.translation.x")
@@ -1840,7 +1769,7 @@ enum NativeTabPush {
             incoming.isAdditive = true
             incoming.duration = duration
             incoming.timingFunction = AppAnimation.PageSlide.timing
-            container.layer.add(incoming, forKey: "coda.tabPush")
+            container.layer.add(incoming, forKey: "hapticEngine.tabPush")
             NativeTabPush.dropFades(in: container, depth: 4)
             if let picture {
                 let outgoing = CABasicAnimation(keyPath: "transform.translation.x")
@@ -1850,7 +1779,7 @@ enum NativeTabPush {
                 outgoing.timingFunction = AppAnimation.PageSlide.timing
                 outgoing.fillMode = .forwards
                 outgoing.isRemovedOnCompletion = false
-                picture.layer.add(outgoing, forKey: "coda.tabPush")
+                picture.layer.add(outgoing, forKey: "hapticEngine.tabPush")
             }
             CATransaction.commit()
             // The tab view starts its fade as SwiftUI hands it the selection, in this pass
@@ -1880,7 +1809,7 @@ enum NativeTabPush {
     /// Removes cross-fades only: opacity animations and transitions, not the page's own motion.
     fileprivate static func dropFades(in view: UIView, depth: Int) {
         let layer = view.layer
-        for key in layer.animationKeys() ?? [] where !key.hasPrefix("coda.") {
+        for key in layer.animationKeys() ?? [] where !key.hasPrefix("hapticEngine.") {
             guard let animation = layer.animation(forKey: key) else { continue }
             if animation is CATransition || (animation as? CAPropertyAnimation)?.keyPath == "opacity" {
                 layer.removeAnimation(forKey: key)
@@ -1947,9 +1876,6 @@ private enum NowPlayingTransitionID {
     static let surface = "now-playing-surface"
 }
 
-/// Login requested from the player must be presented by the player itself:
-/// the main window is already presenting its full-screen cover on iOS 18+.
-/// Keeping this state here also makes cancellation return to the same player.
 // MARK: - Mini player bar for iOS
 
 #if compiler(>=6.2)
@@ -1957,6 +1883,7 @@ private enum NowPlayingTransitionID {
 /// `TabView`, so the tabs carry no `.toolbar(_:for: .tabBar)` (see `iOS26TabInterface`).
 @available(iOS 26.0, *)
 private struct NativeTabBarVisibility: UIViewRepresentable {
+    @Environment(\.appThemePalette) private var appThemePalette
     let hidesBar: Bool
     let handlesCompactReselect: Bool
     let isInline: Bool
@@ -1967,6 +1894,7 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
     func makeUIView(context: Context) -> Probe { Probe() }
 
     func updateUIView(_ probe: Probe, context: Context) {
+        probe.accent = UIColor(appThemePalette.accent)
         probe.hidesBar = hidesBar
         probe.handlesCompactReselect = handlesCompactReselect
         probe.reselector.isInline = isInline
@@ -1980,6 +1908,7 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
     static func dismantleUIView(_ probe: Probe, coordinator: ()) { probe.detach() }
 
     final class Probe: UIView {
+        var accent = UIColor(AppThemePalette.initial.accent)
         var hidesBar = false
         var handlesCompactReselect = false
         let reselector = CompactTabTapObserver()
@@ -2024,13 +1953,13 @@ private struct NativeTabBarVisibility: UIViewRepresentable {
             reselector.onTabTap = { [weak self] index, touch, date in self?.deliverTabCue(index, for:touch, at:date) ?? date }
             tabPressMotion.onTabTap = { [weak self] index, touch, date in self?.deliverTabCue(index, for:touch, at:date) ?? date }
             reselector.attach(window: window, tabs: tabs)
-            tabPressMotion.attach(window: window, tabs: tabs, selectedTint: UIColor(Theme.accent))
+            tabPressMotion.attach(window: window, tabs: tabs, selectedTint: accent)
         }
 
         /// Supply the same accent to every selected-state layout. Keep the
         /// system glass, existing item artwork, and unselected states intact.
         private func applySelectedTabTint(to bar: UITabBar) {
-            let accent = UIColor(Theme.accent)
+            let accent = self.accent
             if bar.tintColor != accent { bar.tintColor = accent }
             func updated(_ appearance: UITabBarAppearance) -> UITabBarAppearance? {
                 let current = [appearance.stackedLayoutAppearance.selected,
@@ -2256,4 +2185,3 @@ extension View {
     }
 }
 
-#endif

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from MeloX a41ea0e1 (GPL-3.0-only). See ThirdPartyNotices/MeloX.md.
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 @preconcurrency import AVFoundation
 
 enum AudioPlaybackFormat {

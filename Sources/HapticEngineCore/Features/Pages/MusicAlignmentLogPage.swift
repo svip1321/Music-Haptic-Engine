@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// Hash only stable identities, not large arrays of model diagnostic payloads.
@@ -203,4 +202,3 @@ private struct AlignmentLineEvidenceView:View {
         .hapticSettingsDetailTitle(HapticL10n.string("歌词行 \(row.lineID+1)"))
     }
 }
-#endif

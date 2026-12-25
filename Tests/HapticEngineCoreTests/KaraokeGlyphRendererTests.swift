@@ -36,7 +36,7 @@ import Testing
         #expect(after > before * 2)
         #expect(after < before * 5)
         // Export only on explicit host verification; never starts a device runner.
-        if let path = ProcessInfo.processInfo.environment["CODA_LYRICS_RENDER_PREVIEW"] {
+        if let path = ProcessInfo.processInfo.environment["MHE_LYRICS_RENDER_PREVIEW"] {
             let sheet = try #require(CGContext(data: nil, width: width, height: height * 3,
                 bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

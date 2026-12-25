@@ -1,8 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
-#if os(iOS)
 import UIKit
-#endif
 
 /// The app's file picker: every file or folder pick goes through one of these
 /// instead of a view's own `.fileImporter` (SwiftUI mixes several up in one
@@ -29,12 +27,7 @@ final class FilePicker: ObservableObject {
                  completion: @escaping @MainActor (Result<[URL], Error>) -> Void) {
         let request = Request(allowedContentTypes: allowedContentTypes, asCopy: asCopy,
                               allowsMultipleSelection: allowsMultipleSelection, completion: completion)
-        #if os(iOS)
         presentDocumentPicker(request)
-        #else
-        self.request = request
-        isPresented = true
-        #endif
     }
 
     fileprivate func finish(_ result: Result<[URL], Error>) {
@@ -48,7 +41,6 @@ final class FilePicker: ObservableObject {
         }
     }
 
-    #if os(iOS)
     /// The picker holds its delegate weakly.
     private var pickerDelegate: PickerDelegate?
 
@@ -93,7 +85,6 @@ final class FilePicker: ObservableObject {
             MainActor.assumeIsolated { onFinish(nil) }
         }
     }
-    #endif
 }
 
 private struct FilePickerHost: ViewModifier {
@@ -101,13 +92,6 @@ private struct FilePickerHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            #if os(macOS)
-            .fileImporter(isPresented: $importer.isPresented,
-                          allowedContentTypes: importer.request?.allowedContentTypes ?? [.data],
-                          allowsMultipleSelection: importer.request?.allowsMultipleSelection ?? false) { result in
-                importer.finish(result)
-            }
-            #endif
             .environmentObject(importer)
     }
 }

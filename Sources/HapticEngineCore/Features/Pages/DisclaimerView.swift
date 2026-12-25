@@ -27,6 +27,7 @@ enum Disclaimer {
 /// Disclaimer page. With `onAgree`/`onDecline` it is the first-launch gate;
 /// without them it is a read-only page with a close button.
 struct DisclaimerView: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     var onAgree: (() -> Void)? = nil
     var onDecline: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +44,7 @@ struct DisclaimerView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "exclamationmark.shield")
                             .font(.system(size: 34, weight: .medium))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(appThemePalette.accent)
                             .accessibilityHidden(true)
                         Text("使用与版权协议")
                             .font(.system(size: 28, weight: .bold))
@@ -74,9 +75,6 @@ struct DisclaimerView: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
         }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 600)
-        #endif
         .interactiveDismissDisabled(isGate)
         .alert("需要同意使用与版权协议", isPresented: $showsDeclineNotice) {
             Button("返回阅读", role: .cancel) {}
@@ -96,7 +94,7 @@ struct DisclaimerView: View {
                         .frame(height: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Theme.accent).appPageControlMotion()
+                .tint(appThemePalette.accent).appPageControlMotion()
                 Button("不同意") {
                     if let onDecline { onDecline() } else { showsDeclineNotice = true }
                 }

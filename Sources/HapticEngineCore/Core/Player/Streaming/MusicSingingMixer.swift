@@ -1,5 +1,23 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 import Foundation
+
+/// Singing readiness depends on a verified pair for this recording, not an
+/// unrelated lyric-model job. A temporary unready deck is retryable.
+enum MusicSingingReadinessPolicy {
+    enum LookupGate: Equatable { case trial, recordingUnavailable, waitingForDeck, unsupportedDeck, eligible }
+
+    static func controlReady(hasTrack: Bool, pairAttached: Bool) -> Bool {
+        hasTrack && pairAttached
+    }
+
+    static func lookupGate(isTrial: Bool, recordingReady: Bool,
+                           deckReady: Bool, deckSupports: Bool) -> LookupGate {
+        if isTrial { return .trial }
+        if !recordingReady { return .recordingUnavailable }
+        if !deckReady { return .waitingForDeck }
+        return deckSupports ? .eligible : .unsupportedDeck
+    }
+}
 
 /// Maps the two exact-timeline PCM files on the control side. The audio
 /// callback only indexes immutable samples and never opens or decodes files.
@@ -75,8 +93,16 @@ final class MusicSingingMixer: @unchecked Sendable {
     private let lock = NSLock()
     private var pcm: MusicSingingPCM?
     private var desired: Float = 1
+    private var multichannelRoute: MusicStereoLayout.FrontRoute?
     // Accessed only by the deck's render callback while holding the lock.
     private var gain: Float = 1
+
+    /// Configured once on the control side, never allocates on the render thread.
+    func setMultichannelRoute(_ route: MusicStereoLayout.FrontRoute?) {
+        lock.lock()
+        defer { lock.unlock() }
+        multichannelRoute = route
+    }
 
     func setPCM(_ next: MusicSingingPCM?, level: Double = 1) {
         lock.lock()
@@ -100,9 +126,14 @@ final class MusicSingingMixer: @unchecked Sendable {
 
     func render(_ samples: UnsafeMutablePointer<Float>, count: Int, channels: Int,
                 startTime: Double, sampleRate: Double) {
-        guard (1...2).contains(channels), count > 0, startTime.isFinite, startTime >= 0,
+        guard (1...16).contains(channels), count > 0, startTime.isFinite, startTime >= 0,
               (8_000...384_000).contains(sampleRate), lock.try() else { return }
         defer { lock.unlock() }
+        let route = multichannelRoute
+        if channels > 2 {
+            guard let route, route.channels == channels, route.left >= 0, route.right >= 0,
+                  route.left < channels, route.right < channels, route.left != route.right else { return }
+        }
         guard let pcm, (gain < 1 || desired < 1), startTime < pcm.duration else { return }
         let step = Float(1 / (sampleRate * 0.030))
         let sourceStep = MusicSingingPCM.rate / sampleRate
@@ -126,7 +157,18 @@ final class MusicSingingMixer: @unchecked Sendable {
                     return interpolated(track, c)
                 }
                 for c in 0..<channels {
-                    let mix = stem(backing, c) + gain * stem(vocal, c)
+                    let mix: Float
+                    if channels > 2 {
+                        // Ordinary playback is untouched at gain 1. As singing
+                        // engages, crossfade to two stereo stems on the actual
+                        // front L/R speakers; prevent vocals leaking from other
+                        // original channels. The deck's sample clock never changes.
+                        if c == route?.left {
+                            mix = stem(backing,0) + gain * stem(vocal,0)
+                        } else if c == route?.right {
+                            mix = stem(backing,1) + gain * stem(vocal,1)
+                        } else { mix = 0 }
+                    } else { mix = stem(backing,c) + gain * stem(vocal,c) }
                     if mix.isFinite {
                         let output = samples.advanced(by: frame * channels + c)
                         output.pointee += (mix - output.pointee) * transition

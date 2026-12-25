@@ -1,58 +1,10 @@
 import Foundation
 
-/// Product facts shown on the About page. Values come from the bundle's
-/// Info.plist, which the build fills from `Config/AppIdentity.xcconfig`.
+/// The current project repository supplies fallback legal-document links.
 struct AppAboutInfo {
-    let name: String
-    let version: String
-    let build: String
-    let commit: String?
     let repository: String
-    let developer: String
-
-    init(bundle: Bundle = .main, repository: String = HapticEngineIdentity.releaseRepository) {
-        let info = bundle.infoDictionary ?? [:]
-        func value(_ key: String) -> String? {
-            (info[key] as? String).map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
-        }
-        self.repository = repository
-        name = value("CFBundleDisplayName") ?? value("CFBundleName") ?? Self.repositoryName(repository)
-        version = value("CFBundleShortVersionString") ?? "dev"
-        build = value("CFBundleVersion") ?? "—"
-        commit = value("CodaGitCommit").flatMap { $0 == "unknown" ? nil : $0 }
-        developer = value("HapticEngineDeveloperName") ?? Self.repositoryOwner(repository)
-    }
-
-    var repositoryURL: URL? { URL(string: "https://github.com/\(repository)") }
-    var issuesURL: URL? { repositoryURL?.appendingPathComponent("issues") }
-    var releasesURL: URL? { repositoryURL?.appendingPathComponent("releases") }
-    /// Invite link of the project's Telegram community group.
-    var communityURL: URL? { URL(string: "https://t.me/+pn4N_e-CBCZiMTc9") }
-    /// The project site is the repository's GitHub Pages address.
-    var websiteURL: URL? { Self.pagesURL(for: repository) }
-
+    init(repository:String = HapticEngineIdentity.releaseRepository) {self.repository=repository}
     func fileURL(_ path: String) -> URL? { URL(string: "https://github.com/\(repository)/blob/main/\(path)") }
-
-    static func pagesURL(for repository: String) -> URL? {
-        let parts = repository.split(separator: "/")
-        guard parts.count == 2 else { return nil }
-        return URL(string: "https://\(parts[0].lowercased()).github.io/\(parts[1])/")
-    }
-
-    /// `host/path` without scheme or trailing slash, for compact display.
-    static func displayAddress(_ url: URL) -> String {
-        var text = (url.host ?? "") + url.path
-        while text.hasSuffix("/") { text.removeLast() }
-        return text
-    }
-
-    private static func repositoryOwner(_ repository: String) -> String {
-        repository.split(separator: "/").first.map(String.init) ?? repository
-    }
-
-    private static func repositoryName(_ repository: String) -> String {
-        repository.split(separator: "/").last.map(String.init) ?? repository
-    }
 }
 
 /// Bundled legal texts. Packaged apps copy them into the bundle; a bare

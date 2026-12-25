@@ -278,7 +278,8 @@ enum MusicSingingStems {
         let input = try AVAudioFile(forReading: recording)
         let sourceRate = input.processingFormat.sampleRate
         guard (8_000...192_000).contains(sourceRate),
-              (1...2).contains(input.processingFormat.channelCount), input.length > 0
+              MusicStereoLayout.supportsModel(format:input.processingFormat,
+                isFLAC:input.fileFormat.streamDescription.pointee.mFormatID==kAudioFormatFLAC), input.length > 0
         else { throw Failure.invalidSource }
         let frames = Double(input.length) * Double(sampleRate) / sourceRate
         guard frames > 0, frames <= Double(sampleRate) * 7200 else { throw Failure.invalidSource }

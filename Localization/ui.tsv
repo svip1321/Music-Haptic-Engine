@@ -1,7 +1,6 @@
 显示与语言|Display & Language|表示と言語|디스플레이 및 언어|Affichage et langue|Anzeige & Sprache|Pantalla e idioma|Exibição e idioma|Экран и язык
 语言|Language|言語|언어|Langue|Sprache|Idioma|Idioma|Язык
 跟随系统|System|システムに従う|시스템 설정|Système|System|Sistema|Sistema|Системный
-主题颜色|Appearance|外観|화면 모드|Apparence|Erscheinungsbild|Apariencia|Aparência|Оформление
 显示|Display|表示|디스플레이|Affichage|Anzeige|Pantalla|Exibição|Экран
 浅色|Light|ライト|라이트|Clair|Hell|Claro|Claro|Светлая
 深色|Dark|ダーク|다크|Sombre|Dunkel|Oscuro|Escuro|Тёмная
@@ -280,3 +279,21 @@ SOFA 歌词对齐|SOFA lyric alignment|SOFA 歌詞同期|SOFA 가사 정렬|Sync
 未匹配音素：%@|Unmatched phonemes: %@|未照合音素：%@|불일치 음소: %@|Phonèmes non associés : %@|Nicht zugeordnete Phoneme: %@|Fonemas no coincidentes: %@|Fonemas não associados: %@|Несопоставленные фонемы: %@
 第 %lld 次声学分析 · %@|Acoustic analysis %lld · %@|第 %lld 回音響分析 · %@|%lld차 음향 분석 · %@|Analyse acoustique %lld · %@|Akustikanalyse %lld · %@|Análisis acústico %lld · %@|Análise acústica %lld · %@|Акустический анализ %lld · %@
 此行未记录发音证据（旧日志、未进入模型或推理中断）。不能判断漏了哪个字。 |No pronunciation evidence on this line (old log, model not reached or interrupted inference). Omissions cannot be determined.|この行に発音証拠なし（旧ログ、モデル未実行、または中断）。欠落文字は判定できません。|이 줄의 발음 근거 없음(이전 로그, 모델 미실행 또는 중단). 누락을 판단할 수 없습니다.|Aucune preuve de prononciation (ancien journal, modèle non atteint ou interrompu). Omissions indéterminées.|Kein Aussprachebeleg (alter Verlauf, Modell nicht erreicht oder unterbrochen). Auslassungen unbestimmt.|Sin evidencia de pronunciación (registro antiguo, modelo no ejecutado o interrupción). Omisiones indeterminadas.|Sem evidência de pronúncia (registro antigo, modelo não executado ou interrompido). Omissões indeterminadas.|Нет доказательств произношения (старый журнал, модель не запущена или прервана). Пропуски не определены.
+
+未能生成双轨，请查看歌词对齐日志|Could not generate stems. Check the lyric alignment logs.|音源分離に失敗しました。歌詞同期ログをご確認ください。|음원 분리에 실패했습니다. 가사 정렬 로그를 확인하세요.|Impossible de séparer les pistes. Consultez les journaux de synchronisation.|Spurtrennung fehlgeschlagen. Bitte die Liedtext-Abgleichprotokolle prüfen.|No se pudieron separar las pistas. Consulta los registros de alineación.|Não foi possível separar as faixas. Consulte os registros de alinhamento.|Не удалось разделить дорожки. Проверьте журнал синхронизации текста.
+
+歌曲操作|Song actions|楽曲操作|곡 작업|Actions du titre|Titelaktionen|Acciones de canción|Ações da faixa|Действия с треком
+
+使用模型|Use models|モデルを使用|모델 사용|Utiliser les modèles|Modelle verwenden|Usar modelos|Usar modelos|Использовать модели
+
+正在暂停生成音轨|Pausing stem generation|音源分離を一時停止中|음원 분리 일시 정지 중|Suspension de la séparation|Spurtrennung wird pausiert|Pausando separación|Pausando separação|Приостановка разделения
+
+继续生成音轨|Resume stem generation|音源分離を再開|음원 분리 계속|Reprendre la séparation|Spurtrennung fortsetzen|Continuar separación|Retomar separação|Продолжить разделение
+
+烟紫|Smoky Purple|スモーキーパープル|스모키 퍼플|Violet fumé|Rauchviolett|Morado ahumado|Roxo suave|Дымчато-фиолетовый
+浅翠绿|Soft Jade|ジェイドグリーン|제이드 그린|Vert jade|Jadegrün|Verde jade|Verde jade|Нефритовый
+雾蓝|Mist Blue|ミストブルー|미스트 블루|Bleu brume|Nebelblau|Azul bruma|Azul névoa|Дымчато-синий
+主题颜色|Theme Color|テーマカラー|테마 색상|Couleur du thème|Designfarbe|Color del tema|Cor do tema|Цвет темы
+外观|Appearance|外観|화면 모드|Apparence|Erscheinungsbild|Apariencia|Aparência|Оформление
+红色|Red|赤|빨간색|Rouge|Rot|Rojo|Vermelho|Красный
+豆沙粉|Dusty Rose|ダスティローズ|더스티 로즈|Rose poudré|Altrosa|Rosa empolvado|Rosa antigo|Пыльная роза

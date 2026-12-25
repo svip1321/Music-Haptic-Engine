@@ -45,7 +45,6 @@ struct SettingsGearMotion {
     }
 }
 
-#if os(iOS)
 import SwiftUI
 
 struct LibrarySettingsGearGlyph: View {
@@ -86,4 +85,3 @@ struct LibrarySettingsGearGlyph: View {
         return path
     }
 }
-#endif

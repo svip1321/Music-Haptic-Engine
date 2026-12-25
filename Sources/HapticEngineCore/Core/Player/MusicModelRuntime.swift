@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 import HapticEngineORT
 
@@ -168,5 +167,4 @@ actor MusicModelRuntime {
         return Int(Double(c.seconds) * 1_000 + Double(c.attoseconds) / 1e15)
     }
 }
-#endif
 

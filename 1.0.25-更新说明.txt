@@ -1,0 +1,8 @@
+Music Haptic Engine 1.0.25 (Build 25) 候选版
+唱歌与歌词逐字对齐解耦。Kim 已生成且通过实际录音身份、双轨完整性、模型指纹、时长和当前播放设备校验并安装后立即启用唱歌图标；无需额外使用 SOFA 逐字对齐。未就绪仍禁用，错误／其他录音的缓存不启用。播放引擎 Seek/缓冲期间收到生成完成，等待同一引擎就绪后补一次验证，防止暂时加载态误禁用。补充本地歌曲演唱就绪诊断，不改歌词高亮、触感或原有交互逻辑。
+English: Decouple singing control from lyric alignment; enable only for a verified attached Kim pair matching the current recording. Retry deferred readiness once the same deck becomes ready. Preserve lyric timing, haptics, playback and gesture logic. Candidate, not publicly released.
+
+本机验证：20 项唱歌启用条件／播放就绪转换，以及实际录音身份、双轨时长及歌词独立状态检查通过。iPhone 真机待验证。
+
+Xcode Release unsigned BUILD SUCCEEDED；IPA 完整性、版本号及 SHA-256 校验通过。未提交 Git，未发布 GitHub。
+IPA SHA-256: 64b0e2fe1346b592bbeff0f54f7ce0c1b4501fcc390f29514f512fffcd2e7789

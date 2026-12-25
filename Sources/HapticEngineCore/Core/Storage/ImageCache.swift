@@ -5,7 +5,13 @@ import SwiftUI
 
 /// Two-tier (memory + disk) image cache with in-flight request coalescing.
 actor ImageCache {
-    static let shared = ImageCache()
+    static let shared = ImageCache(session: {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        return URLSession(configuration: config)
+    }(), offlineArtwork: { _ in nil })
     typealias CachedImageHandler = @MainActor @Sendable (PlatformImage) -> Void
 
     private final class Entry {
@@ -39,20 +45,12 @@ actor ImageCache {
         self.lifetime = lifetime
         self.maximumDiskBytes = max(0, maximumDiskBytes)
         self.now = now
-        #if os(macOS)
-        // Small decoded covers for a large playlist can fit within the byte
-        // budget; avoid evicting them after scrolling only a few hundred songs.
-        memory.countLimit = 2_000
-        #else
         memory.countLimit = 300
-        #endif
         memory.totalCostLimit = 64 * 1024 * 1024
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    private static func loadOfflineArtwork(for url: URL) async -> Data? {
-        await OfflineMetadataStore.shared.artwork(url: url, scope: DownloadManager.scope)
-    }
+    private static func loadOfflineArtwork(for url: URL) async -> Data? { nil }
 
     /// Surface local pixels before waiting for a larger version. The returned
     /// image still prefers the requested resolution, including after reconnect.
@@ -60,16 +58,12 @@ actor ImageCache {
         if let cached = cachedImage(for: url) { return cached }
         guard !Task.isCancelled else { return nil }
         if url.isFileURL {
-            #if os(iOS)
-            guard let data = try? CloudCoverStorage.read(url.imageSourceURL),
+            guard let data = try? LocalArtworkStorage.read(url.imageSourceURL),
                   let image = Self.decode(data, for: url) else { return nil }
             store(image, url: url, fetchedAt: now(), generation: generation)
             return image
-            #else
-            return nil
-            #endif
         }
-        if url.isLikedPlaylistCover { return await likedPlaylistCover(for: url, onCachedImage: onCachedImage) }
+        guard url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else { return nil }
         let key = url.absoluteString
         let sourceURL = url.imageSourceURL
         let requestGeneration = generation
@@ -108,7 +102,9 @@ actor ImageCache {
                 // fallback while fetching the actual requested CDN resource.
             }
             let stale = resident?.image ?? exact ?? offline ?? preview
+            guard sourceURL.scheme == "https", sourceURL.host != nil, sourceURL.user == nil, sourceURL.password == nil else { return nil }
             var request = URLRequest(url: sourceURL)
+            request.httpShouldHandleCookies = false
             if stale != nil { request.cachePolicy = .reloadIgnoringLocalCacheData }
             guard let (data, response) = try? await session.data(for: request),
                   (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
@@ -124,62 +120,6 @@ actor ImageCache {
         if inflight[key]?.generation == requestGeneration { inflight[key] = nil }
         // Smaller fallbacks must not prevent a later resolution upgrade.
         return result
-    }
-
-    /// The source cover is cached as usual; only the composed heart variant
-    /// lives in memory, since drawing it again is cheaper than storing it.
-    private func likedPlaylistCover(for url: URL, onCachedImage: CachedImageHandler?) async -> PlatformImage? {
-        let requestGeneration = generation
-        let source = await image(for: url.removingLikedPlaylistCoverMarker) { preview in
-            guard let onCachedImage, let composed = Self.likedPlaylistCover(preview) else { return }
-            onCachedImage(composed)
-        }
-        guard let source, let composed = Self.likedPlaylistCover(source) else { return nil }
-        store(composed, url: url, fetchedAt: now(), generation: requestGeneration)
-        return composed
-    }
-
-    /// NetEase-style 「我喜欢」 artwork: the first song's cover, lightly dimmed,
-    /// with a white heart in the middle.
-    nonisolated static func likedPlaylistCover(_ image: PlatformImage) -> PlatformImage? {
-        #if os(macOS)
-        guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        #else
-        guard let pixels = image.cgImage else { return nil }
-        #endif
-        let width = pixels.width, height = pixels.height
-        guard width > 0, height > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        context.interpolationQuality = .high
-        context.draw(pixels, in: bounds)
-        context.setFillColor(CGColor(gray: 0, alpha: 0.2))
-        context.fill(bounds)
-
-        let side = CGFloat(min(width, height)) * 0.4
-        let origin = CGPoint(x: (CGFloat(width) - side) / 2, y: (CGFloat(height) - side) / 2 - side * 0.03)
-        // Unit heart drawn top-down; CoreGraphics' y axis points up.
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: origin.x + x * side, y: origin.y + (1 - y) * side) }
-        let heart = CGMutablePath()
-        heart.move(to: p(0.5, 0.92))
-        heart.addCurve(to: p(0.04, 0.38), control1: p(0.2, 0.7), control2: p(0.04, 0.56))
-        heart.addCurve(to: p(0.28, 0.08), control1: p(0.04, 0.2), control2: p(0.15, 0.08))
-        heart.addCurve(to: p(0.5, 0.22), control1: p(0.39, 0.08), control2: p(0.46, 0.14))
-        heart.addCurve(to: p(0.72, 0.08), control1: p(0.54, 0.14), control2: p(0.61, 0.08))
-        heart.addCurve(to: p(0.96, 0.38), control1: p(0.85, 0.08), control2: p(0.96, 0.2))
-        heart.addCurve(to: p(0.5, 0.92), control1: p(0.96, 0.56), control2: p(0.8, 0.7))
-        heart.closeSubpath()
-        context.setShadow(offset: .zero, blur: side * 0.12, color: CGColor(gray: 0, alpha: 0.35))
-        context.setFillColor(CGColor(gray: 1, alpha: 0.95))
-        context.addPath(heart)
-        context.fillPath()
-        guard let composed = context.makeImage() else { return nil }
-        #if os(macOS)
-        return platformImage(composed)
-        #else
-        return PlatformImage(cgImage: composed, scale: image.scale, orientation: .up)
-        #endif
     }
 
     private nonisolated func isFresh(_ fetchedAt: Date) -> Bool {
@@ -236,11 +176,7 @@ actor ImageCache {
     }
 
     private static func longestPixelDimension(_ image: PlatformImage) -> Int {
-        #if os(macOS)
-        guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return 0 }
-        #else
         guard let pixels = image.cgImage else { return 0 }
-        #endif
         return max(pixels.width, pixels.height)
     }
 
@@ -285,20 +221,12 @@ actor ImageCache {
     }
 
     private static func platformImage(_ image: CGImage) -> PlatformImage {
-        #if os(macOS)
-        return PlatformImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-        #else
         return PlatformImage(cgImage: image)
-        #endif
     }
 
     private static func preview(_ image: PlatformImage, for url: URL) -> PlatformImage? {
         guard let limit = thumbnailLimit(for: url) else { return image }
-        #if os(macOS)
-        guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        #else
         guard let pixels = image.cgImage else { return nil }
-        #endif
         guard max(pixels.width, pixels.height) > limit else { return image }
         let scale = Double(limit) / Double(max(pixels.width, pixels.height))
         let width = max(1, Int(Double(pixels.width) * scale))
@@ -309,11 +237,7 @@ actor ImageCache {
         context.interpolationQuality = .high
         context.draw(pixels, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let thumbnail = context.makeImage() else { return nil }
-        #if os(macOS)
-        return platformImage(thumbnail)
-        #else
         return PlatformImage(cgImage: thumbnail, scale: 1, orientation: image.imageOrientation)
-        #endif
     }
 
     private func cachedVariant(for url: URL) -> PlatformImage? {
@@ -352,7 +276,7 @@ actor ImageCache {
         memory.removeAllObjects()
         if FileManager.default.fileExists(atPath: directory.path) {
             let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard info.isDirectory == true, info.isSymbolicLink != true else { throw OfflineAudioError.invalidResource }
+            guard info.isDirectory == true, info.isSymbolicLink != true else { throw CocoaError(.fileReadCorruptFile) }
             try FileManager.default.removeItem(at: directory)
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

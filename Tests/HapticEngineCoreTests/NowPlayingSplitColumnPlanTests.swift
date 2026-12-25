@@ -88,9 +88,9 @@ struct NowPlayingSplitColumnPlanTests {
     }
 
     /// Writes old and new layouts for every viewport when
-    /// CODA_SPLIT_PLAN_DUMP names an output file.
+    /// MHE_SPLIT_PLAN_DUMP names an output file.
     @Test func dumpLayouts() throws {
-        guard let path = ProcessInfo.processInfo.environment["CODA_SPLIT_PLAN_DUMP"] else { return }
+        guard let path = ProcessInfo.processInfo.environment["MHE_SPLIT_PLAN_DUMP"] else { return }
         var rows: [[String: Any]] = []
         for viewport in Self.viewports {
             let plan = NowPlayingSplitColumnPlan(size: viewport.size, allowsHidingVolume: viewport.hidesVolume)

@@ -1,4 +1,3 @@
-#if os(iOS)
 import BackgroundTasks
 import Combine
 import CryptoKit
@@ -203,6 +202,26 @@ final class MusicModelAlignmentDisplay: ObservableObject {
     }
     @Published private(set) var states: [MusicAlignmentTrackKey: State] = [:]
     @Published private(set) var stemStages: [MusicAlignmentTrackKey: MusicStemDisplayProgress] = [:]
+    @Published private(set) var pausedStemStages: [MusicAlignmentTrackKey: MusicStemDisplayProgress] = [:]
+    @Published private(set) var pausingStemKeys = Set<MusicAlignmentTrackKey>()
+
+    func stemMenuAction(for key: MusicAlignmentTrackKey, canGenerate: Bool) -> MusicStemMenuAction {
+        MusicStemMenuAction.resolve(active: stemStages[key] != nil, pausing: pausingStemKeys.contains(key),
+                                    paused: pausedStemStages[key] != nil, canGenerate: canGenerate)
+    }
+
+    func setStemPausing(_ value: Bool, for key: MusicAlignmentTrackKey) {
+        guard pausingStemKeys.contains(key) != value else { return }
+        if value { pausingStemKeys.insert(key) } else { pausingStemKeys.remove(key) }
+    }
+
+    func setPausedStemStage(_ stage: MusicStemDisplayProgress?, for key: MusicAlignmentTrackKey) {
+        if pausedStemStages[key] != stage { pausedStemStages[key] = stage }
+    }
+
+    func clearPausedStems() {
+        if !pausedStemStages.isEmpty { pausedStemStages.removeAll() }
+    }
     @Published private(set) var manuallyPausedKeys = Set<MusicAlignmentTrackKey>()
 
     func setManuallyPaused(_ paused: Bool, for key: MusicAlignmentTrackKey) {
@@ -264,7 +283,6 @@ final class MusicAlignmentJobs {
         let key: MusicAlignmentTrackKey
         let capture: MusicAlignmentCapture
         let songTitle:String?
-        let exactCache: ManualLocalCacheRow?
         let gate: MusicAlignmentForegroundGate
         let lines: [MusicSongModelAligner.Line]
         let durationMs: Int
@@ -300,34 +318,65 @@ final class MusicAlignmentJobs {
         publishPickerLock()
     }
 
-    func generateSingingStems(key: MusicAlignmentTrackKey, original: URL, models: URL,
+    func generateSingingStems(key: MusicAlignmentTrackKey, original: URL, models: URL, songTitle: String,
                               completion: @escaping (Swift.Result<Void, Error>) -> Void) throws -> Bool {
         guard !display.modelTaskRunning, UIApplication.shared.applicationState == .active else { return false }
-        let capture = try MusicAlignmentCapture(original: original)
         let id = UUID()
+        let trace = ModelAlignmentDiagnostics.StemTrace(run: id, songTitle: songTitle, recordingKey: key.historyID)
+        let capture: MusicAlignmentCapture
+        do { capture = try MusicAlignmentCapture(original: original) }
+        catch {
+            Task { await trace.note("capture", stage: .vocalAudioRead, outcome: .failed,
+                                    reason: .unreadableAudio, error: error) }
+            throw error
+        }
         let gate = stemGate
         prepareForLaunch()
         let startup = prepared
         stemGate.setActive(true)
         stemKey = key
+        display.setStemPausing(false, for:key)
+        display.setPausedStemStage(nil, for:key)
         display.setStemStage(.preparing, for: key)
         stemWorker = Task.detached(priority: .utility) { [weak self] in
             await startup?.value
             let output: Swift.Result<Void, Error>
+            var phase = "foregroundWait"
             do {
+                let ext = original.pathExtension.lowercased()
+                let safeExt = (1...8).contains(ext.utf8.count) && ext.utf8.allSatisfy {
+                    (48...57).contains($0) || (97...122).contains($0)
+                } ? ext : "unknown"
+                await trace.note("start", stage: .singingStemWrite,
+                    attributes: ["format": safeExt, "localTrack": key.localPath == nil ? "false" : "true"])
                 try await gate.wait()
+                phase = "scratchDirectory"
                 let folder = try MusicAlignmentScratch.make(id)
+                phase = "recordingSnapshot"
                 let source = try capture.snapshot(in: folder)
+                phase = "recordingFingerprint"
                 let digest = try MusicAlignmentAudioClip.fingerprint(source)
+                await trace.note("snapshotReady", stage: .vocalAudioRead, outcome: .completed,
+                                 attributes: ["sha256": digest],
+                                 metrics: ["sourceBytes": Int64((try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)])
+                phase = "draftCreate"
                 let inference = MusicAlignmentInference(vocalModel: .kimVocal2, waitForForeground: { try await gate.wait() })
-                await inference.beginSingingStems(recording: source, digest: digest)
-                let saved = try await inference.finishSingingStems(recording: source, directory: models, digest: digest) { [weak self] done, total in
+                try await inference.beginSingingStems(recording: source, digest: digest, trace: trace)
+                phase = "stemPipeline"
+                let saved = try await inference.finishSingingStems(recording: source, directory: models, digest: digest, trace: trace) { [weak self] done, total in
                     await self?.reportSingingStage(done == total ? .verifying : .segments(done, total), key: key)
                 }
-                guard saved else { throw MusicSingingStems.Failure.invalidSource }
+                guard saved else { throw MusicSingingStems.Failure.invalidPair }
                 await MusicAlignmentBadgeHistory.shared.recordSingingPair(key.historyID, digest: digest)
+                await trace.note("complete", stage: .singingStemWrite, outcome: .completed)
                 output = .success(())
-            } catch { output = .failure(error) }
+            } catch {
+                let cancelled = Task.isCancelled || error is CancellationError
+                await trace.note(phase, stage: .singingStemWrite,
+                                 outcome: cancelled ? .cancelled : .failed,
+                                 reason: cancelled ? nil : .runtime, error: error)
+                output = .failure(error)
+            }
             _ = MusicAlignmentScratch.remove(id)
             await self?.finishSinging(key: key, output: output, completion: completion)
         }
@@ -341,7 +390,8 @@ final class MusicAlignmentJobs {
     }
 
     func cancelSingingGeneration(for key: MusicAlignmentTrackKey) {
-        guard stemKey == key else { return }
+        guard stemKey == key, !display.pausingStemKeys.contains(key) else { return }
+        display.setStemPausing(true, for:key)
         stemWorker?.cancel()
         // Keep the slot and picker locked until the worker exits.
     }
@@ -349,11 +399,27 @@ final class MusicAlignmentJobs {
     private func finishSinging(key: MusicAlignmentTrackKey, output: Swift.Result<Void, Error>,
                                completion: (Swift.Result<Void, Error>) -> Void) {
         guard stemKey == key else { return }
+        let pauseRequested = display.pausingStemKeys.contains(key)
+        let reported: Swift.Result<Void, Error>
+        switch output {
+        case .success:
+            display.setPausedStemStage(nil,for:key)
+            display.singingCacheDidChange()
+            reported = output
+        case .failure(let error):
+            if pauseRequested || error is CancellationError {
+                display.setPausedStemStage(display.stemStages[key] ?? .preparing,for:key)
+                reported = .failure(CancellationError())
+            } else {
+                display.setPausedStemStage(nil,for:key)
+                reported = output
+            }
+        }
         stemWorker = nil
         stemKey = nil
         display.setStemStage(nil, for: key)
-        if case .success = output { display.singingCacheDidChange() }
-        completion(output)
+        display.setStemPausing(false,for:key)
+        completion(reported)
         startNext()
         publishPickerLock()
     }
@@ -508,11 +574,6 @@ final class MusicAlignmentJobs {
         releaseBackground(success: false, paused: true)
     }
 
-    func hasExactCacheJob(_ key: MusicAlignmentTrackKey, row: ManualLocalCacheRow) -> Bool {
-        let request = active?.key == key ? active : parked[key] ?? queued.first { $0.key == key }
-        return request?.exactCache?.matchesAlignmentRecording(row) == true
-    }
-
     func pauseAlignment(for key: MusicAlignmentTrackKey) {
         if let request = active, request.key == key, stoppingID != request.id {
             pauseRequested = request.id
@@ -607,7 +668,7 @@ final class MusicAlignmentJobs {
     private var checkingHistory: Set<MusicAlignmentTrackKey> = []
     private var lastHistoryCheck: [MusicAlignmentTrackKey: Date] = [:]
 
-    func recoverBadge(for track: Track, explicit: ManualLocalCacheRow?) async {
+    func recoverBadge(for track: Track) async {
         let key = MusicAlignmentTrackKey(track)
         guard !hasJob(key),
               lastHistoryCheck[key].map({ Date().timeIntervalSince($0) > 12 }) != false,
@@ -624,30 +685,8 @@ final class MusicAlignmentJobs {
             return
         }
         guard await history.hasLegacyCandidates(), !Task.isCancelled else { return }
-        let restored: Bool
-        if let local = LocalMusicLibrary.shared.fileURL(for: track) {
-            restored = await history.recover(key.historyID, recording: local)
-        } else {
-            let candidates = explicit.map { [$0] } ?? DownloadManager.shared.explicitLocalCaches.filter {
-                MusicAlignmentTrackKey($0.track) == key
-            }
-            var found = false
-            for row in candidates where !found && !Task.isCancelled {
-                guard let asset = await DownloadManager.shared.acquireExplicitLocalCache(row) else { continue }
-                let file: URL
-                switch asset {
-                case .privateCache(let entry, _): file = entry.fileURL
-                case .savedFile(let lease): file = lease.url
-                }
-                found = await history.recover(key.historyID, recording: file)
-                await DownloadManager.shared.releaseExplicitLocalCache(asset)
-            }
-            if !found, !Task.isCancelled, !LocalMusicLibrary.isLocal(track),
-               let entry = try? await AudioCache.shared.alignmentBadgeCandidate(for: track.id) {
-                found = await history.recover(key.historyID, recording: entry.fileURL)
-            }
-            restored = found
-        }
+        guard let local = LocalMusicLibrary.shared.fileURL(for: track) else { return }
+        let restored = await history.recover(key.historyID, recording: local)
         guard !Task.isCancelled else { return }
         if restored,let coverage=await history.coverage(key.historyID) {
             restoreBadge(key,state:.verified(done:coverage.done,total:coverage.total,exact:coverage.exact,completed:coverage.completed),epoch:epoch)
@@ -681,12 +720,11 @@ final class MusicAlignmentJobs {
     func enqueue(key: MusicAlignmentTrackKey, original: URL, lines: [MusicSongModelAligner.Line],
                  durationMs: Int, language: MusicSOFALanguage, vocalModel: MusicVocalModel, models: URL,
                  intent: MusicAlignmentSidecarStore.Intent = .resume,songTitle:String?=nil,
-                 exactCache: ManualLocalCacheRow? = nil,
                  completion: @escaping (Output) -> Void) throws -> Submission {
         guard !hasJob(key) else { return .duplicate }
         guard queued.count < 5 else { return .busy }
         let request = Request(id: UUID(), key: key, capture: try MusicAlignmentCapture(original: original),songTitle:songTitle,
-            exactCache: exactCache, gate: MusicAlignmentForegroundGate(),
+            gate: MusicAlignmentForegroundGate(),
             lines: lines, durationMs: durationMs, language: language, vocalModel: vocalModel, intent: intent, models: models,
             before: display.state(for: key), completion: completion)
         prepareForLaunch()
@@ -804,4 +842,3 @@ final class MusicAlignmentJobs {
 public enum MusicAlignmentStartup {
     public static func prepare() { MusicAlignmentJobs.shared.prepareForLaunch() }
 }
-#endif

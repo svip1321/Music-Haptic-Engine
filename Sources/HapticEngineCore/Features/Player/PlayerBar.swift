@@ -1,23 +1,10 @@
 import SwiftUI
 
 /// Window-owned chrome delegates all content and sizing to the shared dock.
-#if os(macOS)
-struct PlayerBar: View {
-    var body: some View {
-        DockedPlayerBar()
-            .modifier(DesktopFloatingSurface())
-            .modifier(NowPlayingZoomSourceReporter(cornerRadius: 26))
-            .padding(.horizontal, Theme.Layout.playerBarHorizontalMargin)
-            .padding(.bottom, Theme.Layout.playerBarBottomMargin)
-    }
-}
-
-#endif
 
 /// One row on Mac and iPad, fitted to the space remaining beside the sidebar.
 private struct DockedPlayerBar: View {
     @EnvironmentObject private var player: PlayerService
-    @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var settings: SettingsManager
 
     var body: some View {
@@ -45,15 +32,11 @@ private struct DockedPlayerBar: View {
     private var trackSummary: some View {
         Button {
             guard player.hasCurrentTrack else { return }
-            #if os(iOS)
             if #available(iOS 18.0, *) {
                 player.showNowPlaying = true
             } else {
                 withAnimation(AppAnimation.smooth) { player.showNowPlaying = true }
             }
-            #else
-            withAnimation(AppAnimation.smooth) { player.showNowPlaying = true }
-            #endif
         } label: {
             HStack(spacing: Theme.Spacing.control) {
                 CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
@@ -81,10 +64,9 @@ private struct DockedPlayerBar: View {
 
     private func controls(showsPanelControls: Bool) -> some View {
         HStack(spacing: 0) {
-            favoriteButton
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 24,
                                   width: 44, tint: .primary, height: 44,
-                                  disabled: player.isFMMode, action: player.previous)
+                                  action: player.previous)
             PlayerPlayPauseButton(isPlaying: player.isPlaying, isLoading: player.showsPlaybackLoading,
                                   size: 26, width: 44, tint: .primary, height: 44,
                                   action: player.togglePlayPause)
@@ -92,26 +74,6 @@ private struct DockedPlayerBar: View {
             PlayerTransportButton(icon: "forward.fill", label: "下一首", size: 24,
                                   width: 44, tint: .primary, height: 44, action: player.next)
             CurrentPlaybackDeviceButton(showsName: false, tint: .primary)
-            #if os(macOS)
-            VolumeControl(controlWidth: 44)
-            if showsPanelControls {
-                PlayerTransportButton(icon: "quote.bubble", label: "歌词", size: 19,
-                                      width: 44, tint: .primary, height: 44,
-                                      active: player.activePanel == .lyrics) {
-                    player.activePanel = player.activePanel == .lyrics ? nil : .lyrics
-                }
-                PlayerTransportButton(icon: "inset.filled.bottomthird.square", label: "桌面歌词", size: 19,
-                                      width: 44, tint: .primary, height: 44,
-                                      active: settings.showDesktopLyrics) {
-                    settings.showDesktopLyrics.toggle()
-                }
-                PlayerTransportButton(icon: "list.bullet", label: "播放列表", size: 19,
-                                      width: 44, tint: .primary, height: 44,
-                                      active: player.activePanel == .queue, disabled: player.isFMMode) {
-                    player.activePanel = player.activePanel == .queue ? nil : .queue
-                }
-            }
-            #endif
             if let track = player.currentTrack {
                 NowPlayingTrackMoreMenu(track: track, tint: .primary,
                                         accessibilityID: "iPadDockMoreMenu", showsLyricsAdjustment: false,
@@ -127,49 +89,13 @@ private struct DockedPlayerBar: View {
         .opacity(player.hasCurrentTrack ? 1 : 0.4)
     }
 
-    private var favoriteButton: some View {
-        PlayerFavoriteButton(trackID: player.currentTrack?.id, size: 22, side: 44)
-    }
+
 }
 
 // MARK: - Icon button
-#if os(macOS)
-
-/// How the one queue-order control presents each state. Here rather than on
-/// the enum itself so `QueueOrder` stays a pure Core type: three transports
-/// (this bar, the now-playing page, the Dock menu) read the same two answers.
-extension QueueOrder {
-    /// `wand.and.stars` for AutoMix: it reads as "smart shuffle" next to the
-    /// plain `shuffle` arrows, and the accent tint the button applies to any
-    /// non-listed state carries the rest.
-    var symbolName: String {
-        switch self {
-        case .listed, .shuffled: return "shuffle"
-        case .autoMix: return "wand.and.stars"
-        }
-    }
-
-    /// Tooltip / menu wording for the state the control is *in*.
-    var controlHelp: LocalizedStringKey {
-        switch self {
-        case .listed, .shuffled: return "随机播放"
-        case .autoMix: return "AutoMix 顺序"
-        }
-    }
-
-    /// The Dock menu names all three states — it is a list of them rather than
-    /// a button standing in one, so `listed` gets a word of its own.
-    var menuTitle: String {
-        switch self {
-        case .listed: return HapticL10n.string( "列表顺序")
-        case .shuffled: return HapticL10n.string( "随机播放")
-        case .autoMix: return HapticL10n.string( "AutoMix 顺序")
-        }
-    }
-}
-#endif
 
 struct PlayerIconButton: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     let icon: String
     var size: CGFloat = 14
     var isActive = false
@@ -188,7 +114,7 @@ struct PlayerIconButton: View {
                     Image(systemName: icon)
                         .modifier(PlayerSymbolTransition(symbol: icon))
                         .font(.system(size: size, weight: .medium))
-                        .foregroundStyle(isActive ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
+                        .foregroundStyle(isActive ? AnyShapeStyle(appThemePalette.accent) : AnyShapeStyle(.primary))
                 }
             }
                 .frame(width: 26, height: 26)
@@ -234,83 +160,6 @@ struct PlayerHeartIcon: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: liked)
         .modifier(PlayerSymbolBounce(trigger: feedbackTrigger))
         .accessibilityHidden(true)
-    }
-}
-
-/// Keep animation identity with the song; optimistic state changes only fade.
-/// A single bounce confirms a completed favorite request from this button.
-struct PlayerFavoriteButton: View {
-    let trackID: Int?
-    var size: CGFloat = 22
-    var side: CGFloat = 44
-    var tint: Color = .primary
-
-    var body: some View {
-        PlayerFavoriteButtonBody(trackID: trackID, size: size, side: side, tint: tint)
-            .id(trackID)
-    }
-}
-
-private struct PlayerFavoriteButtonBody: View {
-    let trackID: Int?
-    let size: CGFloat
-    let side: CGFloat
-    let tint: Color
-    #if os(iOS)
-    @ObservedObject private var localFavorites = PreviewLocalFavorites.shared
-    #else
-    @EnvironmentObject private var account: AccountStore
-    #endif
-    @State private var feedbackTrigger = 0
-    @State private var isUpdating = false
-
-    var body: some View {
-        #if os(iOS)
-        let liked = trackID.map { localFavorites.ids.contains($0) } ?? false
-        #else
-        let liked = trackID.map { account.isLiked($0) } ?? false
-        #endif
-        Button {
-            guard let trackID, !isUpdating else { return }
-            #if os(iOS)
-            localFavorites.toggle(trackID)
-            if !liked { feedbackTrigger += 1 }
-            #else
-            let session = account.sessionRevision
-            isUpdating = true
-            Task { @MainActor in
-                defer { isUpdating = false }
-                await account.toggleLike(trackID: trackID)
-                if !liked, account.sessionRevision == session, account.isLiked(trackID) {
-                    feedbackTrigger += 1
-                }
-            }
-            #endif
-        } label: {
-            PlayerHeartIcon(liked: liked, size: size, tint: tint, feedbackTrigger: feedbackTrigger)
-                .frame(width: side, height: side)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        #if os(iOS)
-        .disabled(trackID == nil)
-        #else
-        .disabled(trackID == nil || !account.provider(for: trackID).supportsFavoriteChanges)
-        #endif
-        .accessibilityLabel(liked ? "取消喜欢" : "喜欢")
-        .accessibilityValue(liked ? "已喜欢" : "未喜欢")
-        .help(liked ? HapticL10n.string( "取消喜欢") : HapticL10n.string( "喜欢"))
-    }
-}
-
-// MARK: - Like button
-
-struct LikeButton: View {
-    let trackID: Int
-    var size: CGFloat = 13
-
-    var body: some View {
-        PlayerFavoriteButton(trackID: trackID, size: size, side: 26)
     }
 }
 
@@ -398,7 +247,6 @@ struct VolumeSlider: View {
 
 }
 
-#if os(iOS)
 /// Align the window-owned dock with the detail column without making the
 /// navigation hierarchy observe every split-view geometry update.
 struct IPadMainColumnPlayerBar: View {
@@ -446,7 +294,6 @@ struct IPadDockedPlayerBar: View {
     }
 }
 
-#endif
 
 /// One transport row for iPhone and iPad, in either orientation.
 struct PlayerTransportControls: View {
@@ -464,43 +311,31 @@ struct PlayerTransportControls: View {
     private var glyphScale: CGFloat { min(maxGlyphScale, width / 280) }
 
     private var orderIcon: String {
-        #if os(macOS)
-        player.queueOrder.symbolName
-        #else
         "shuffle"
-        #endif
     }
 
     private var orderActive: Bool {
-        #if os(macOS)
-        player.queueOrder != .listed
-        #else
         player.shuffleEnabled
-        #endif
     }
 
     private func cycleOrder() {
-        #if os(macOS)
-        player.cycleQueueOrder()
-        #else
         player.toggleShuffle()
-        #endif
     }
 
     var body: some View {
         HStack(spacing: 0) {
             PlayerTransportButton(
-                icon: player.isFMMode ? "trash" : orderIcon,
-                label: player.isFMMode ? "不喜欢" : "随机播放",
+                icon: orderIcon,
+                label: "随机播放",
                 size: 17 * glyphScale, width: width / 5, height: height,
-                active: !player.isFMMode && orderActive
+                active: orderActive
             ) {
-                if player.isFMMode { player.fmTrash() } else { cycleOrder() }
+                cycleOrder()
             }
                 .allowsHitTesting(!playPauseOnly)
                 .accessibilityHidden(playPauseOnly)
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 28 * glyphScale,
-                                  width: width / 5, height: height, disabled: player.isFMMode, action: player.previous)
+                                  width: width / 5, height: height, action: player.previous)
                 .allowsHitTesting(!playPauseOnly)
                 .accessibilityHidden(playPauseOnly)
             PlayerPlayPauseButton(isPlaying: player.isPlaying, isLoading: player.showsPlaybackLoading,
@@ -515,7 +350,7 @@ struct PlayerTransportControls: View {
                 .accessibilityHidden(playPauseOnly)
             PlayerTransportButton(icon: player.repeatMode == .one ? "repeat.1" : "repeat",
                                   label: "循环模式", size: 17 * glyphScale, width: width / 5, height: height,
-                                  active: player.repeatMode != .off, disabled: player.isFMMode,
+                                  active: player.repeatMode != .off,
                                   action: player.cycleRepeatMode)
                 .allowsHitTesting(!playPauseOnly)
                 .accessibilityHidden(playPauseOnly)
@@ -545,16 +380,12 @@ struct PlayerTransportButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ViewBuilder private var glyph: some View {
-        #if os(iOS)
         if miniMotionGlyph && !reduceMotion {
             MiniTransportAnimatedGlyph(kind: icon == "forward.fill" ? .next : .previous,
                                        tint: tint, size: size, cue: miniMotion, suspendsMotion: suspendsMiniMotion)
         } else {
             nativeGlyph
         }
-        #else
-        nativeGlyph
-        #endif
     }
 
     private var nativeGlyph: some View {

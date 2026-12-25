@@ -4,9 +4,15 @@
 
 > 让音乐不只被听见，也能被感受到。
 >
-> 版本：1.0.21（Build 21）｜发布者署名：粗糙的鹿包（Clumsy Fawn）与 ChatGPT（AI 开发与文档协作）
+> 版本：1.0.29（Build 29）｜发布者署名：粗糙的鹿包（Clumsy Fawn）与 ChatGPT（AI 开发与文档协作）
 >
 > 项目是独立的本地音乐与触感技术演示 App（iOS 显示名：触感引擎），不附带商业歌曲、歌词、封面或模型权重。本源码包供下载、审阅与开发使用。
+
+
+在 **设置 → 显示与语言 → 主题颜色** 中选择烟紫（默认 `#907DB6`）、红色（`#EC4949`）、浅翠绿、雾蓝或豆沙粉。每个词条前显示对应色块，当前项右侧显示勾选。配色独立于深浅模式持久保存，主题控件及六类存储色带即时更新，不重启播放；专辑封面流体背景和状态语义颜色独立保留。
+
+
+桌面图标使用内置的 Icon Composer 替代图标跟随主题，保留原白色线条与玻璃层，系统透明/着色模式仍由 iOS 控制。提前准备待播及上一首的本地封面，锁屏系统媒体信息在同一次更新中提供封面，无封面时提供中性占位。
 
 ## 应用截图
 
@@ -41,13 +47,15 @@
 
 请注意：原始音乐和歌词必须是你有权使用的文件。项目不分发测试商业歌曲，也不建议将个人购买的歌曲随源码发布。
 
+**模型包下载：** 本版沿用初次发布的模型包，不必重复下载。前往 [v1.0.21 Release（模型包下载）](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21)，在 Assets 中选择 `HapticEngine-Models.zip`，核对第 2.1 节 SHA-256 后解压并按第 4 节导入。具体权重使用与再分发须遵守各自许可。
+
 ### 2.1 下载文件 SHA-256 完整性校验
 
 下表的两个原始下载文件已在开发机重新计算 SHA-256，结果与发布者提供的指纹一致。请先完整下载，到文件所在目录运行以下命令，将输出的 64 位十六进制字符串与表中值逐字符比较（大小写不影响）。如果不一致，不要安装、解压或导入，应从可信发布者渠道重新取得文件。SHA-256 证明与可信指纹对应的字节一致，不等同于代码签名、作者认证或模型再分发授权；重新签名或重新压缩会改变哈希。模型包不随本源码分发，发行文件由发布者负责提供。模型解压后还应核对第 4 节的单个模型指纹。
 
 | 文件 | 精确字节数 | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.21.ipa | 22,105,429 | 6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db |
+| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 模型压缩包两个文件名对应完全相同的内容。若下载 ASCII 名称 HapticEngine-Models.zip，请在命令中将原中文文件名替换为此名称；两者使用同一个 SHA-256。这些校验仅用于确认文件内容，发行文件是否可用以 Releases 页面实际列出的文件为准。
@@ -55,19 +63,19 @@
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.21.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. 文件、运行路径与导入规范
@@ -113,7 +121,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.21.ipa", "触感�
 | 分轨缓存 | Library/Caches/MusicSingingStems/ |
 | 非持久临时处理数据 | 系统提供的 temporaryDirectory |
 
-实际的文件路径实现位于 Core/Storage/HapticEnginePaths.swift、HapticEngineDirectories.swift、HapticEngineUserFolders.swift 和 Core/HapticEngineIdentity.swift。1.0.21 清除了旧播放器状态目录的回退读取和旧名称临时目录。App 只从自己的 model 目录加载模型，不兼容其他 App 的模型目录。旧工程内部符号不是实际运行路径。
+实际的文件路径实现位于 Core/Storage/HapticEnginePaths.swift、HapticEngineDirectories.swift、HapticEngineUserFolders.swift 和 Core/HapticEngineIdentity.swift。1.0.21 清除了旧播放器状态目录的回退读取和旧名称临时目录。App 只从自己的 model 目录加载模型，不兼容其他 App 的模型目录。
 
 iOS 文件共享来自 Info.plist 中 UIFileSharingEnabled、LSSupportsOpeningDocumentsInPlace；如果尚未出现目录，请首次启动应用后返回文件 App，检查是否在「我的 iPhone」而不是 iCloud Drive 中。
 
@@ -243,14 +251,14 @@ Kim 可生成经核验的人声与伴奏；9482 为独立人声分离选择。�
 ## 7. 编译与开发
 
 - 使用 macOS 与 Xcode。当前发行版在 Xcode 的 iOS 27.3 SDK 环境以 Release 配置构建；设备兼容以实际部署目标、系统 API 和功能可用性为准。
-- 打开 ios/CodaIOS.xcworkspace，选 CodaIOS Scheme。该名称是当前已有工程历史内部命名，不是产品运行身份。
+- 打开 ios/MusicHapticEngine.xcworkspace，选 MusicHapticEngine Scheme。
 - 产品为 HapticEngine.app，Bundle ID 由 Config/AppIdentity.xcconfig 定义。可选择自己的开发签名和设备，不要复制他人的签名凭据。
-- 现有构建参数 CODA_APP_NAME / CODA_BUNDLE_IDENTIFIER 为历史内部配置键。本应用实际显示名为触感引擎；开发 Bundle ID 可使用独立 .dev。请不要在提交源码时带上个人账户令牌、开发团队私有凭证或设备信息。
+- 构建参数 MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER 定义显示名称及 Bundle ID。本应用显示名为触感引擎；开发 Bundle ID 可使用独立 .dev。请不要提交个人令牌、私有凭证或设备信息。
 - 编译后按需要签名、安装。Release 生成的未签名 IPA 不会自动取得 Apple 签名服务或 App Store 发布权限。
 - 模型及歌曲不是 Package 或 IPA 编译资源，必须由使用者依据第 3、4 节导入。
 - 代码测试和逻辑回归位于 Tests 以及版本级变更记录/回归文件。1.0.21 增加联动动效、可见性、快速切换曲线测试。实际设备性能和实际模型输出仍需独立验收。
 
-本次提供的是独立清洁源码审阅副本（不是重新分发原始 IPA）：去除硬编码签名团队、远程签名凭据、历史真实账户/网络测试、自动上传发布工作流及权利未核实的旧平台素材；保留可构建源码、模型接口和必要依赖。旧远程签名仅允许开发者自行通过本地环境变量提供可信 HTTPS 服务配置，默认不调用。详见 [源码核查记录](SOURCE-REVIEW.md)。
+本版为独立、可构建的清洁源码。已实际删除不属于本地音乐触感引擎的旧平台账号、登录、收藏、专辑管理、在线播放及远程签名模块，而不是隐藏入口；保留三个主页面、本地文件导入播放、匿名歌词与封面匹配、模型处理、全屏歌词和流体背景。模型权重仍由用户独立导入。详见 [源码核查记录](SOURCE-REVIEW.md)。
 
 ## 8. 原创技术与版权说明
 
@@ -261,7 +269,7 @@ Kim 可生成经核验的人声与伴奏；9482 为独立人声分离选择。�
 3. 触感引擎的运行与恢复：音频输出态门控、暂停/继续、seek、音频中断、输出路由变化、前后台恢复、待执行触感队列与已确认标记的生命周期管理。
 4. 本地模型整合与对齐扩展：分离模型版本/哈希验证、SOFA 四语模型配置整合、多语言发音输入适配、跨行边界验证、未确认声学结果的精确诊断、有效时间标记保存及增量处理。
 5. 人声/伴奏分轨的缓存与复用：录音与分离模型 SHA-256 指纹、分轨校验、独立对齐/分离状态、文件管理和检查点策略。
-6. 独立应用的新界面、图标与交互：本地曲库卡片、主题配色、原有图标上的独立分层效果、三档律动原生圆环/文字联动、存储分类可视化、多语言界面以及应用协议和诊断展示。
+6. 独立应用的新界面、图标与交互：本地曲库卡片、主题颜色、原有图标上的独立分层效果、三档律动原生圆环/文字联动、存储分类可视化、多语言界面以及应用协议和诊断展示。
 7. 原创项目说明、回归用例、开发文档与新增源码；以实际文件内容、版本历史和修改记录为归属证据。
 
 以上并非专利声明、软件著作权登记证明或对已有开源代码的权利转移。HapticEngine 是独立产品和运行身份，目前仓库仍包含从已有开源播放器衍生及复用的源码。其原作者/贡献者的版权、许可和必要通知继续保留，不将第三方代码标为本方独创。
@@ -283,3 +291,35 @@ Kim Vocal 2、UVR 9482、SOFA 权重、发音词典及其他第三方模型不�
 ---
 
 开发者主页：https://github.com/svip1321
+
+## 10. 上游项目、技术来源与许可
+
+以下项目为本项目的播放器、界面、歌词和模型处理提供了基础或参考。保留原作者与适用许可；新开发的触感、模型接入及交互动效与继承、改编部分分别说明。模型代码许可不等于权重再分发授权。
+
+**界面贡献范围：** 本项目新设计的主页、设置、协议、主题及新增联动动效属于本项目新增实现；全屏歌词/播放详情保留了上游歌词渲染、播放器结构和过渡等改编。小播放条等保留控件也有上游实现或参考，按源码出处和许可注明，不将上游署名扩大为对本项目独立设计的权利主张。
+
+| 项目 | 用途 / 关系 | 许可或核查状态 |
+| --- | --- | --- |
+| [Coda](https://github.com/Wow-CaiCai/Coda) | 原播放器代码基础及保留的播放控件（派生） | AGPL-3.0-or-later |
+| [Kumone](https://github.com/missuo/kumone) | 派生基础的上游 | LGPL-3.0 |
+| [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | iOS 音频播放（集成） | MIT |
+| [MeloX](https://github.com/youshen2/MeloX) | 全屏歌词/播放详情的歌词渲染与过渡（改编），另有保留控件参考 | GPL-3.0-only |
+| [BetterLyrics](https://github.com/jayfunc/BetterLyrics) | 流体背景视觉（参考） | 参见上游通知 |
+| [Lyricify Lyrics Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | 歌词匹配与解码（集成/参考） | Apache-2.0 |
+| [Beans-Music](https://github.com/XIaodou0416/Beans-Music) | 匿名词图元数据协议（改编） | MIT |
+| [Lucide](https://github.com/lucide-icons/lucide) | 图标（参考/改编） | ISC |
+| [Kim Vocal 2](https://github.com/KimberleyJensen/kmdx-net_music-source-separation) | 人声与伴奏分离 | 精确模型权重再分发未核实 |
+| [Ultimate Vocal Remover (UVR)](https://github.com/Anjok07/ultimatevocalremovergui) | 分离模型参考 | MIT (GUI); 精确模型权重再分发未核实 |
+| [SOFA](https://github.com/qiuqiao/SOFA) | 逐发音对齐 | 精确模型权重再分发未核实 |
+| [ONNX Runtime 1.22.0](https://github.com/microsoft/onnxruntime) | 本地推理 | MIT |
+| [Apple Core Haptics](https://developer.apple.com/documentation/corehaptics) | 系统触感框架 | Apple SDK |
+
+完整历史来源与许可见[第三方索引](ThirdPartyNotices/README.md)；四语模型的具体文件与权重再分发边界见[权重许可核查](ThirdPartyNotices/MODEL-LICENSE-REVIEW.md)。历史记录不代表当前 App 提供的功能。
+
+### 致每一位开源贡献者
+
+每一行被无私分享的代码，都可能成为另一个梦想的起点。Music Haptic Engine 能够走到今天，离不开那些素未谋面、却愿意将自己的智慧与热爱分享给世界的人。
+
+感谢每一个上游项目，感谢每一位维护者与贡献者。是你们让我们站在前人的肩膀上，将对音乐的热爱变成指尖能够感受到的温度。
+
+愿这份开源精神继续传递，让音乐不止被听见，也能被感受到。

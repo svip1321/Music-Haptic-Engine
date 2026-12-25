@@ -1,5 +1,5 @@
-#if os(iOS)
 import Foundation
+import AVFoundation
 import HapticEngineORT
 
 /// Preview pipeline used with a bounded clip and an already verified
@@ -119,9 +119,36 @@ actor MusicAlignmentInference {
 
     private var singingDraft: MusicSingingStems.Draft?
 
-    func beginSingingStems(recording: URL, digest: String) {
-        guard MusicSingingStems.lookup(recordingSHA256: digest, modelSHA256: vocalModel.sha) == nil else { return }
-        singingDraft = try? MusicSingingStems.Draft(digest: digest, modelSHA256: vocalModel.sha, recording: recording)
+    func beginSingingStems(recording: URL, digest: String, trace: ModelAlignmentDiagnostics.StemTrace) async throws {
+        guard MusicSingingStems.lookup(recordingSHA256: digest, modelSHA256: vocalModel.sha) == nil else {
+            await trace.note("reuseVerifiedPair", stage: .singingStemWrite, outcome: .completed)
+            return
+        }
+        var metrics: [String: Int64] = [:]
+        if let audio = try? AVAudioFile(forReading: recording) {
+            if audio.processingFormat.sampleRate.isFinite {
+                metrics["sampleRate"] = Int64(audio.processingFormat.sampleRate)
+            }
+            metrics["channels"] = Int64(audio.processingFormat.channelCount)
+            metrics["sourceFrames"] = audio.length
+            metrics["formatID"] = Int64(audio.fileFormat.streamDescription.pointee.mFormatID)
+            if let layout = audio.processingFormat.channelLayout { metrics["channelLayoutTag"] = Int64(layout.layoutTag) }
+            if let plan = MusicStereoLayout.resolve(format:audio.processingFormat,
+                 isFLAC:audio.fileFormat.streamDescription.pointee.mFormatID==kAudioFormatFLAC) {
+                metrics["modelChannels"] = 2
+                metrics["frontLeftIndex"] = Int64(plan.route.left)
+                metrics["frontRightIndex"] = Int64(plan.route.right)
+            }
+        }
+        let parent = MusicSingingStems.directory.deletingLastPathComponent()
+        if let values = try? parent.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let available = values.volumeAvailableCapacityForImportantUsage { metrics["availableBytes"] = available }
+        await trace.note("draftCreate", stage: .vocalScratchWrite,
+                         attributes: ["modelSHA256": vocalModel.sha], metrics: metrics)
+        // Preserve the actual error instead of silently treating a failed draft as absent.
+        singingDraft = try MusicSingingStems.Draft(digest: digest, modelSHA256: vocalModel.sha, recording: recording)
+        if let draft = singingDraft { metrics["outputFrames"] = Int64(draft.frames) }
+        await trace.note("draftReady", stage: .vocalScratchWrite, outcome: .completed, metrics: metrics)
     }
 
     func prepareAlignmentVocal(recording:URL,directory:URL,digest:String,
@@ -172,14 +199,21 @@ actor MusicAlignmentInference {
     }
 
     func finishSingingStems(recording: URL, directory: URL, digest: String,
+                            trace: ModelAlignmentDiagnostics.StemTrace,
                             progress: @Sendable (Int, Int) async -> Void) async throws -> Bool {
         if MusicSingingStems.lookup(recordingSHA256:digest,modelSHA256:vocalModel.sha) != nil{return true}
-        return try await finishVocalDraft(recording:recording,directory:directory,digest:digest,progress:progress)
+        return try await finishVocalDraft(recording:recording,directory:directory,digest:digest,trace:trace,progress:progress)
     }
 
     private func finishVocalDraft(recording:URL,directory:URL,digest:String,
+                         trace: ModelAlignmentDiagnostics.StemTrace? = nil,
                          progress:@Sendable (Int,Int) async -> Void) async throws -> Bool {
-        guard let draft=singingDraft,draft.recordingSHA256==digest else{return false}
+        var phase = "validateDraft"
+        var stage: ModelAlignmentDiagnostics.Stage = .vocalScratchWrite
+        var tile: Int?
+        var metrics: [String: Int64] = [:]
+        do {
+        guard let draft=singingDraft,draft.recordingSHA256==digest else{throw MusicSingingStems.Failure.invalidPair}
         defer{singingDraft=nil}
         let length = try MusicSingingStems.frameCount(recording: recording)
         guard length > 0, length == draft.frames else { throw MusicSingingStems.Failure.invalidSource }
@@ -192,30 +226,43 @@ actor MusicAlignmentInference {
             if let ownedSession { return ownedSession }
             guard FileManager.default.fileExists(atPath:model.path) else{throw Failure.missingAsset}
             guard try MusicModelAssets.verify(url: model, bytes: vocalModel.bytes,
-                sha: vocalModel.sha),
-                let opened = model.path.withCString({ haptic_engine_ort_open($0) }) else { throw Failure.load }
+                sha: vocalModel.sha) else { throw Failure.invalidAsset }
+            guard let opened = model.path.withCString({ haptic_engine_ort_open($0) }) else { throw Failure.load }
             ownedSession = opened
             return opened
         }
+        phase = "createCAFWriter"; stage = .vocalScratchWrite
         var writer: MusicSingingStems.Draft.Writer? = try draft.makeWriter()
         var previous: UVRMDXSignal.Stereo?
         let stride = MusicVocalBlockPlan.stride
         let total = (length + stride - 1) / stride
         await progress(0, total)
         for index in 0..<total {
-            try await waitForForeground()
+            tile = index
             let window = MusicVocalBlockPlan.readWindow(for: index)
+            metrics = ["tileIndex": Int64(index), "tileCount": Int64(total),
+                       "windowStartMs": Int64(window.from), "windowEndMs": Int64(window.through),
+                       "leadingSamples": Int64(window.leading)]
+            phase = "foregroundWait"; stage = .vocalAudioRead
+            try await waitForForeground()
+            phase = "decodeAudio"
+            if let trace { await trace.note(phase, stage: stage, metrics: metrics, tile: tile) }
             let clip = try MusicAlignmentAudioClip.read(recording, startMs: window.from, endMs: window.through,
                                                         minimumSamples: 1)
             let expected = min(stride, length - index * stride)
             let available = clip.left.count - window.leading
+            metrics["expectedSamples"] = Int64(expected)
+            metrics["availableSamples"] = Int64(available)
+            phase = "validateDecodedTile"
             // Non-standard input sample rates may round the seek at most
             // one PCM sample away from the global 44.1 kHz output grid.
             guard available >= expected - 1, available > 0 else { throw MusicSingingStems.Failure.invalidTile }
             let count = min(expected, available)
             if let reusable {
+                phase = "reuseVocalRead"; stage = .vocalAudioRead
                 let range=index*stride..<(index*stride+expected)
                 let vocal=try MusicSingingStems.readVocal(reusable,range:range)
+                phase = "appendReusedVocal"; stage = .vocalScratchWrite
                 if count<expected {
                     var l=clip.left;var r=clip.right
                     l.append(l.last ?? 0);r.append(r.last ?? 0)
@@ -224,22 +271,30 @@ actor MusicAlignmentInference {
                 } else {
                     try writer?.append(vocalLeft:vocal.left,vocalRight:vocal.right,source:clip,sourceOffset:window.leading)
                 }
+                if let trace { await trace.note("tileComplete", stage: .vocalScratchWrite, outcome: .completed,
+                                                attributes: ["reuse": "vocal"], metrics: metrics, tile: tile) }
                 await progress(index+1,total)
                 continue
             }
             let stem: UVRMDXSignal.Stereo
+            var reusedTile = false
             if let cached = draft.readTile(index), cached.left.count >= count {
                 stem = cached
+                reusedTile = true
             } else {
+                phase = "verifyAndLoadKim"; stage = .load
                 let session = try stereoSession()
+                phase = "kimInference"; stage = .vocalInference
                 stem = try await Self.separateStereo(left: clip.left, right: clip.right, session: session, model: vocalModel,
                     wait: waitForForeground, progress: nil, sourceOffset: window.leading,
                     outputCount: min(MusicVocalBlockPlan.outputSamples, available))
                 try Task.checkCancellation()
                 // Commit the full model-specific tile (including the seam overlap) before
                 // appending to the throwaway CAF pair.
+                phase = "checkpointWrite"; stage = .checkpointWrite
                 try draft.writeTile(index, stem)
             }
+            phase = "assembleTile"; stage = .vocalAssembly
             let range = (index * stride)..<(index * stride + count)
             var leftTiles = [index: stem.left]
             var rightTiles = [index: stem.right]
@@ -249,6 +304,7 @@ actor MusicAlignmentInference {
             }
             var left = MusicVocalBlockPlan.assemble(range, tiles: leftTiles)
             var right = MusicVocalBlockPlan.assemble(range, tiles: rightTiles)
+            phase = "appendCAF"; stage = .vocalScratchWrite
             if count < expected {
                 // Match the original frame count even when the source seek
                 // rounded off the very last fractional sample.
@@ -264,19 +320,39 @@ actor MusicAlignmentInference {
                 try writer?.append(vocalLeft: left, vocalRight: right, source: clip, sourceOffset: window.leading)
             }
             previous = stem
+            if let trace { await trace.note("tileComplete", stage: .vocalScratchWrite, outcome: .completed,
+                                            attributes: ["reuse": reusedTile ? "checkpoint" : "inference"], metrics: metrics, tile: tile) }
             await progress(index + 1, total)
         }
+        phase = "finalizeCAF"; stage = .vocalScratchWrite
+        tile = nil
+        metrics = ["tileCount": Int64(total), "outputFrames": Int64(length)]
+        if let trace { await trace.note(phase, stage: stage, metrics: metrics) }
         writer = nil // CAF headers must be finalized before atomic publication.
         try await waitForForeground()
+        phase = "verifyOriginalFingerprint"; stage = .checksum
         let verified = try await MusicReplayFingerprint.shared.resolve(recording) { url in
             try MusicAlignmentAudioClip.fingerprint(url)
         }
         guard verified.digest == digest else { throw MusicAlignmentAudioClip.Failure.audioChanged }
+        phase = "publishCAFPair"; stage = .singingStemWrite
         try draft.publish(frameCount: length)
+        phase = "verifyPublishedPair"
         if draft.analysisOnly {
             return MusicSingingStems.lookupVocal(recordingSHA256:digest,modelSHA256:vocalModel.sha) != nil
         }
-        return MusicSingingStems.lookup(recordingSHA256:digest,modelSHA256:vocalModel.sha) != nil
+        let verifiedPair = MusicSingingStems.lookup(recordingSHA256:digest,modelSHA256:vocalModel.sha) != nil
+        guard verifiedPair else { throw MusicSingingStems.Failure.invalidPair }
+        if let trace { await trace.note(phase, stage: stage, outcome: .completed, metrics: metrics) }
+        return true
+        } catch {
+            if let trace {
+                let cancelled = Task.isCancelled || error is CancellationError
+                await trace.note(phase, stage: stage, outcome: cancelled ? .cancelled : .failed,
+                                 reason: cancelled ? nil : .runtime, metrics: metrics, error: error, tile: tile)
+            }
+            throw error
+        }
     }
 
     /// No UVR or SOFA execution: a small sample-accurate human-only
@@ -1287,5 +1363,4 @@ actor MusicAlignmentInference {
         return Int(Double(p.seconds)*1000 + Double(p.attoseconds)/1e15)
     }
 }
-#endif
 

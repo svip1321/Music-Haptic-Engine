@@ -44,6 +44,28 @@ actor ModelAlignmentDiagnostics {
             self.tileIndex = tileIndex
         }
     }
+    /// Local-only stem details; no audio, lyrics, absolute path or account data.
+    struct StemDetail: Codable, Sendable {
+        let phase: String
+        let songTitle: String
+        let recordingKey: String
+        let attributes: [String: String]
+        let metrics: [String: Int64]
+    }
+    struct StemTrace: Sendable {
+        let run: UUID
+        let songTitle: String
+        let recordingKey: String
+        func note(_ phase: String, stage: Stage, outcome: Outcome = .started,
+                  reason: Reason? = nil, attributes: [String: String] = [:],
+                  metrics: [String: Int64] = [:], error: Error? = nil, tile: Int? = nil) async {
+            await ModelAlignmentDiagnostics.shared.record(run: run, model: .kimVocal2,
+                stage: stage, outcome: outcome, reason: reason,
+                failureDetail: error.map { FailureDetail($0, tileIndex: tile) },
+                stemDetail: .init(phase: phase, songTitle: String(songTitle.prefix(160)),
+                    recordingKey: recordingKey, attributes: attributes, metrics: metrics))
+        }
+    }
     struct Entry: Codable, Sendable {
         let time: Date
         let run: UUID
@@ -61,6 +83,7 @@ actor ModelAlignmentDiagnostics {
         let mediaStartMs: Int?
         var windowEndMs: Int? = nil
         var failureDetail: FailureDetail? = nil
+        var stemDetail: StemDetail? = nil
     }
     struct LinePlan: Codable, Sendable {
         let lineID: Int
@@ -385,7 +408,8 @@ actor ModelAlignmentDiagnostics {
                 relativeTimingFile: String? = nil, timingSource: TimingSource? = nil,
                 recordingDigestReused: Bool? = nil, lyricLineID: Int? = nil, mediaStartMs: Int? = nil,
                 windowEndMs: Int? = nil, pairedLineID: Int? = nil,
-                detailRun: UUID? = nil, stageDetailLineID: Int? = nil, failureDetail: FailureDetail? = nil) {
+                detailRun: UUID? = nil, stageDetailLineID: Int? = nil, failureDetail: FailureDetail? = nil,
+                stemDetail: StemDetail? = nil) {
         appendDetail(run: detailRun ?? run, model: model, stage: stage, outcome: outcome, reason: reason,
                     lineID: stageDetailLineID ?? lyricLineID, inputCount: inputCount, outputCount: outputCount,
                     fromMs: mediaStartMs, throughMs: windowEndMs, pairedLineID: pairedLineID, elapsedMs: elapsedMs, failureDetail: failureDetail)
@@ -397,7 +421,7 @@ actor ModelAlignmentDiagnostics {
                               $0.range(of: #"^lyric/aligned/[a-f0-9]{64}-[a-f0-9]{64}\.json$"#, options: .regularExpression) != nil ? $0 : nil
                           }, timingSource: timingSource, recordingDigestReused: recordingDigestReused,
                           lyricLineID: stageDetailLineID ?? lyricLineID, mediaStartMs: mediaStartMs,
-                          windowEndMs: windowEndMs, failureDetail: failureDetail))
+                          windowEndMs: windowEndMs, failureDetail: failureDetail, stemDetail: stemDetail))
         if next.count > limit { next.removeFirst(next.count - limit) }
         entries = next
         do {

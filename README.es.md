@@ -4,9 +4,15 @@
 
 > Que la música no solo se oiga, sino que también se sienta.
 >
-> Versión: 1.0.21 (Build 21) | Créditos de publicación: 粗糙的鹿包 (Clumsy Fawn) y ChatGPT (colaboración de IA en el desarrollo y la documentación)
+> Versión: 1.0.29 (Build 29) | Créditos de publicación: 粗糙的鹿包 (Clumsy Fawn) y ChatGPT (colaboración de IA en el desarrollo y la documentación)
 >
 > Proyecto independiente de demostración de tecnología háptica para música local (nombre visible en iOS: 触感引擎). No incluye canciones comerciales, letras, portadas ni pesos de modelos. Este paquete de código fuente está destinado a su descarga, revisión y desarrollo.
+
+
+En **Ajustes → Pantalla e idioma → Color del tema**, elige Morado ahumado (predeterminado `#907DB6`), Rojo (`#EC4949`), Verde jade, Azul bruma o Rosa empolvado. Cada nombre tiene una muestra de color delante y la opción seleccionada muestra una marca a la derecha. La elección se guarda independientemente del modo claro/oscuro y actualiza los controles del tema y las bandas de almacenamiento sin reiniciar la reproducción. Los fondos fluidos de las carátulas y los colores de estado siguen siendo independientes.
+
+
+El icono de inicio sigue el tema mediante iconos alternativos de Icon Composer, conservando los trazos blancos y las capas de vidrio; iOS controla la apariencia transparente o tintada. Se preparan las portadas de las pistas siguientes y anteriores y se publica una portada o un marcador neutro junto con los metadatos de la pantalla bloqueada.
 
 ## Capturas de la aplicación
 
@@ -41,13 +47,15 @@ Las funciones del proyecto están orientadas a archivos musicales y modelos loca
 
 Ten en cuenta que debes disponer del derecho de uso de los archivos originales de música y letra. El proyecto no distribuye canciones comerciales para pruebas y tampoco recomienda publicar junto con el código fuente las canciones compradas para uso personal.
 
+**Descarga del archivo de modelos:** Esta versión reutiliza el paquete de modelos original. Si ya lo tienes, no necesitas descargarlo de nuevo. Abre [v1.0.21 Release (archivo de modelos)](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21), selecciona `HapticEngine-Models.zip` en Assets, comprueba el SHA-256 de la sección 2.1, descomprímelo e impórtalo según la sección 4. El uso y la redistribución de cada peso están sujetos a su licencia.
+
 ### 2.1 Verificación de integridad de las descargas (SHA-256)
 
 Se recalcularon en el equipo de desarrollo los SHA-256 de los dos archivos originales de descarga de la tabla y coinciden con las huellas proporcionadas por el publicador. Completa la descarga, ejecuta los siguientes comandos en el directorio que contiene los archivos y compara carácter por carácter las 64 cifras hexadecimales con la tabla (las mayúsculas y minúsculas son equivalentes). Si no coinciden, no instales, extraigas ni importes el archivo; vuelve a obtenerlo a través de un canal de confianza del publicador. SHA-256 verifica que los bytes coinciden con una referencia fiable, pero no sustituye la firma de código, la autenticación de autor ni una autorización de redistribución de modelos. Volver a firmar o comprimir modifica el hash. El archivo de modelos no se incluye en las fuentes; el publicador es responsable de proporcionar los archivos de lanzamiento. Tras extraerlo, verifica también las huellas de cada modelo de la sección 4.
 
 | Archivo | Bytes exactos | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.21.ipa | 22,105,429 | 6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db |
+| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 Los dos nombres del archivo de modelos representan exactamente el mismo contenido. Si descargas HapticEngine-Models.zip con el nombre ASCII, sustituye el nombre chino original por este en los comandos de abajo. Ambos comparten el SHA-256. Esta comprobación verifica únicamente el contenido de los archivos; la disponibilidad de los archivos de lanzamiento depende de los elementos que figuren realmente en la página Releases.
@@ -55,19 +63,19 @@ Los dos nombres del archivo de modelos representan exactamente el mismo contenid
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.21.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. Archivos, rutas de ejecución y normas de importación
@@ -243,14 +251,14 @@ Los dos tipos de estado situados después del nombre del intérprete muestran, r
 ## 7. Compilación y desarrollo
 
 - Utiliza macOS y Xcode. La versión actual se compiló en configuración Release con el SDK de iOS 27.3 de Xcode. La compatibilidad de los dispositivos depende del destino de implementación real, las API del sistema y la disponibilidad de las funciones.
-- Abre ios/CodaIOS.xcworkspace y selecciona el Scheme CodaIOS. Se trata del nombre histórico interno del proyecto existente, no de la identidad de ejecución del producto.
+- Abre ios/MusicHapticEngine.xcworkspace y selecciona el esquema MusicHapticEngine.
 - El producto es HapticEngine.app y el Bundle ID se define en Config/AppIdentity.xcconfig. Puedes elegir tu propia firma de desarrollo y tus dispositivos; no copies credenciales de firma de otras personas.
-- Los parámetros de compilación existentes CODA_APP_NAME / CODA_BUNDLE_IDENTIFIER son claves de configuración internas heredadas. El nombre visible real de esta aplicación es 触感引擎; el Bundle ID de desarrollo puede utilizar el sufijo independiente .dev. No incluyas tokens de cuentas personales, credenciales privadas del equipo de desarrollo ni información de dispositivos al enviar código fuente.
+- Los ajustes MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER definen el nombre visible y el Bundle ID. El nombre visible es 触感引擎; el Bundle ID de desarrollo puede usar .dev. No incluyas tokens personales, credenciales privadas ni información de dispositivos en los commits.
 - Una vez compilado, firma e instala según sea necesario. Un IPA sin firmar generado en Release no obtiene automáticamente los servicios de firma de Apple ni los permisos de publicación en App Store.
 - Los modelos y las canciones no son recursos de compilación de Package o IPA; cada usuario debe importarlos según las secciones 3 y 4.
 - Las pruebas de código y de regresión lógica se encuentran en Tests y en los archivos de cambios y regresión de cada versión. La versión 1.0.21 añade pruebas de animaciones coordinadas, visibilidad y curvas de cambio rápido. El rendimiento real en dispositivos y las salidas reales de los modelos todavía requieren una evaluación independiente.
 
-Se entrega una copia independiente y saneada para revisión del código fuente (no una redistribución del IPA original). Se han retirado equipos de firma y credenciales del servicio de firma remoto codificados, antiguas pruebas de cuentas reales/red, flujos de subida/publicación automática y recursos gráficos de plataformas antiguas con derechos no verificados; se conservan las fuentes compilables, las interfaces de modelos y las dependencias necesarias. El servicio de firma remoto antiguo está desactivado por defecto y requiere la configuración explícita de un servicio HTTPS de confianza mediante variables de entorno locales del desarrollador. Consulta el [informe de revisión de fuentes](SOURCE-REVIEW.md).
+Esta versión es un árbol de código fuente independiente, limpio y compilable. Se han eliminado, no solo ocultado, los módulos antiguos de cuentas, inicio de sesión, favoritos, gestión de álbumes, reproducción en línea y firma remota. Se conservan las tres páginas principales, la importación y reproducción local, la búsqueda anónima de letras y carátulas, el procesamiento de modelos, las letras a pantalla completa y el fondo fluido. Los pesos de los modelos se importan por separado. Consulta el [informe de revisión de fuentes](SOURCE-REVIEW.md).
 
 ## 8. Tecnología original y declaración de derechos de autor
 
@@ -283,3 +291,35 @@ Al comunicar un problema, se recomienda adjuntar la versión y Build de la aplic
 ---
 
 Página del desarrollador: https://github.com/svip1321
+
+## 10. Proyectos de origen, procedencia técnica y licencias
+
+Estos proyectos proporcionan bases o referencias para la reproducción, la interfaz, las letras y el procesamiento de modelos. Se conservan los avisos originales y las licencias aplicables. Las nuevas funciones hápticas, la integración de modelos y las animaciones se distinguen de las partes heredadas y adaptadas. La licencia del código no autoriza la redistribución de pesos.
+
+**Alcance de la interfaz:** Las nuevas pantallas de Inicio, Ajustes y Acuerdo, el tema y los movimientos coordinados son aportaciones de este proyecto. Las letras a pantalla completa y el detalle del reproductor conservan adaptaciones de renderizado, estructura y transiciones. Los controles conservados, incluido el minirreproductor, también tienen implementaciones o referencias previas: se reconoce su procedencia y licencia reales sin atribuir las pantallas diseñadas de nuevo a los proyectos anteriores.
+
+| Proyecto | Uso / relación | Licencia o estado de revisión |
+| --- | --- | --- |
+| [Coda](https://github.com/Wow-CaiCai/Coda) | Código de reproducción heredado y controles conservados (derivados) | AGPL-3.0-or-later |
+| [Kumone](https://github.com/missuo/kumone) | Origen de la base derivada | LGPL-3.0 |
+| [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | Reproducción iOS (integrada) | MIT |
+| [MeloX](https://github.com/youshen2/MeloX) | Renderizado y transiciones de letras a pantalla completa/detalle del reproductor (adaptados); referencias de controles conservados | GPL-3.0-only |
+| [BetterLyrics](https://github.com/jayfunc/BetterLyrics) | Fondos fluidos (referencia) | Véanse los avisos de origen |
+| [Lyricify Lyrics Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | Búsqueda y descodificación de letras (integración/referencia) | Apache-2.0 |
+| [Beans-Music](https://github.com/XIaodou0416/Beans-Music) | Protocolos anónimos de letras y carátulas (adaptados) | MIT |
+| [Lucide](https://github.com/lucide-icons/lucide) | Iconos (referencia/adaptación) | ISC |
+| [Kim Vocal 2](https://github.com/KimberleyJensen/kmdx-net_music-source-separation) | Separación de voz y acompañamiento | Redistribución de pesos exactos no verificada |
+| [Ultimate Vocal Remover (UVR)](https://github.com/Anjok07/ultimatevocalremovergui) | Referencia de modelos de separación | MIT (GUI); Redistribución de pesos exactos no verificada |
+| [SOFA](https://github.com/qiuqiao/SOFA) | Alineación de fonemas | Redistribución de pesos exactos no verificada |
+| [ONNX Runtime 1.22.0](https://github.com/microsoft/onnxruntime) | Inferencia local | MIT |
+| [Apple Core Haptics](https://developer.apple.com/documentation/corehaptics) | Marco háptico del sistema | Apple SDK |
+
+El [índice de terceros](ThirdPartyNotices/README.md) conserva las procedencias históricas y los avisos completos; la [revisión de licencias de pesos](ThirdPartyNotices/MODEL-LICENSE-REVIEW.md) detalla los modelos en cuatro idiomas. Los avisos históricos no describen funciones actuales de la aplicación.
+
+### A todas las personas que contribuyen al código abierto
+
+Cada línea de código compartida con generosidad puede convertirse en el comienzo del sueño de otra persona. Music Haptic Engine no habría llegado hasta aquí sin quienes, aun sin conocernos, han decidido compartir su conocimiento y pasión con el mundo.
+
+Gracias a cada proyecto de origen, a cada responsable de mantenimiento y a cada persona que contribuye. Sobre los cimientos que habéis construido, hemos podido transformar nuestro amor por la música en un calor que se siente en la punta de los dedos.
+
+Que este espíritu del código abierto siga transmitiéndose y permita que la música no solo se escuche, sino también se sienta.

@@ -4,9 +4,15 @@
 
 > Let music be felt, not just heard.
 >
-> Version: 1.0.21 (Build 21) | Publisher credits: 粗糙的鹿包 (Clumsy Fawn) and ChatGPT (AI development and documentation collaboration)
+> Version: 1.0.29 (Build 29) | Publisher credits: 粗糙的鹿包 (Clumsy Fawn) and ChatGPT (AI development and documentation collaboration)
 >
 > This is an independent local music and haptic technology demonstration app (iOS display name: 触感引擎). It includes no commercial songs, lyrics, artwork, or model weights. This source package is intended for download, review, and development.
+
+
+In **Settings → Display & Language → Theme Color**, choose Smoky Purple (default `#907DB6`), Red (`#EC4949`), Soft Jade, Mist Blue or Dusty Rose. The swatch appears before each name, with a check next to the selected option. The selection is saved, works independently of light/dark appearance, and updates theme-bound controls and storage-band colors without restarting playback. Album-art fluid backgrounds and semantic status colors remain independent.
+
+
+The Home Screen icon follows the selected color through bundled alternate Icon Composer icons; the original white glyph, glass layers and system-controlled clear/tinted appearance are retained. For local playback, upcoming and previous track covers are prepared in advance and system Now Playing metadata always includes a cover or neutral placeholder.
 
 ## App screenshots
 
@@ -41,13 +47,15 @@ The project's functionality is intended for local music files and local models. 
 
 Please note: the original music and lyrics must be files you have the right to use. The project does not distribute commercial test songs and does not recommend publishing personally purchased songs together with the source code.
 
+**Model archive:** This version reuses the original model archive. No repeat download is needed if you already have it. Open [v1.0.21 Release (model archive)](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21), select `HapticEngine-Models.zip` under Assets, verify the SHA-256 in Section 2.1, then extract and import as explained in Section 4. Use and redistribution of individual weights remain subject to their respective licenses.
+
 ### 2.1 Download integrity verification (SHA-256)
 
 The SHA-256 digests of the two original download files below were recalculated on the development machine and match the fingerprints provided by the publisher. Complete the downloads, run the following commands in the containing directory, and compare the 64-character hexadecimal output character by character with the table (case does not matter). If a digest differs, do not install, extract, or import the file; obtain it again through a trusted publisher channel. SHA-256 establishes byte equality with a trusted reference, not code signing, author authentication, or permission to redistribute models; signing again or repacking changes the digest. The model archive is not distributed with this source package; the publisher is responsible for providing release assets. After extracting the model archive, also verify the individual model fingerprints in section 4.
 
 | File | Exact bytes | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.21.ipa | 22,105,429 | 6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db |
+| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 The two model-archive filenames refer to identical file contents. If you download the ASCII-named HapticEngine-Models.zip, substitute that filename in the commands below; both use the same SHA-256. These checks verify file contents only; availability of release assets is determined by the files actually listed on the Releases page.
@@ -55,19 +63,19 @@ The two model-archive filenames refer to identical file contents. If you downloa
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.21.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. Files, runtime paths, and import requirements
@@ -243,14 +251,14 @@ The two kinds of status next to the artist name display stem generation progress
 ## 7. Building and developing
 
 - Use macOS and Xcode. The current release is built using the iOS 27.3 SDK in Xcode with the Release configuration; device compatibility depends on the actual deployment target, system APIs, and feature availability.
-- Open ios/CodaIOS.xcworkspace and select the CodaIOS Scheme. This name is the project's historical internal name, not the product's runtime identity.
+- Open ios/MusicHapticEngine.xcworkspace and select the MusicHapticEngine scheme.
 - The product is HapticEngine.app, and the Bundle ID is defined in Config/AppIdentity.xcconfig. Choose your own development signing and device; do not copy someone else's signing credentials.
-- The existing build parameters CODA_APP_NAME / CODA_BUNDLE_IDENTIFIER are historical internal configuration keys. The actual app display name is 触感引擎; the development Bundle ID can use an independent .dev suffix. Do not include personal account tokens, private development team credentials, or device information when committing source code.
+- Build settings MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER define the display name and bundle identifier. The app display name is 触感引擎; a development bundle ID may use a separate .dev suffix. Do not commit personal tokens, private credentials or device information.
 - Sign and install the build as needed. An unsigned IPA produced by a Release build does not automatically receive Apple's signing services or permission to publish on the App Store.
 - Models and songs are not Package or IPA build resources; users must import them according to Sections 3 and 4.
 - Code tests and logic regression tests are in Tests and the version-specific changelogs/regression files. Version 1.0.21 adds linked animation, visibility, and rapid-switch curve tests. Actual device performance and model output still require independent verification.
 
-This is a separate sanitized source review copy (not a redistribution of the original IPA). Hard-coded signing teams and remote signer credentials, old live account/network tests, automated upload/publish workflows, and legacy platform artwork with unverified rights have been removed; buildable source, model interfaces, and necessary dependencies are retained. The legacy remote signer is disabled by default and requires an explicitly configured trusted HTTPS service via local developer environment variables. See the [source review report](SOURCE-REVIEW.md).
+This is a separate, buildable, cleaned source tree. Obsolete platform account, sign-in, favorites, album management, online playback, and remote-signing modules have been removed, not merely hidden. The three main pages, local file import and playback, anonymous lyric and artwork matching, model processing, full-screen lyrics and fluid background are retained. Model weights must still be imported separately. See the [source review report](SOURCE-REVIEW.md).
 
 ## 8. Original technology and copyright statement
 
@@ -283,3 +291,35 @@ When reporting an issue, please include the app version/Build, device OS version
 ---
 
 Developer profile: https://github.com/svip1321
+
+## 10. Upstream projects, technical origins and licenses
+
+These projects provide foundations or references for playback, interface, lyrics and model processing. Original author notices and applicable licenses are preserved. New haptics, model integration and interaction animations are distinguished from inherited and adapted work. Model code licensing does not authorize redistribution of weights.
+
+**Interface contribution scope:** The newly designed Home, Settings, Agreement screens, theme, and coordinated motions are this project’s additions. The full-screen lyrics/player detail retains adapted upstream lyric rendering, player structure, and transitions. Retained controls, including the mini-player, also have upstream implementations or references; their actual provenance and licenses are credited without treating the newly designed screens as upstream originals.
+
+| Project | Role / relationship | License or review status |
+| --- | --- | --- |
+| [Coda](https://github.com/Wow-CaiCai/Coda) | Inherited player code and retained playback controls (derived) | AGPL-3.0-or-later |
+| [Kumone](https://github.com/missuo/kumone) | Upstream of derived foundation | LGPL-3.0 |
+| [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | iOS playback (integrated) | MIT |
+| [MeloX](https://github.com/youshen2/MeloX) | Full-screen lyrics/player-detail rendering and transitions (adapted); retained control references | GPL-3.0-only |
+| [BetterLyrics](https://github.com/jayfunc/BetterLyrics) | Fluid visual backgrounds (reference) | See upstream notices |
+| [Lyricify Lyrics Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | Lyric matching and decoding (integrated/reference) | Apache-2.0 |
+| [Beans-Music](https://github.com/XIaodou0416/Beans-Music) | Anonymous lyric/artwork metadata protocols (adapted) | MIT |
+| [Lucide](https://github.com/lucide-icons/lucide) | Icons (reference/adapted) | ISC |
+| [Kim Vocal 2](https://github.com/KimberleyJensen/kmdx-net_music-source-separation) | Vocal/accompaniment separation | Exact weight redistribution unverified |
+| [Ultimate Vocal Remover (UVR)](https://github.com/Anjok07/ultimatevocalremovergui) | Separation model reference | MIT (GUI); Exact weight redistribution unverified |
+| [SOFA](https://github.com/qiuqiao/SOFA) | Phoneme alignment | Exact weight redistribution unverified |
+| [ONNX Runtime 1.22.0](https://github.com/microsoft/onnxruntime) | Local inference | MIT |
+| [Apple Core Haptics](https://developer.apple.com/documentation/corehaptics) | System haptics framework | Apple SDK |
+
+See the [third-party index](ThirdPartyNotices/README.md) for complete historical origins and notices, and the [model-weight license review](ThirdPartyNotices/MODEL-LICENSE-REVIEW.md) for the four language models. Historical notices do not describe the current app's features.
+
+### To every open-source contributor
+
+Every line of code shared with generosity can become the beginning of someone else's dream. Music Haptic Engine would not be here today without people we may never meet, who nevertheless choose to share their knowledge and passion with the world.
+
+Thank you to every upstream project, every maintainer, and every contributor. Standing on the shoulders of those who came before us, we have been able to turn our love of music into warmth that can be felt at our fingertips.
+
+May that spirit of open source continue to reach others, so music can be not only heard, but felt.

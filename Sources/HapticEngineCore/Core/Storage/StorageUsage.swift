@@ -7,24 +7,19 @@ enum StorageCategory: String, CaseIterable, Hashable {
 /// What sits inside the "应用数据" total, so the page can say what each part is
 /// and offer to delete the parts that are safe to rebuild.
 enum AppDataKind: String, CaseIterable, Hashable {
-    case temporary, library, networkCache, analysis, models, localModels, diagnostics, offlineIndex, account, application, other
+    case temporary, networkCache, analysis, models, localModels, diagnostics, application, other
 
     /// Removing these only costs a refetch, a re-analysis or a re-download.
     var isDeletable: Bool {
         switch self {
-        case .temporary, .library, .networkCache, .analysis, .models, .diagnostics: true
+        case .temporary, .networkCache, .analysis, .models, .diagnostics: true
         default: false
         }
     }
 
     /// Kinds the current platform can produce.
     static var visible: [AppDataKind] {
-        #if os(macOS)
-        // The Mac temporary folder is shared with other apps, so it is not counted.
-        allCases.filter { $0 != .temporary && $0 != .localModels }
-        #else
         allCases.filter { $0 != .analysis && $0 != .models }
-        #endif
     }
 }
 
@@ -89,7 +84,7 @@ struct StorageUsageSnapshot {
     var localModelBytes: Int64 { appData[.localModels] ?? 0 }
     var cacheBytes: Int64 {
         self[.musicCache] + self[.imageCache] + additionalCacheBytes
-            + [AppDataKind.temporary, .library, .networkCache, .analysis, .models].reduce(0) { $0 + (appData[$1] ?? 0) }
+            + [AppDataKind.temporary, .networkCache, .analysis, .models].reduce(0) { $0 + (appData[$1] ?? 0) }
     }
 
     subscript(_ category: StorageCategory) -> Int64 { bytes[category] ?? 0 }
@@ -166,7 +161,7 @@ actor StorageUsageReader {
                 } else if let asset = assets[path], !asset.isStaging || musicFiles == nil {
                     category = .downloads
                 } else if let manualMusicRoot, Self.contains(url, in: manualMusicRoot),
-                          OfflineAudioFormat(rawValue: url.pathExtension) != nil {
+                          LocalMusicLibrary.audioExtensions.contains(url.pathExtension.lowercased()) {
                     category = .importedMusic
                 } else if let musicFiles, let bucket = musicFiles.category(for: url) {
                     category = bucket
@@ -181,7 +176,7 @@ actor StorageUsageReader {
                         kind = appDataLocations.first { Self.contains(url, in: $0.url) }?.kind ?? .other
                     }
                     if let cacheRoot, Self.contains(url, in: cacheRoot),
-                       ![AppDataKind.temporary, .library, .networkCache, .analysis, .models, .localModels].contains(kind) {
+                       ![AppDataKind.temporary, .networkCache, .analysis, .models, .localModels].contains(kind) {
                         snapshot.additionalCacheBytes += size
                     }
                     snapshot.appData[kind, default: 0] += size
@@ -256,5 +251,5 @@ struct LocalMusicStoragePaths {
 }
 
 extension Notification.Name {
-    static let codaStorageFootprintDidChange = Notification.Name("coda.storageFootprintDidChange")
+    static let hapticEngineStorageFootprintDidChange = Notification.Name("hapticEngine.storageFootprintDidChange")
 }

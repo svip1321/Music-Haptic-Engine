@@ -1,4 +1,3 @@
-#if os(iOS)
 import ActivityKit
 import Foundation
 import UIKit
@@ -208,4 +207,3 @@ final class MusicLiveStatus {
         }
     }
 }
-#endif

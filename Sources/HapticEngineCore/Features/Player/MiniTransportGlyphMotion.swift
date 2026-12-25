@@ -170,7 +170,6 @@ struct MiniSummaryRenderRun {
     }
 }
 
-#if os(iOS)
 import SwiftUI
 import UIKit
 
@@ -339,7 +338,7 @@ struct MiniTransportAnimatedGlyph: View {
 
     var body: some View {
         MiniTransportNativeSurface(kind:kind,tint:tint,size:size,cue:cue,playing:playing,
-                                   suspended:suspendsMotion || reduceMotion || phase != .active)
+                                   suspended:suspendsMotion || reduceMotion || phase == .background)
             .frame(width:size+15,height:size+15)
             .accessibilityHidden(true)
     }
@@ -507,4 +506,3 @@ private final class MiniTransportNativeHost: UIView {
         layer.add(animation,forKey:name)
     }
 }
-#endif

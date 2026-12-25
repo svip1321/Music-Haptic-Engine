@@ -65,7 +65,6 @@ enum HapticL10n {
     }
     private static let missing = "\u{F8FF}HapticEngineMissingLocalization\u{F8FF}"
     static func raw(_ value:String, locale:Locale? = nil)->String {
-        #if os(iOS)
         let lang=resolvedLanguage(for:locale)
         // A valid translation can be identical to the source, especially
         // Japanese/Chinese kanji. Only a missing-key sentinel permits fallback.
@@ -73,17 +72,10 @@ enum HapticL10n {
         if lang != .simplifiedChinese && lang != .traditionalChinese,
            let english=bundles[.english]?.localizedString(forKey:value,value:missing,table:nil),english != missing {return english}
         return value
-        #else
-        return Bundle.main.localizedString(forKey:value,value:value,table:nil)
-        #endif
     }
     static func string(_ value:String.LocalizationValue, locale:Locale? = nil)->String {
-        #if os(iOS)
         let lang=resolvedLanguage(for:locale)
         let bundle=bundles[lang] ?? Bundle.main
         return String(localized:value,bundle:bundle,locale:lang.locale)
-        #else
-        return String(localized:value)
-        #endif
     }
 }

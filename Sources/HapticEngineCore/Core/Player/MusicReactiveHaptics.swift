@@ -1304,7 +1304,6 @@ struct MusicHapticManualResumeRecovery {
     }
 }
 
-#if os(iOS)
 import AVFoundation
 import Combine
 import CoreHaptics
@@ -2202,4 +2201,3 @@ final class MusicReactiveHaptics {
         voices.append(.init(player: player, ends: latest.time + 0.10, authored: authored))
     }
 }
-#endif

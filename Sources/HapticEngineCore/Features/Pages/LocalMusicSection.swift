@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import Combine
 import ImageIO
@@ -28,40 +27,35 @@ final class LocalRecordingMenuRefresh:ObservableObject {
     private struct Recording:Equatable {
         let track:MusicAlignmentTrackKey?
         let singAvailable:Bool
-        let exactCaches:[ManualLocalCacheRow]
     }
     private struct Alignment:Equatable {
         let phases:[MusicAlignmentTrackKey:Phase]
         let stems:Set<MusicAlignmentTrackKey>
+        let pausingStems:Set<MusicAlignmentTrackKey>
+        let pausedStems:Set<MusicAlignmentTrackKey>
         let paused:Set<MusicAlignmentTrackKey>
         let continuation:Set<MusicAlignmentTrackKey>
         let cacheRevision:UInt
     }
     @Published private(set) var revision:UInt=0
-    private var byID:[Int:[ManualLocalCacheRow]]=[:]
     private var recording:Recording
     private var alignment:Alignment
     private var subscriptions=Set<AnyCancellable>()
     private var queued=false
     private var alignmentDirty=false
     init() {
-        recording=Self.readRecording(byID:[:])
+        recording=Self.readRecording()
         alignment=Self.readAlignment()
         PlayerService.shared.objectWillChange.sink { [weak self] _ in self?.schedule(alignmentChanged:false) }.store(in:&subscriptions)
         MusicAlignmentJobs.shared.display.objectWillChange.sink { [weak self] _ in self?.schedule(alignmentChanged:true) }.store(in:&subscriptions)
     }
-    func updateCaches(_ rows:[ManualLocalCacheRow]) {
-        byID=Dictionary(grouping:rows,by: \.id)
-        schedule(alignmentChanged:false)
-    }
-    private static func readRecording(byID:[Int:[ManualLocalCacheRow]])->Recording {
+    private static func readRecording()->Recording {
         let p=PlayerService.shared
-        let exact=p.currentTrack.flatMap { byID[$0.id] }?.filter { p.isCurrentExplicitLocalCache($0) } ?? []
-        return .init(track:p.currentTrack.map(MusicAlignmentTrackKey.init),singAvailable:p.singAvailable,exactCaches:exact)
+        return .init(track:p.currentTrack.map(MusicAlignmentTrackKey.init),singAvailable:p.singAvailable)
     }
     private static func readAlignment()->Alignment {
         let d=MusicAlignmentJobs.shared.display
-        return .init(phases:d.states.mapValues(Phase.init),stems:Set(d.stemStages.keys),paused:d.manuallyPausedKeys,
+        return .init(phases:d.states.mapValues(Phase.init),stems:Set(d.stemStages.keys),pausingStems:d.pausingStemKeys,pausedStems:Set(d.pausedStemStages.keys),paused:d.manuallyPausedKeys,
                      continuation:d.continuationKeys,cacheRevision:d.singingCacheRevision)
     }
     private func schedule(alignmentChanged:Bool) {
@@ -74,7 +68,7 @@ final class LocalRecordingMenuRefresh:ObservableObject {
             guard let self else{return};self.queued=false
             let needsAlignment=self.alignmentDirty
             self.alignmentDirty=false
-            let nextRecording=Self.readRecording(byID:self.byID)
+            let nextRecording=Self.readRecording()
             let nextAlignment=needsAlignment ? Self.readAlignment():self.alignment
             guard nextRecording != self.recording || nextAlignment != self.alignment else{return}
             self.recording=nextRecording;self.alignment=nextAlignment;self.revision &+= 1
@@ -86,22 +80,18 @@ final class LocalRecordingMenuRefresh:ObservableObject {
 @MainActor
 struct LocalMusicSection: View {
     @ObservedObject var library: LocalMusicLibrary
-    var cachedRows: [ManualLocalCacheRow] = []
-    var playCached: (ManualLocalCacheRow, [ManualLocalCacheRow]) -> Void = { _, _ in }
-    var removeCached: (ManualLocalCacheRow) -> Void = { _ in }
     private let player = PlayerService.shared
     private let alignmentDisplay = MusicAlignmentJobs.shared.display
     @StateObject private var menuRefresh=LocalRecordingMenuRefresh()
     @Environment(\.appSongRowTap) private var appSongRowTap
     @Environment(\.scenePhase) private var scenePhase
+    @State private var foregroundRefresh = ForegroundRefreshGate()
     @Environment(\.colorScheme) private var colorScheme
     @State private var renaming: Track?
     @State private var removing: Track?
     @State private var newName = ""
     @State private var showsRename = false
     @State private var showsRemove = false
-    @State private var removingCache: ManualLocalCacheRow?
-    @State private var showsRemoveCache = false
     @State private var lyricsRequest: ManualLyricsRequest?
     @State private var directory: LocalSongDirectory?
     @State private var showsAlignmentLanguage = false
@@ -109,12 +99,10 @@ struct LocalMusicSection: View {
 
     private enum AlignmentTarget: Equatable {
         case imported(Track)
-        case cached(ManualLocalCacheRow)
 
         var track: Track {
             switch self {
             case .imported(let track): return track
-            case .cached(let row): return row.track
             }
         }
     }
@@ -140,10 +128,7 @@ struct LocalMusicSection: View {
                 .accessibilityLabel("刷新本地音乐")
                 .disabled(library.isRefreshing)
             }
-            if !cachedRows.isEmpty {
-                cachedTracks
-            }
-            if library.tracks.isEmpty && cachedRows.isEmpty {
+            if library.tracks.isEmpty {
                 Text("把歌曲放到「文件 → 我的 iPhone」里的触感引擎应用文件夹，就能在这里播放。")
                     .font(Theme.Typography.secondary).foregroundStyle(.secondary)
             } else {
@@ -200,7 +185,7 @@ struct LocalMusicSection: View {
                             MusicStemProgressMenuStatus(track: track)
                             alignmentActions(.imported(track))
                             Button("手动匹配歌词", systemImage: "text.quote") {
-                                lyricsRequest = ManualLyricsRequest(track: track, account: nil)
+                                lyricsRequest = ManualLyricsRequest(track: track)
                             }
 
                             Button("打开文件目录", systemImage: "folder") {
@@ -220,11 +205,15 @@ struct LocalMusicSection: View {
         }
         .padding(.horizontal, Theme.Layout.contentInset)
         .accessibilityIdentifier("local-music-section")
-        .onAppear { menuRefresh.updateCaches(cachedRows) }
-        .onChange(of:cachedRows) { menuRefresh.updateCaches($0) }
+
+        .onChange(of:scenePhase) { phase in if phase == .background {foregroundRefresh.backgrounded()} }
         .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
+            guard foregroundRefresh.shouldRefresh(active:scenePhase == .active) else{return}
+            // The window already scans on actual background return; respect the
+            // coalescing library and avoid a second immediate refresh.
+            if foregroundRefresh.hasRefreshed {do {try await Task.sleep(for:.milliseconds(650))} catch {return}}
             await library.refresh()
+            if !Task.isCancelled {foregroundRefresh.completed()}
         }
         .sheet(item: $lyricsRequest) { ManualLyricsMatchSheet(request: $0) }
         .sheet(item: $directory) { LocalSongDirectoryBrowser(directory: $0.url) }
@@ -240,16 +229,6 @@ struct LocalMusicSection: View {
         } message: {
             Text("修改的是「文件」里的原文件名，不改变音频内容。")
         }
-        .alert("移除这首歌的手动缓存？", isPresented: $showsRemoveCache, presenting: removingCache) { row in
-            Button("取消", role: .cancel) { removingCache = nil }
-            Button("移除缓存", role: .destructive) {
-                removingCache = nil
-                guard !row.isSavedFile else { return }
-                removeCached(row)
-            }
-        } message: { row in
-            Text("仅移除「\(row.track.name)」的手动缓存，不会删除「文件」里的歌曲。")
-        }
         .alert("删除本地歌曲？", isPresented: $showsRemove, presenting: removing) { track in
             Button("取消", role: .cancel) { removing = nil }
             Button("删除", role: .destructive) {
@@ -259,67 +238,6 @@ struct LocalMusicSection: View {
         } message: { track in
             Text("会删除「文件」里的原文件：\(track.name)")
         }
-    }
-
-    private var cachedTracks: some View {
-        let rows = cachedRows.sorted {
-            if $0.completedAt != $1.completedAt { return $0.completedAt > $1.completedAt }
-            return $0.id < $1.id
-        }
-        return LazyVStack(spacing: 0) {
-            ForEach(rows, id: \.displayID) { row in
-                Button {
-                    appSongRowTap()
-                    playCached(row, rows)
-                } label: {
-                    HStack(spacing: Theme.Spacing.control) {
-                        ManualCachedTrackCover(row: row)
-                            .appPageElementMotion(.rowArtwork)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.track.name).font(Theme.Typography.trackTitle).lineLimit(1).truncationMode(.tail)
-                                .appPageNativePairLine(0,key:"manual:\(row.track.name)")
-                            HStack(spacing: 4) {
-                                if !row.track.artistNames.isEmpty {
-                                    Text(row.track.artistNames)
-                                    Text("·").accessibilityHidden(true)
-                                }
-                                Text(row.isSavedFile ? "已保存到文件" : "已缓存")
-                            }
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .appPageNativePairLine(1,key:"manual-artist:\(row.track.artistNames):\(row.isSavedFile)")
-                        }
-                        .lineLimit(1)
-                        .appPageElementMotion(.rowText, pairedText: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        LocalSongBadgeColumns(track: row.track, cached: row) {
-                            LocalCachedQualityBadge(row: row)
-                        } more: {
-                            Color.clear.accessibilityHidden(true).allowsHitTesting(false)
-                        }
-                    }
-                    .padding(.vertical, 7)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(row.track.name))
-                .accessibilityHint(row.isSavedFile ? "已保存到文件，离线播放" : "已缓存，离线播放")
-                .accessibilityIdentifier("local-cached-track-\(row.id)")
-                .contextMenu {
-                    MusicStemProgressMenuStatus(track: row.track)
-                    alignmentActions(.cached(row))
-                    if !row.isSavedFile {
-                        Button("移除手动缓存", systemImage: "trash", role: .destructive) {
-                            removingCache = row
-                            showsRemoveCache = true
-                        }
-                    }
-                }
-                .modifier(languageDialog(for: .cached(row)))
-                Divider()
-            }
-        }
-        .accessibilityIdentifier("manual-cache-local-section")
     }
 
     private func languageDialog(for target: AlignmentTarget) -> LocalAlignmentLanguageDialog {
@@ -338,8 +256,6 @@ struct LocalMusicSection: View {
         switch target {
         case .imported(let track):
             return player.currentTrack.map(MusicAlignmentTrackKey.init) == MusicAlignmentTrackKey(track)
-        case .cached(let row):
-            return player.isCurrentExplicitLocalCache(row)
         }
     }
 
@@ -361,7 +277,6 @@ struct LocalMusicSection: View {
     private func hasAlignmentJob(_ target: AlignmentTarget) -> Bool {
         switch target {
         case .imported(let track): return player.hasAlignmentJob(for: track)
-        case .cached(let row): return player.hasAlignmentJob(for: row)
         }
     }
 
@@ -369,10 +284,20 @@ struct LocalMusicSection: View {
     private func alignmentActions(_ target: AlignmentTarget) -> some View {
         let track = target.track
         let current = canTargetCurrentRecording(target)
-        if current && alignmentDisplay.stemStages[MusicAlignmentTrackKey(track)] != nil {
-            Button("暂停生成音轨") { player.cancelKimSingingStems(for: track) }
-        } else if current && !player.singAvailable {
+        let stemAction = alignmentDisplay.stemMenuAction(for:MusicAlignmentTrackKey(track),canGenerate:current && !player.singAvailable)
+        if stemAction == .pause || stemAction == .pausing || stemAction == .resume {
+            MusicStemProgressMenuStatus(track:track)
+        }
+        switch stemAction {
+        case .pause:
+            Button("暂停生成音轨",systemImage:"pause") { player.cancelKimSingingStems(for: track) }
+        case .pausing:
+            Button("正在暂停生成音轨",systemImage:"pause.circle") {}.disabled(true)
+        case .resume:
+            Button("继续生成音轨",systemImage:"play.fill") { player.generateKimSingingStems(for: track) }
+        case .generate:
             Button("用 Kim 生成人声与伴奏", systemImage: "waveform") { player.generateKimSingingStems(for: track) }
+        case .hidden: EmptyView()
         }
         if hasAlignmentJob(target) {
             if alignmentDisplay.manuallyPausedKeys.contains(MusicAlignmentTrackKey(track)) {
@@ -456,36 +381,17 @@ struct LocalAlignmentLanguageDialog: ViewModifier {
 
 private struct LocalSongBadgeColumns<Quality: View, More: View>: View {
     let track: Track
-    var cached: ManualLocalCacheRow? = nil
     @ViewBuilder let quality: () -> Quality
     @ViewBuilder let more: () -> More
 
     var body: some View {
         HStack(spacing: 8) {
             quality().frame(width: 42)
-            ModelAlignmentRowBadge(track: track, explicitCache: cached,
-                                   fallback: cached == nil ? .none : .verified, fixedLocalColumns: true)
+            ModelAlignmentRowBadge(track: track, fallback: .none, fixedLocalColumns: true)
             more().frame(width: 44, height: 44)
         }
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(1)
-    }
-}
-
-private struct LocalCachedQualityBadge: View {
-    let row: ManualLocalCacheRow
-    @State private var checkedRow: ManualLocalCacheRow?
-    @State private var quality: AudioQuality?
-
-    var body: some View {
-        LocalSongQualityBadge(quality: checkedRow == row ? quality : nil)
-            .task(id: row, priority: .utility) {
-                guard checkedRow != row else { return }
-                let inspected = await DownloadManager.shared.inspectedLocalQuality(for: row)
-                guard !Task.isCancelled else { return }
-                quality = inspected
-                checkedRow = inspected == nil ? nil : row
-            }
     }
 }
 
@@ -524,87 +430,18 @@ private struct LocalSongQualityBadge: View {
     }
 }
 
-/// Files/cache lookup is bound to the exact row/account and does not borrow
-/// the previous Now Playing image while the next artwork is loading.
-@MainActor
-private struct ManualCachedTrackCover: View {
-    let row: ManualLocalCacheRow
-    @State private var localImage: BoundImage?
-
-    private struct BoundImage {
-        let row: ManualLocalCacheRow
-        let image: CGImage
-    }
-
-    /// Core Graphics images produced here are immutable.
-    private struct DecodedImage: @unchecked Sendable {
-        let image: CGImage
-    }
-
-    private var matchingResidentImage: PlatformImage? {
-        guard let address = row.track.album.picUrl else { return nil }
-        // The mini player already caches its exact 128px image under a
-        // separate URL key. Check it (and other common exact variants) before
-        // considering the placeholder; never request these larger variants.
-        for size in [108, 128, 160, 512, 1024, 1536] {
-            if let url = address.resizedImageURL(size),
-               let image = ImageCache.shared.cachedImage(for: url) { return image }
-        }
-        return nil
-    }
-
-    var body: some View {
-        Group {
-            if let localImage, localImage.row == row {
-                Image(decorative: localImage.image, scale: 1).resizable().scaledToFill()
-            } else if let resident = matchingResidentImage {
-                Image(platformImage: resident).resizable().scaledToFill()
-            } else {
-                Image(systemName: "music.note").foregroundStyle(Theme.accent)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.accent.opacity(0.10))
-            }
-        }
-        .frame(width: 36, height: 36)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .accessibilityHidden(true)
-        .task(id: row) {
-            guard let bytes = await DownloadManager.shared.localArtwork(for: row),
-                  !Task.isCancelled else { return }
-            let thumbnail = await Task.detached(priority: .utility) {
-                Self.thumbnail(from: bytes)
-            }.value
-            guard !Task.isCancelled, let thumbnail else { return }
-            localImage = BoundImage(row: row, image: thumbnail.image)
-        }
-    }
-
-    nonisolated private static func thumbnail(from data: Data) -> DecodedImage? {
-        guard !data.isEmpty, data.count <= 12 * 1024 * 1024,
-              let source = CGImageSourceCreateWithData(data as CFData, [
-                  kCGImageSourceShouldCache: false
-              ] as CFDictionary),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceShouldCacheImmediately: true,
-                  kCGImageSourceThumbnailMaxPixelSize: 108
-              ] as CFDictionary) else { return nil }
-        return DecodedImage(image: image)
-    }
-}
-
 private struct LocalArtworkIdentity: Hashable { let track: Track; let revision: Int }
 private struct LocalTrackCover: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     let track: Track
     let library: LocalMusicLibrary
     @State private var address: String?
     @State private var artworkRevision = 0
     var body: some View {
         CachedAsyncImage(url: address?.resizedImageURL(108), animated: false) {
-            Image(systemName: "music.note").foregroundStyle(Theme.accent)
+            Image(systemName: "music.note").foregroundStyle(appThemePalette.accent)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.accent.opacity(0.10))
+                .background(appThemePalette.accent.opacity(0.10))
         }
         .frame(width: 36, height: 36)
         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -625,4 +462,3 @@ private struct LocalTrackCover: View {
         }
     }
 }
-#endif

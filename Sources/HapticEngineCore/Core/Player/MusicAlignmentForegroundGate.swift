@@ -95,3 +95,16 @@ enum MusicStemDisplayProgress: Equatable, Sendable {
         return nil
     }
 }
+
+
+/// One authoritative menu policy, independent of whichever song is playing.
+enum MusicStemMenuAction: Equatable, Sendable {
+    case generate, pause, pausing, resume, hidden
+
+    static func resolve(active: Bool, pausing: Bool, paused: Bool, canGenerate: Bool) -> Self {
+        if pausing { return .pausing }
+        if active { return .pause }
+        if paused { return .resume }
+        return canGenerate ? .generate : .hidden
+    }
+}

@@ -413,7 +413,6 @@ enum MusicLyricAlignmentWindow {
     }
 }
 
-#if os(iOS)
 extension MusicLyricAlignmentWindow.BoundaryIssue {
     var diagnosticReason: ModelAlignmentDiagnostics.Reason {
         switch self {
@@ -424,4 +423,3 @@ extension MusicLyricAlignmentWindow.BoundaryIssue {
         }
     }
 }
-#endif

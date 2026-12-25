@@ -1,4 +1,3 @@
-#if os(iOS)
 import AVFAudio
 import MediaPlayer
 import SwiftUI
@@ -112,4 +111,3 @@ struct IOSSystemVolumeSlider: View {
         }
     }
 }
-#endif

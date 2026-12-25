@@ -199,16 +199,16 @@ import Testing
     }
 
     @Test func failedAndSlowProvidersDoNotBlockSuccessfulMatch() async throws {
-        let good = try candidate(.qishui)
+        let good = try candidate(.bodian)
         let result = try await AlternativeLyricsAPI.automatic(track: try track(), timeout: 0.04) { source in
-            if source == .qishui { return [good] }
+            if source == .bodian { return [good] }
             if source == .lrclib {
                 try await Task.sleep(nanoseconds: 5_000_000_000)
                 return []
             }
             throw AlternativeLyricsAPI.Failure.invalidResponse
         }
-        #expect(result.source == .qishui)
+        #expect(result.source == .bodian)
     }
 
     @Test func noMatchAndCancellationArePropagated() async throws {
@@ -231,7 +231,7 @@ import Testing
     }
 
     @Test func autoIsDefaultAndManualSelectionsAreRememberedPerTrack() throws {
-        let name = "coda-lyrics-test-\(UUID().uuidString)"
+        let name = "mhe-lyrics-test-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(LyricsSource.saved(for: 1, defaults: defaults) == .automatic)

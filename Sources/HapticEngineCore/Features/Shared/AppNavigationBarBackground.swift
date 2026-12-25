@@ -1,8 +1,6 @@
 import SwiftUI
-#if os(iOS)
 import UIKit
 import QuartzCore
-#endif
 
 /// The active page supplies the same color to its system bar and window safe areas.
 struct AppPageBackgroundKey: PreferenceKey {
@@ -161,12 +159,8 @@ extension View {
     @ViewBuilder
     func appPageTitleMotion(line: Int = 0, onOwnEntry: Bool = false,
                                 nativeDetailTitle:String?=nil,nativeDetailCentered:Bool=false,nativeCaptionStyle:AppPageCardInkStyle?=nil) -> some View {
-        #if os(iOS)
         if #available(iOS 17, *) { modifier(AppPageTitleMotion(line:line,onOwnEntry:onOwnEntry,nativeDetailTitle:nativeDetailTitle,nativeDetailCentered:nativeDetailCentered,nativeCaptionStyle:nativeCaptionStyle)) }
         else { self }
-        #else
-        self
-        #endif
     }
 }
 
@@ -230,7 +224,6 @@ private struct AppPageTitleLeaf:View,Equatable {
     }
 }
 
-#if os(iOS)
 @available(iOS 17.0, macOS 14.0, *)
 private struct NativePageTitlePose {
     var scale: Double = 1
@@ -407,13 +400,11 @@ private struct AppPageTitleMotion: ViewModifier {
         else {withAnimation(.linear(duration:next.duration)){run=next}}
     }
 }
-#endif
 
 private struct AppRootNavigationTitle: ViewModifier {
     let title: String
     let tabRoot: Bool
     @Environment(\.locale) private var appLocale
-    #if os(iOS)
     var phoneLayout = PhonePageLayout()
     @Environment(\.phoneLandscapeChrome) private var phoneLandscapeChrome
     @Environment(\.appMainTitleHidden) private var mainTitleHidden
@@ -429,14 +420,9 @@ private struct AppRootNavigationTitle: ViewModifier {
             content
         }
     }
-    #endif
-    #if os(macOS)
-    @ObservedObject private var player = PlayerChromeState.shared
-    #endif
     @Environment(\.compactWindowLayout) private var compactWindowLayout
 
     func body(content: Content) -> some View {
-        #if os(iOS)
         let _ = appLocale
         let localizedTitle = tabRoot ? HapticL10n.raw(title,locale:appLocale) : title
         return rootScrollEdge(content)
@@ -459,21 +445,6 @@ private struct AppRootNavigationTitle: ViewModifier {
             // it, like UIKit's large-title scroll edge; one API for every release.
             .toolbarBackground(drawsTitle && !mainTitleHidden ? .hidden : .automatic,
                                for: .navigationBar)
-        #else
-        content
-            .navigationTitle(compactWindowLayout ? "" : title)
-            .toolbar {
-                // AppKit's editor-style title moves leading when actions appear.
-                // Use the standard principal item for every compact root tab.
-                if compactWindowLayout && !player.showNowPlaying {
-                    ToolbarItem(placement: .principal) {
-                        Text(title)
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                }
-            }
-            #endif
     }
 }
 
@@ -482,29 +453,11 @@ private struct AppNavigationBarBackground: ViewModifier {
     @State private var pageBackground: Color?
     var phoneLayout = PhonePageLayout()
     @Environment(\.phoneLandscapeChrome) private var phoneLandscapeChrome
-    #if os(macOS)
-    @ObservedObject private var player = PlayerChromeState.shared
-    #endif
     func body(content: Content) -> some View {
         titleTracking(content)
-            #if os(iOS)
             .toolbarRole(.navigationStack)
             .toolbar(phoneLayout.isEnabled && !phoneLandscapeChrome ? .visible : .hidden, for: .navigationBar)
             .modifier(PhoneNavigationGlass(backgroundColor: pageBackground))
-            #else
-            // MainWindowConfigurator controls NSToolbar visibility. Hiding the
-            // SwiftUI window toolbar also removes the native window buttons
-            // from a hidden-titlebar window on current macOS releases.
-            .toolbar {
-                if phoneLayout.isEnabled && player.showNowPlaying {
-                    ToolbarItem(placement: .principal) {
-                        Color.clear
-                            .frame(width: 1, height: 1)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            #endif
             .onPreferenceChange(AppPageBackgroundKey.self) { pageBackground = $0 }
     }
 
@@ -531,7 +484,6 @@ private struct AppNavigationBarBackground: ViewModifier {
     }
 }
 
-#if os(iOS)
 /// Decorate the system bar on older releases; UIKit still owns layout,
 /// titles, buttons, scroll-edge transitions and the back gesture.
 private struct PhoneNavigationGlass: ViewModifier {
@@ -632,4 +584,3 @@ private final class NavigationGlassController: UIViewController {
     }
 }
 
-#endif

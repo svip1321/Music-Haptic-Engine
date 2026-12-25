@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import UIKit
 
@@ -148,4 +147,3 @@ private struct ArtworkSwipeGestureSurface: UIViewRepresentable {
         }
     }
 }
-#endif

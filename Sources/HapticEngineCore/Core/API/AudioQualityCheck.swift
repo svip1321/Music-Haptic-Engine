@@ -26,7 +26,7 @@ enum AudioQualityCheck {
     }
 
     static func losslessTier(sampleRate: Double, bitDepth: Int) -> AudioQuality {
-        // Match the existing Coda FLAC distinction above CD-class resolution.
+        // Match the existing FLAC distinction above CD-class resolution.
         sampleRate > 48_000 || bitDepth > 16 ? .hires : .lossless
     }
 

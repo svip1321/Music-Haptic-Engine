@@ -3,7 +3,6 @@ import AVFoundation
 import Foundation
 import os
 
-#if os(iOS)
 /// A native visual consumer holds an interest while it can actually display
 /// audio levels. Decoded PCM never waits for a UI transition to finish.
 final class VisibleSpectrumInterest {
@@ -31,25 +30,12 @@ final class VisibleSpectrumInterest {
         }
     }
 }
-#endif
 
 /// Real-time band levels pulled out of the playing audio.
 ///
-#if os(macOS)
-/// `PlaybackEngine` hands us every buffer of its final mixed output (see
-/// `setOutputSampleSink`) and we run a small FFT over it. That callback is a
-/// real-time audio thread: everything it touches below is preallocated,
-/// allocation-free; onset publication uses a nonblocking try-lock.
-///
-/// The mixer's tap hears whatever the listener hears — both decks and a
-/// pre-rendered segment during a hand-over — so there is nothing to re-wire per
-/// track. See `tapState`, which callers use to decide between real levels,
-/// holding still, and the decorative fallback.
-#else
 /// The streaming player delivers decoded PCM through its frame filter. Each track
 /// receives its own analyzer so late output from the outgoing deck cannot
 /// overwrite the new track's levels.
-#endif
 @MainActor
 final class AudioSpectrum {
     static let shared = AudioSpectrum()
@@ -62,16 +48,6 @@ final class AudioSpectrum {
     /// kick, bass line, voice and cymbals each move their own element.
     nonisolated static let backgroundBandCount = 6
 
-    #if os(macOS)
-    /// One store for the life of the process: the engine's tap is installed
-    /// once on a mixer that never goes away, so — unlike a per-item player tap —
-    /// there is no outgoing analyzer to leave writing over the new track. It is
-    /// cleared at the points where silence is correct instead of replaced.
-    ///
-    /// `nonisolated` because the audio thread writes into it directly; every
-    /// field it exposes is a plain slot, so a torn read costs one stale bar.
-    private nonisolated let store = SpectrumStore()
-    #else
     /// Replaced for each new item rather than cleared.
     ///
     /// The outgoing track's tap keeps running until its player item is actually
@@ -81,7 +57,6 @@ final class AudioSpectrum {
     /// fresh store leaves the old tap writing to one nobody reads, which it
     /// keeps alive on its own until it is finalized.
     private var store = SpectrumStore()
-    #endif
     private init() {}
 
     /// True while the tap is actually delivering samples for the current track.
@@ -125,43 +100,23 @@ final class AudioSpectrum {
         store.onsets.take(now: ProcessInfo.processInfo.systemUptime)
     }
 
-    #if os(macOS)
-    /// One buffer of the engine's final output. Called on a real-time audio
-    /// thread — allocates nothing, locks nothing, hops no actor.
-    nonisolated func ingest(_ buffer: AVAudioPCMBuffer) {
-        store.ingest(buffer)
-    }
-
-    /// Call once a deck is actually carrying the track: the mixer's tap is
-    /// permanent, so every source the engine can play is a tapped one.
-    func markTapped() {
-        tapState = .tapped
-    }
-    #else
     /// The streaming player delivers decoded PCM directly, including cached files.
     func makeStreamingSink() -> (AVAudioPCMBuffer) -> Void {
         let sink = SpectrumStore()
         store = sink
         tapState = .tapped
         return { buffer in
-            #if os(iOS)
             guard VisibleSpectrumInterest.hasConsumer else { return }
-            #endif
             sink.ingest(buffer)
         }
     }
 
-    #endif
 
     /// Call as soon as a track is chosen — before its URL is resolved — so the
     /// bars hold still instead of falling back while the answer is unknown.
     func beginPreparing() {
         tapState = .preparing
-        #if os(macOS)
-        store.reset()
-        #else
         store = SpectrumStore()
-        #endif
     }
 
     /// Silences the bands without forgetting that the current item is tapped —
@@ -227,14 +182,8 @@ final class SpectrumOnsetMailbox: @unchecked Sendable {
 
 // MARK: - Spectrum store shared with the audio thread
 
-#if os(macOS)
-/// Backing storage for the tap. Read by `AudioSpectrum` on the main actor and
-/// written from the engine's audio thread; every field it exposes is a plain
-/// `Float` slot, so a torn read costs at most one slightly stale bar.
-#else
 /// Backing storage held by `AudioSpectrum` and the deck’s PCM callback; every field it exposes is a plain
 /// `Float` slot, so a torn read costs at most one slightly stale bar.
-#endif
 private final class SpectrumStore: @unchecked Sendable {
     /// 1024-sample Hann window with a 512-sample hop: better bass resolution
     /// while preserving approximately 12ms onset updates at 44.1kHz.
@@ -262,11 +211,7 @@ private final class SpectrumStore: @unchecked Sendable {
     private var pendingBass: Float = 0
     private var pendingMelody: Float = 0
 
-    #if os(macOS)
-    /// Source format, learned from the buffers themselves.
-    #else
     /// Source format, learned in the tap's prepare callback.
-    #endif
     private var sampleRate: Double = 44_100
     private var channelCount = 2
     private var isInterleaved = true

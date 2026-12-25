@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 import Foundation
 
 /// Receives only bytes already fetched for playback. Disk work stays off both
@@ -10,7 +10,7 @@ final class StreamingAudioCacheFile: @unchecked Sendable {
         let contentType: String?
     }
 
-    private let queue = DispatchQueue(label: "coda.streaming-cache.write", qos: .utility)
+    private let queue = DispatchQueue(label: "hapticEngine.streaming-cache.write", qos: .utility)
     private let handle: FileHandle
     private let maximumBytes: Int64
     private let completion: @Sendable (Result<Completed, Error>) -> Void

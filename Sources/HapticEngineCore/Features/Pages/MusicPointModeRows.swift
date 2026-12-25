@@ -1,7 +1,7 @@
-#if os(iOS)
 import SwiftUI
 
 struct MusicPointModeRows: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @Binding var mode: MusicHapticMode
     let bedEnabled: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,7 +22,7 @@ struct MusicPointModeRows: View {
             Spacer()
             ZStack(alignment: .trailing) {
                 Text(verbatim:HapticL10n.raw(label,locale:appLocale))
-                    .foregroundStyle(isEnabled ? Theme.accent : Color.secondary.opacity(0.5))
+                    .foregroundStyle(isEnabled ? appThemePalette.accent : Color.secondary.opacity(0.5))
                     .hapticSettingsInk(.button)
                     .id(label)
                     .transition(.asymmetric(
@@ -43,4 +43,3 @@ struct MusicPointModeRows: View {
         .accessibilityIdentifier("musicAccompanimentPointHaptics")
     }
 }
-#endif

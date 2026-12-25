@@ -5,7 +5,7 @@ import zlib
 
 enum LyricsSource: String, Codable, CaseIterable, Identifiable {
     case automatic, netease, qqMusic, kugou, qishui, bodian, lrclib
-    static let providers: [Self] = [.netease, .qqMusic, .kugou, .qishui, .bodian, .lrclib]
+    static let providers: [Self] = [.netease, .qqMusic, .kugou, .bodian, .lrclib]
     // Local files do not require a platform account. The explicit source
     // choices use the same strict recording filter as automatic matching.
     static let localChoices: [Self] = [.automatic, .qqMusic, .lrclib]
@@ -136,7 +136,6 @@ enum AlternativeLyricsAPI {
         return selection
     }
 
-    #if os(iOS)
     static func manualCandidates(for track: Track, source requested: LyricsSource = .automatic) async -> [LyricsCandidate] {
         await withTaskGroup(of: [LyricsCandidate].self) { group in
             for source in (requested == .automatic ? LyricsSource.manualProviders : LyricsSource.manualProviders.filter { $0 == requested }) {
@@ -175,7 +174,6 @@ enum AlternativeLyricsAPI {
             }.map(\.0).filter { seen.insert($0.source.id + ":" + $0.id).inserted }.prefix(12))
         }
     }
-    #endif
 
     static func localAutomatic(track: Track, preferredTimeout: TimeInterval = 6,
                                fallbackTimeout: TimeInterval = 8,
@@ -196,27 +194,9 @@ enum AlternativeLyricsAPI {
             && LyricsMatching.strictRecording(title: candidate.title, artists: candidate.artists, duration: candidate.duration, track: track)
     }
 
-    static func downloadedLyrics(for track: Track) async -> LyricsSelection? {
-        let own: LyricsSource
-        switch track.platformSong?.source {
-        case .qq: own = .qqMusic
-        case .kugou: own = .kugou
-        case .qishui: own = .qishui
-        case .bodian: own = .bodian
-        default: own = .netease
-        }
-        let existing = try? await candidates(track: track, source: own)
-        if let exact = LyricsMatching.best((existing ?? []).filter { $0.matchedByID || strictCandidate($0, track: track) }, for: track) {
-            return exact
-        }
-        return try? await automatic(track: track, timeout: 8, sources: [.lrclib, .qqMusic, .kugou, .bodian].filter { $0 != own }) { source in
-            try await candidates(track: track, source: source).filter { strictCandidate($0, track: track) }
-        }
-    }
-
     private static func localNeteaseHits(_ track: Track) async throws -> [Track] {
         let keyword = LyricsTitle.searchKeyword(for: track)
-        let combined = (try? await NeteaseAPI.searchPublicRecording(keyword)) ?? []
+        let combined = (try? await PublicNeteaseLyrics.searchPublicRecording(keyword)) ?? []
         try Task.checkCancellation()
         func matching(_ hits: [Track]) -> [Track] {
             hits.filter {
@@ -231,7 +211,7 @@ enum AlternativeLyricsAPI {
         if !first.isEmpty || keyword == track.name { return first }
         try Task.checkCancellation()
         // Search broadly once, but authenticate the recording just as strictly.
-        return matching(try await NeteaseAPI.searchPublicRecording(track.name))
+        return matching(try await PublicNeteaseLyrics.searchPublicRecording(track.name))
     }
 
     private static func localNeteaseLyrics(_ track: Track) async throws -> [LyricsCandidate] {
@@ -239,7 +219,7 @@ enum AlternativeLyricsAPI {
         return await withTaskGroup(of: LyricsCandidate?.self) { group in
             for hit in hits.prefix(3) {
                 group.addTask {
-                    guard let response = try? await NeteaseAPI.publicRecordingLyrics(catalogID: hit.id),
+                    guard let response = try? await PublicNeteaseLyrics.publicRecordingLyrics(catalogID: hit.id),
                           !Task.isCancelled else { return nil }
                     let candidate = LyricsCandidate(source: .netease, id: String(hit.id), title: hit.name,
                         artists: hit.artists.map(\.name), album: hit.album.name, duration: hit.duration, response: response, artworkURL: hit.album.picUrl)
@@ -256,9 +236,8 @@ enum AlternativeLyricsAPI {
         guard !track.name.isEmpty, let artist = track.artists.first?.name, !artist.isEmpty, track.duration > 0 else { return nil }
         let albumKey = LyricsMatching.normalized(track.album.name)
         guard !requiringAlbum || !albumKey.isEmpty else { return nil }
-        let keyword = "\(track.name) \(artist)"
         async let platform = try? localNeteaseHits(track)
-        async let qq = try? QQMusicAPI.shared.searchSongs(keyword: keyword, limit: 15)
+        async let qq = try? qqMetadata(track)
         let (native, qqTracks) = await (platform, qq)
         guard !Task.isCancelled else { return nil }
         struct Hit {
@@ -269,10 +248,10 @@ enum AlternativeLyricsAPI {
             let cover: String?
         }
         let results = (native ?? []).map { Hit(title: $0.name, artists: $0.artists.map(\.name), album: $0.album.name, duration: $0.duration, cover: $0.album.picUrl) }
-            + (qqTracks ?? []).map { Hit(title: $0.name, artists: $0.qqArtistReferences?.map(\.name) ?? LyricsMatching.artists(in: $0.artists), album: $0.album, duration: $0.duration, cover: $0.coverURL?.absoluteString) }
+            + (qqTracks ?? []).map { Hit(title: $0.title, artists: $0.artists, album: $0.album ?? "", duration: $0.duration ?? 0, cover: $0.cover) }
         return results.compactMap { hit -> (String, Double)? in
             guard !requiringAlbum || LyricsMatching.normalized(hit.album) == albumKey,
-                  let cover = hit.cover, let url = URL(string: cover), ["https", "http"].contains(url.scheme ?? ""), url.host != nil,
+                  let cover = hit.cover, let url = URL(string: cover), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
                   LyricsMatching.strictRecording(title: hit.title, artists: hit.artists, duration: hit.duration, track: track),
                   let score = LyricsMatching.metadataScore(title: hit.title, artists: hit.artists, album: hit.album, duration: hit.duration, track: track) else { return nil }
             return (cover, score)
@@ -283,74 +262,37 @@ enum AlternativeLyricsAPI {
         try Task.checkCancellation()
         switch source {
         case .automatic: return []
-        case .netease:
-            // A QQ, Kugou or Qishui track's id is a local handle, not a Netease id.
-            guard track.platformSong == nil, track.localRelativePath == nil, track.id > 0 else { return [] }
-            let response = try await NeteaseAPI.lyric(id: track.id)
-            return [LyricsCandidate(source: .netease, id: String(track.id), title: track.name,
-                artists: track.artists.map(\.name), album: track.album.name, duration: track.duration,
-                response: response, matchedByID: true)]
+        case .netease: return try await localNeteaseLyrics(track)
         case .qqMusic: return try await qqMusic(track)
         case .kugou: return try await kugou(track)
-        case .qishui: return try await qishui(track)
+        case .qishui: return []
         case .bodian: return try await bodian(track)
         case .lrclib: return try await lrclib(track)
         }
     }
 
-    private static func qishui(_ track: Track) async throws -> [LyricsCandidate] {
-        let api = await QishuiMusicAPI.shared
-        if let id = track.platformSong?.qishui?.trackID, !id.isEmpty {
-            let response = try await api.lyric(trackID: id)
-            return [LyricsCandidate(source: .qishui, id: id, title: track.name,
-                artists: track.artists.map(\.name), album: track.album.name, duration: track.duration,
-                response: response, matchedByID: true)]
-        }
-
-        let keyword = ([track.name] + track.artists.prefix(1).map(\.name)).joined(separator: " ")
-        let page = try await api.search(keyword: keyword, playlists: false, limit: 15, offset: 0)
-        let matches = await rankedHits(page.songs.filter { $0.qishui?.trackID.isEmpty == false }, track: track) {
-            ($0.name, [$0.artists], $0.album, $0.duration)
-        }
-        var results: [LyricsCandidate] = []
-        for song in matches.prefix(3) {
-            try Task.checkCancellation()
-            guard let id = song.qishui?.trackID else { continue }
-            if let response = try? await api.lyric(trackID: id) {
-                results.append(LyricsCandidate(source: .qishui, id: id, title: song.name,
-                    artists: [song.artists], album: song.album, duration: song.duration, response: response))
-            }
-        }
-        return results
-    }
-
-    /// Bodian serves Kuwo's word-timed lyrics to anyone; a Bodian track
-    /// names its own recording, others are matched by search.
     private static func bodian(_ track: Track) async throws -> [LyricsCandidate] {
-        let api = await BodianMusicAPI.lyricsClient
-        if let id = track.platformSong?.bodian?.musicID {
-            let response = try await api.lyric(musicID: id)
-            return [LyricsCandidate(source: .bodian, id: id, title: track.name,
-                artists: track.artists.map(\.name), album: track.album.name, duration: track.duration,
-                response: response, matchedByID: true)]
-        }
         let keyword = ([track.name] + track.artists.prefix(1).map(\.name)).joined(separator: " ")
-        let songs = try await api.searchSongs(keyword: keyword, limit: 15, offset: 0).songs
-        let matches = await rankedHits(songs.filter { $0.bodian != nil }, track: track) {
-            ($0.name, $0.bodian?.artists?.map(\.name) ?? [$0.artists], $0.album, $0.duration)
-        }
+        let songs = try await PublicBodianLyrics.search(keyword)
+        let matches = await rankedHits(songs,track:track) { ($0.title,$0.artists,$0.album,$0.duration) }
         var results: [LyricsCandidate] = []
         for song in matches.prefix(3) {
             try Task.checkCancellation()
-            guard let id = song.bodian?.musicID, let response = try? await api.lyric(musicID: id),
-                  response.nolyric != true,
-                  let candidate = makeCandidate(source: .bodian, id: id, title: song.name,
-                      artists: song.bodian?.artists?.map(\.name) ?? [song.artists], album: song.album,
-                      duration: song.duration, response: response, track: track, artworkURL: song.coverURL?.absoluteString) else { continue }
+            guard let response = try? await PublicBodianLyrics.lyric(musicID:song.id),response.nolyric != true,
+                  let candidate = makeCandidate(source:.bodian,id:song.id,title:song.title,artists:song.artists,
+                      album:song.album,duration:song.duration,response:response,track:track,artworkURL:song.cover) else { continue }
             results.append(candidate)
         }
         return results
     }
+
+    private static let anonymousSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        return URLSession(configuration: config)
+    }()
 
     private static func request(_ base: String, query: [String: String] = [:], body: [String: Any]? = nil,
                                 referer: String? = nil) async throws -> [String: Any] {
@@ -366,7 +308,7 @@ enum AlternativeLyricsAPI {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await anonymousSession.data(for: request)
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw Failure.invalidResponse }
         if http.statusCode == 404 { throw Failure.noMatch }
@@ -412,7 +354,6 @@ enum AlternativeLyricsAPI {
         guard first.isEmpty, hits.contains(where: { LyricsMatching.titleMatch(metadata($0).title, track: track) != nil }) else {
             return first
         }
-        await LyricsArtistAliases.shared.load(for: track)
         return ranked()
     }
 
@@ -446,16 +387,16 @@ enum AlternativeLyricsAPI {
         }
     }
 
-    private static func qqMusic(_ track: Track) async throws -> [LyricsCandidate] {
-        // A QQ Music track names its own recording; no search can do better.
-        // If that fetch fails, searching remains possible.
-        if let song = track.platformSong, song.source == .qq, let mid = song.qqMid, !mid.isEmpty {
-            do {
-                let response = try await qqLyrics(songID: song.id > 0 ? song.id : nil, mid: mid)
-                return [LyricsCandidate(source: .qqMusic, id: mid, title: track.name, artists: track.artists.map(\.name),
-                    album: track.album.name, duration: track.duration, response: response, matchedByID: true)]
-            } catch { try Task.checkCancellation() }
-        }
+    private struct QQMetadata {
+        let id: Int?
+        let mid: String
+        let title: String
+        let artists: [String]
+        let album: String?
+        let duration: Double?
+        let cover: String?
+    }
+    private static func qqMetadata(_ track: Track) async throws -> [QQMetadata] {
         let body: [String: Any] = ["req_1": ["method": "DoSearchForQQMusicDesktop", "module": "music.search.SearchCgiService",
             "param": ["num_per_page": 20, "page_num": 1, "query": "\(track.name) \(track.artistNames)", "search_type": 0]]]
         let json = try await request("https://u6.y.qq.com/cgi-bin/musicu.fcg", body: body, referer: "https://c.y.qq.com/")
@@ -473,18 +414,28 @@ enum AlternativeLyricsAPI {
                   mid.utf8.count <= 64, mid.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }) else { return nil }
             return "https://y.gtimg.cn/music/photo_new/T002M000\(mid).jpg"
         }
+        return songs.compactMap { song in
+            guard let mid = song["mid"] as? String else { return nil }
+            return QQMetadata(id: (song["id"] as? NSNumber)?.intValue, mid: mid,
+                title: song["title"] as? String ?? "", artists: artists(song), album: album(song),
+                duration: (song["interval"] as? NSNumber)?.doubleValue, cover: artwork(song))
+        }
+    }
+
+    private static func qqMusic(_ track: Track) async throws -> [LyricsCandidate] {
+        let songs = try await qqMetadata(track)
         let matches = await rankedHits(songs, track: track) {
-            ($0["title"] as? String ?? "", artists($0), album($0), ($0["interval"] as? NSNumber)?.doubleValue)
+            ($0.title, $0.artists, $0.album, $0.duration)
         }
         var results: [LyricsCandidate] = []
         for song in matches.prefix(3) {
             try Task.checkCancellation()
-            let mid = song["mid"] as! String
+            let mid = song.mid
             do {
-                let response = try await qqLyrics(songID: (song["id"] as? NSNumber)?.intValue, mid: mid)
-                if let candidate = makeCandidate(source: .qqMusic, id: mid, title: song["title"] as? String ?? "",
-                    artists: artists(song), album: album(song),
-                    duration: (song["interval"] as? NSNumber)?.doubleValue, response: response, track: track, artworkURL: artwork(song)) {
+                let response = try await qqLyrics(songID: song.id, mid: mid)
+                if let candidate = makeCandidate(source: .qqMusic, id: mid, title: song.title,
+                    artists: song.artists, album: song.album,
+                    duration: song.duration, response: response, track: track, artworkURL: song.cover) {
                     results.append(candidate)
                 }
             } catch { try Task.checkCancellation() }
@@ -579,24 +530,12 @@ enum AlternativeLyricsAPI {
     }
 
     private static func kugou(_ track: Track) async throws -> [LyricsCandidate] {
-        // A Kugou track's hash names its recording; those hits need no metadata
-        // match (they are often titled without the "(Live)" the track carries).
-        var hashed: [[String: Any]] = []
-        if let hash = track.platformSong?.kugouHash, !hash.isEmpty {
-            let json = try? await request("https://lyrics.kugou.com/search", query: ["ver": "1", "man": "yes", "client": "pc",
-                "hash": hash, "duration": String(track.durationMS)])
-            hashed = json?["candidates"] as? [[String: Any]] ?? []
-        }
-        var matches = hashed.map { ($0, true) }
-        if matches.isEmpty {
-            let json = try await request("https://lyrics.kugou.com/search", query: ["ver": "1", "man": "yes", "client": "pc",
-                "keyword": LyricsTitle.searchKeyword(for: track), "duration": String(track.durationMS)])
-            // This endpoint has no album field; leave it unknown in the shared score.
-            matches = await rankedHits(json["candidates"] as? [[String: Any]] ?? [], track: track) {
-                ($0["song"] as? String ?? "", [$0["singer"] as? String ?? ""], nil,
-                 ((($0["duration"] as? NSNumber)?.doubleValue).map { $0 / 1000 }))
-            }.map { ($0, false) }
-        }
+        let json = try await request("https://lyrics.kugou.com/search", query: ["ver": "1", "man": "yes", "client": "pc",
+            "keyword": LyricsTitle.searchKeyword(for: track), "duration": String(track.durationMS)])
+        let matches = await rankedHits(json["candidates"] as? [[String: Any]] ?? [], track: track) {
+            ($0["song"] as? String ?? "", [$0["singer"] as? String ?? ""], nil,
+            (($0["duration"] as? NSNumber)?.doubleValue).map { $0 / 1000 })
+        }.map { ($0, false) }
         var results: [LyricsCandidate] = []
         for (item, byHash) in matches.prefix(3) {
             try Task.checkCancellation()

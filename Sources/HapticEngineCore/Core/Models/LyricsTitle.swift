@@ -185,21 +185,5 @@ final class LyricsArtistAliases: @unchecked Sendable {
         names[artistID, default: []].formUnion(aliases.map(LyricsArtistName.key).filter { !$0.isEmpty })
     }
 
-    /// Loads aliases for a Netease catalog track; other catalogs' artist ids
-    /// are local handles with no alias endpoint. Failures are not retried
-    /// within the session.
-    func load(for track: Track, loader: @escaping @Sendable (Int) async throws -> [String] = NeteaseAPI.artistAliases) async {
-        guard track.platformSong == nil else { return }
-        let tasks: [Task<Void, Never>] = track.artists.filter { $0.id > 0 }.map { artist in
-            lock.lock(); defer { lock.unlock() }
-            if let task = pending[artist.id] { return task }
-            let task = Task { [weak self] in
-                guard let aliases = try? await loader(artist.id) else { return }
-                self?.store(aliases, for: artist.id)
-            }
-            pending[artist.id] = task
-            return task
-        }
-        for task in tasks { await task.value }
-    }
+
 }

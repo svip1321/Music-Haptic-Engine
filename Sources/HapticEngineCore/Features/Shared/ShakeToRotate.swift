@@ -1,11 +1,10 @@
-#if os(iOS)
 import Combine
 import CoreMotion
 import SwiftUI
 import UIKit
 import os
 
-/// Shake the device to flip Coda between portrait and landscape.
+/// Shake the device to flip Music Haptic Engine between portrait and landscape.
 ///
 /// Portrait Orientation Lock stops the system from following the device, but
 /// an app may still ask its scene for a new geometry. The controller reads the
@@ -34,7 +33,7 @@ public final class ShakeOrientationController {
     /// thread and cannot compete with the rotation animation.
     private let motionQueue: OperationQueue = {
         let queue = OperationQueue()
-        queue.name = "Coda.ShakeToRotate"
+        queue.name = "HapticEngine.ShakeToRotate"
         queue.maxConcurrentOperationCount = 1
         queue.qualityOfService = .userInteractive
         return queue
@@ -279,9 +278,7 @@ extension UIWindow {
         super.motionEnded(motion, with: event)
     }
 }
-#endif
 
-#if os(iOS)
 private extension UIInterfaceOrientationMask {
     init(_ orientation: UIInterfaceOrientation) {
         switch orientation {
@@ -293,4 +290,3 @@ private extension UIInterfaceOrientationMask {
         }
     }
 }
-#endif

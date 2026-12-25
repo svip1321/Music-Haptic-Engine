@@ -41,8 +41,7 @@ final class LocalPlaybackHistory: ObservableObject {
         let task = Task { [file] in
             let saved = await Task.detached(priority: .userInitiated) { Self.read(file) }.value
             guard let saved else { return }
-            saved.forEach { PlatformMusicAPI.shared.restore($0.song) }
-            var result = saved
+            var result = saved.filter { LocalMusicLibrary.isLocal($0.song) }
             for operation in pending {
                 switch operation {
                 case .play(let record): result = Self.inserting(record, into: result)
@@ -108,7 +107,7 @@ final class LocalPlaybackHistory: ObservableObject {
             do {
                 try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try JSONEncoder().encode(entries).write(to: file, options: .atomic)
-                try DownloadFileProtection.protect(file)
+                try LocalFileProtection.protect(file)
             } catch {
                 Self.log.error("Local history was not saved: \(error.localizedDescription, privacy: .public)")
             }

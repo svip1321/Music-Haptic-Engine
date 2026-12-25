@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 /// A real UIKit hit target for inert player space. A transparent SwiftUI
@@ -101,4 +100,3 @@ struct NowPlayingControlsTouchObserver: UIViewRepresentable {
         view.detach()
     }
 }
-#endif

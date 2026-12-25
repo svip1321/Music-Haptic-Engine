@@ -18,13 +18,17 @@ struct MusicAlignmentAudioClip: Sendable {
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         let format = file.processingFormat
         let sourceRate = format.sampleRate
-        guard (8_000...192_000).contains(sourceRate), (1...2).contains(format.channelCount),
-              file.length > 0 else { throw Failure.unsupportedAudio }
+        let multichannel = format.channelCount > 2
+        let plan = multichannel ? MusicStereoLayout.resolve(format:format,isFLAC:file.fileFormat.streamDescription.pointee.mFormatID==kAudioFormatFLAC) : nil
+        guard (8_000...192_000).contains(sourceRate), format.channelCount > 0,
+              !multichannel || plan != nil, file.length > 0 else { throw Failure.unsupportedAudio }
         let startFrame = AVAudioFramePosition((Double(startMs) * sourceRate / 1000).rounded())
         let endFrame = min(file.length, AVAudioFramePosition((Double(endMs) * sourceRate / 1000).rounded()))
         guard endFrame > startFrame else { throw Failure.emptyAudio }
         let count = AVAudioFrameCount(endFrame - startFrame)
-        guard let input = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count),
+        let modelFormat = multichannel ? AVAudioFormat(standardFormatWithSampleRate:sourceRate,channels:2) : format
+        guard let modelFormat,
+              let input = AVAudioPCMBuffer(pcmFormat: modelFormat, frameCapacity: count),
               let segment = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: min(count, 32768)),
               let channels = input.floatChannelData, let source = segment.floatChannelData else {
             throw Failure.unsupportedAudio
@@ -36,8 +40,12 @@ struct MusicAlignmentAudioClip: Sendable {
             segment.frameLength = 0
             try file.read(into: segment, frameCount: min(segment.frameCapacity, count - decoded))
             guard segment.frameLength > 0 else { break }
-            for index in 0..<Int(format.channelCount) {
-                channels[index].advanced(by: Int(decoded)).update(from: source[index], count: Int(segment.frameLength))
+            if let plan {
+                guard plan.mix(segment,into:input,offset:Int(decoded)) else { throw Failure.unsupportedAudio }
+            } else {
+                for index in 0..<Int(format.channelCount) {
+                    channels[index].advanced(by: Int(decoded)).update(from: source[index], count: Int(segment.frameLength))
+                }
             }
             decoded += segment.frameLength
         }
@@ -69,7 +77,7 @@ struct MusicAlignmentAudioClip: Sendable {
             return output
         }
         let left = try channel(0)
-        let right = format.channelCount == 2 ? try channel(1) : left
+        let right = modelFormat.channelCount == 2 ? try channel(1) : left
         return Self(left: left, right: right, startMs: startMs)
     }
 

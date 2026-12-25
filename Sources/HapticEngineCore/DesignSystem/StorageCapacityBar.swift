@@ -93,7 +93,6 @@ private struct SegmentedStorageProgressStyle: ProgressViewStyle {
 }
 
 
-#if os(iOS)
 /// Each band's edges animate in a fixed-size coordinate space. The settings
 /// Form is not repeatedly resized while the storage bar draws itself.
 private struct StorageBandShape:Shape {
@@ -126,6 +125,7 @@ struct StorageEntryFlowGate {
 /// A breakdown of the app's own footprint, not a fraction of the device or the
 /// song-cache quota. All boundaries advance on the same curve.
 struct AppStorageCompositionBar: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     let snapshot: StorageUsageSnapshot?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 18
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -137,16 +137,7 @@ struct AppStorageCompositionBar: View {
     static let bandLabels: [LocalizedStringKey] = ["本地歌曲", "音频处理缓存", "图片缓存", "其他缓存", "模型文件", "应用数据"]
     static let bandIcons = ["music.note", "waveform", "photo.on.rectangle", "clock.arrow.circlepath", "cpu", "internaldrive"]
     private var labels: [LocalizedStringKey] { Self.bandLabels }
-    static let bandPalette: [Color] = [
-        Color(red: 75.0/255, green: 64.0/255, blue: 101.0/255),
-        Color(red: 156.0/255, green: 137.0/255, blue: 192.0/255),
-        Color(red: 222.0/255, green: 211.0/255, blue: 236.0/255),
-        Color(red: 115.0/255, green: 95.0/255, blue: 144.0/255),
-        Color(red: 190.0/255, green: 171.0/255, blue: 217.0/255),
-        Color(red: 168.0/255, green: 165.0/255, blue: 183.0/255)
-    ]
-
-    private var palette: [Color] { Self.bandPalette }
+    private var palette: [Color] { appThemePalette.storageBandColors }
 
     private var target: [Double] {
         guard let snapshot, snapshot.appBytes > 0 else { return Array(repeating: 0, count: labels.count) }
@@ -243,4 +234,3 @@ struct AppStorageCompositionBar: View {
         } ?? "—")
     }
 }
-#endif

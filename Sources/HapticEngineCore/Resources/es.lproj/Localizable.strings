@@ -28,7 +28,6 @@
 "GitHub 仓库" = "GitHub Repository";
 "LGPL 引用的通用条款" = "General terms referenced by the LGPL";
 "MIT 类" = "MIT-style";
-"Music 不内置、不提供也不推荐任何音源，下载的音频只来自你自行导入的自定义音源。歌曲版权归权利人所有，下载内容仅供个人学习和欣赏，请勿传播；音源的合法性由你自行负责。" = "Music includes, provides and recommends no sources; downloaded audio comes only from custom sources you import yourself. Songs belong to their rights holders. Downloads are for personal study and enjoyment only; do not redistribute them. You are responsible for the legality of your sources.";
 "Music 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。下载功能只使用这里启用的音源，下载内容仅供个人学习和欣赏，请勿传播。" = "Music provides and recommends no sources. You choose, and are responsible for, the scripts you import and the services they reach; follow the laws where you live. Downloads use only the sources enabled here, for personal study and enjoyment only; do not redistribute them.";
 "Music 以 GNU AGPL v3.0 开源，使用并参考了多个开源项目。" = "Music is open source under the GNU AGPL v3.0. It uses and references several open-source projects.";
 "Music 其他" = "Other Music Data";
@@ -38,7 +37,6 @@
 "QQ 音乐" = "QQ Music";
 "SOFA 歌词对齐" = "Sincronización SOFA";
 "VIP 专属" = "VIP Only";
-"VIP 专属，当前账号没有播放权限" = "VIP only; this account cannot play it";
 "VIP 歌曲，当前为试听片段" = "VIP song — playing a trial clip";
 "diagnostic.outcome.cancelled" = "Cancelado";
 "diagnostic.outcome.completed" = "Completado";
@@ -130,8 +128,6 @@
 "diagnostic.stage.vocalSignalPreparation" = "Preparar señal vocal";
 "diagnostic.timing.authoredFallback" = "Tiempo original alternativo";
 "diagnostic.timing.modelPriority" = "Tiempo del modelo preferido";
-"iCloud 账号已更改" = "iCloud account changed";
-"iOS 无法自动更新：下载新版 IPA 后用侧载工具重新安装即可，登录状态和设置会保留" = "iOS can’t self-update: download the new IPA and reinstall it with your sideloading tool — sign-in and settings are kept";
 "© 2026 粗糙的鹿包。对本应用新增的原创程序代码、视觉设计、交互动效、触感实现和技术文档依法享有相应著作权；非原创部分的权利及许可归原权利人。" = "© 2026 Cervatillo torpe. Los derechos corresponden al código original añadido, diseño visual, animaciones interactivas, implementación háptica y documentación técnica; los elementos no originales pertenecen a sus titulares.";
 "© 2026 粗糙的鹿包。本页紫色版权标注仅指 触感引擎新增的原创程序代码、原创界面表达与技术文档，适用项目的 AGPL-3.0-or-later 许可，不包含第三方模型、平台框架及通用算法。原始权利人的许可及版权继续保留。" = "© 2026 Cervatillo torpe. Las menciones moradas identifican únicamente código original, expresión de interfaz y documentación añadidos bajo AGPL-3.0-or-later. Se excluyen modelos de terceros, marcos de plataforma y algoritmos generales. Se conservan las licencias y derechos originales.";
 "© 2026 粗糙的鹿包。本页紫色版权标注仅指本应用新增的原创程序代码、原创界面表达与技术文档；第三方技术或通用算法的权利归原权利人。适用 AGPL-3.0-or-later，保留原作者及贡献者版权。" = "© 2026 Cervatillo torpe. Las menciones moradas solo se refieren al código original añadido, expresión original de interfaz y documentación. Los derechos de tecnologías de terceros y algoritmos generales permanecen con sus titulares. Se aplica AGPL-3.0-or-later, conservando derechos de autores y colaboradores originales.";
@@ -154,7 +150,6 @@
 "下载任务" = "Download Queue";
 "下载全部" = "Download All";
 "下载失败" = "Download Failed";
-"下载失败，请检查网络或自定义音源后重试" = "Download failed. Check your connection or custom sources and retry.";
 "下载失败：%@" = "Download failed: %@";
 "下载并安装" = "Download & Install";
 "下载此版本" = "Download this version";
@@ -182,14 +177,6 @@
 "临时文件" = "Temporary Files";
 "主页" = "Inicio";
 "主题" = "Theme";
-"主题颜色" = "Apariencia";
-"二维码已失效" = "QR code expired";
-"二维码已失效，请刷新" = "QR code expired — refresh to retry";
-"云盘" = "Cloud";
-"云盘操作失败" = "Cloud Disk Operation Failed";
-"云盘文件传输失败" = "Cloud file transfer failed";
-"云盘来源" = "Cloud Source";
-"云盘还没有歌曲" = "No songs in your cloud disk";
 "交流群" = "Community Group";
 "人声、伴奏及律动独立调度，按播放时钟同步；处理暂停、切歌、后台和设备音频变化。应用实现由粗糙的鹿包开发。" = "Voz, acompañamiento y ritmo se programan por separado con el reloj de reproducción; gestiona pausas, cambios de canción, segundo plano y dispositivo de audio. Implementación de Cervatillo torpe.";
 "人声分离" = "Separación vocal";
@@ -204,14 +191,10 @@
 "仅提供试听片段" = "Only a preview is available";
 "仍待补字：%@" = "Palabras pendientes: %@";
 "从「我喜欢」中移除" = "Remove from Liked Songs";
-"从云盘中删除" = "Delete from Cloud Disk";
-"从云盘中删除？" = "Delete from Cloud Disk?";
 "从喜欢的歌开始漫游" = "Roam from songs you love";
-"从歌单中删除" = "Remove from Playlist";
 "从请求播放地址到收到音频数据的时间" = "Time from requesting the stream address to receiving audio data";
 "付费专辑" = "Paid Album";
 "付费专辑，需要购买" = "Paid album; purchase required";
-"以%@登录" = "Sign in as %@";
 "以音频能量与旋律变化形成连续底层震动；支持弱、中、强三档，可与点触感叠加。" = "Vibración continua según energía y melodía; tres intensidades, combinables con pulsos.";
 "任务：%lld" = "Tasks: %lld";
 "伤感" = "Sad";
@@ -222,8 +205,6 @@
 "使用与版权协议" = "Acuerdo de uso y derechos de autor";
 "使用完整本地音频校准触感触发点，保持歌词原文与显示逻辑。" = "Calibra pulsos con audio local completo sin alterar las letras ni su visualización.";
 "使用当前网络下载" = "Download on This Network";
-"使用手机号 + 短信验证码登录" = "Sign in with your phone number and an SMS code";
-"使用网易云音乐 App 扫码登录" = "Scan with the NetEase Cloud Music app to sign in";
 "依赖包与运行时下载资源" = "Dependencies & Runtime Downloads";
 "保存" = "Guardar";
 "保存失败：%@" = "Error al guardar: %@";
@@ -237,15 +218,12 @@
 "停止对齐" = "Detener sincronización";
 "停留在播放页时屏幕不会自动锁定" = "Evita el bloqueo automático en el reproductor.";
 "允许与其他应用同时播放" = "Mezclar con otras apps";
-"允许已连接的设备登录此账号，登录信息以同步密码加密" = "Allow connected devices to sign in to this account. Sign-in details are encrypted with your sync password.";
-"先收藏一些喜欢的歌曲吧" = "Like some songs first";
 "免责声明" = "Disclaimer";
 "全局" = "Global";
 "全局快捷键未能启用" = "Global shortcuts could not be enabled";
 "全屏歌词与锁定交互" = "Letras a pantalla completa y bloqueo";
 "全选" = "Select All";
 "全部" = "All";
-"全部云盘" = "All Cloud Disks";
 "全部暂停" = "Pause All";
 "全部缓存" = "All Caches";
 "共 %lld 行 · %lld 行歌词" = "%lld de %lld líneas";
@@ -256,7 +234,6 @@
 "关闭播放页" = "Close Now Playing";
 "其他" = "Otros";
 "其他已用" = "Other Used";
-"其他歌单中的相同歌曲也会移除下载。" = "Downloads of the same songs in other playlists will also be removed.";
 "其他缓存" = "Otros cachés";
 "再次输入" = "Confirm";
 "减少推荐" = "Recommend less";
@@ -272,21 +249,17 @@
 "列表循环" = "Repetir todo";
 "列表顺序" = "List Order";
 "创建" = "Create";
-"创建并收藏" = "Create & Add";
-"创建的歌单" = "Created Playlists";
 "删除" = "Eliminar";
 "删除%@" = "Delete %@";
 "删除%@？" = "Delete %@?";
 "删除文件" = "Eliminar archivo";
 "删除本地歌曲？" = "¿Eliminar canción local?";
-"删除歌单" = "Delete Playlist";
 "删除歌曲" = "Eliminar canción";
 "刷新" = "Refresh";
 "刷新日志" = "Actualizar registros";
 "刷新本地音乐" = "Actualizar música";
 "前往下载" = "Download";
 "剩余 %@" = "%@ remaining";
-"加入歌单…" = "Add to Playlist…";
 "加载失败" = "Failed to Load";
 "匹配专辑封面" = "Vincular portada";
 "华语" = "Chinese";
@@ -301,7 +274,6 @@
 "原歌词" = "Letras originales";
 "参考完整的本地音频校准歌词触感，不更改歌词显示。" = "Calibra la respuesta con audio local sin cambiar las letras.";
 "双轨生成已暂停" = "Separación pausada";
-"发布云盘歌曲" = "Publish cloud song";
 "发现新版本 %@" = "Version %@ available";
 "发行于 %@" = "Released %@";
 "发音时长被压缩" = "Duración comprimida";
@@ -312,7 +284,6 @@
 "取消下载" = "Cancel Download";
 "取消全选" = "Deselect All";
 "取消喜欢" = "Unlike";
-"取消收藏" = "Remove from Saved";
 "取消未完成任务" = "Cancel Unfinished Downloads";
 "取消未完成的下载？" = "Cancel unfinished downloads?";
 "取消睡眠定时" = "Cancel Sleep Timer";
@@ -320,18 +291,13 @@
 "古风" = "Chinese Style";
 "句尾截断" = "Fin de línea truncado";
 "句首起音偏晚" = "Inicio tardío";
-"只有一台设备？截图二维码，到网易云音乐 App 的扫一扫里选择相册识别，然后回到这里即可" = "Only one device? Screenshot the QR code, pick it from your photo library in the NetEase Cloud Music app’s scanner, then come back here";
 "只看中文" = "Solo chino";
 "只看外语" = "Solo idioma original";
 "只看未通过和待补齐" = "Solo fallidos e incompletos";
 "只看罗马音" = "Solo romanización";
-"可删除的项目会在需要时重新获取或生成；最近 10 分钟内写入的歌曲与临时文件会暂时保留。账号资料在退出登录后删除，下载索引随已下载歌曲一同删除。" = "Deletable items are fetched or rebuilt when needed. Songs and temporary files written in the last 10 minutes are kept for now. Account details are removed when you sign out, and the download index is removed with downloaded songs.";
-"可删除的项目会在需要时重新获取或生成；账号资料在退出登录后删除，下载索引随已下载歌曲一同删除。" = "Deletable items are fetched or rebuilt when needed. Account details are removed when you sign out, and the download index is removed with downloaded songs.";
 "可把转换后的 ONNX 和配套配置放进 文件 → 我的 iPhone → 触感引擎 → model。自检在本机离线执行，不播放声音；自检通过不等于已验证逐字歌词。" = "Coloca ONNX convertidos y configuraciones en Archivos → En mi iPhone → 触感引擎 → model. Prueba sin conexión y sin sonido; superarla no verifica letras palabra a palabra.";
 "可用" = "Available";
-"可能被网易云风控拦截而不可用，推荐使用扫码登录" = "May be blocked by NetEase risk control and unavailable — QR sign-in is recommended";
 "各自条款 / MIT" = "Respective terms / MIT";
-"各音乐平台账号中的播放记录不受影响。" = "Listening history in your music accounts is not affected.";
 "同意后才能使用触感引擎。如不同意，请暂不使用。" = "Debes aceptar el acuerdo para usar la app. Si no aceptas, no la uses.";
 "同意并下载" = "Agree and Download";
 "同意并继续" = "Aceptar y continuar";
@@ -350,9 +316,6 @@
 "圆环、状态图标与按钮微交互" = "Anillos, iconos de estado e interacciones";
 "在 GitHub 查看第三方声明" = "View Third-Party Notices on GitHub";
 "在屏幕上悬浮显示当前歌词，可拖动调整位置" = "Float the current lyric line on screen; drag to reposition";
-"在已连接的设备间同步登录状态" = "Sync sign-in across connected devices.";
-"在更多操作中上传，将本地音乐添加到云盘" = "Upload local music to your cloud disk from More Actions";
-"在歌单内查找" = "Search in Playlist";
 "在网易云音乐客户端上传的歌曲会出现在这里" = "Songs uploaded from the NetEase Cloud Music client appear here";
 "在设备端分离人声及伴奏，复用同一歌曲已存在的人声轨道，避免重复推理。" = "Separa voz y acompañamiento localmente y reutiliza la pista vocal de la misma grabación para evitar repetir inferencia.";
 "在设备间接续播放，同步设置。开启后请选择 iCloud Drive 中的文件夹，各设备选同一个" = "Continue playback and sync settings across devices. After turning this on, choose a folder in iCloud Drive — the same one on every device.";
@@ -369,7 +332,6 @@
 "复用已保存结果" = "Resultado reutilizado";
 "复用已确认行" = "Línea confirmada reutilizada";
 "外接设备" = "External";
-"外观" = "Appearance";
 "多听几首歌培养口味，每天 6:00 更新" = "Listen to more songs to build your taste — refreshes daily at 6:00";
 "多层同步与中断恢复" = "Sincronización multicapa y recuperación";
 "多平台音乐客户端" = "A multi-platform music client";
@@ -398,7 +360,6 @@
 "封面已保存，歌词保持不变" = "Portada guardada; letras intactas";
 "封面流" = "Cover Flow";
 "将下载并通过 TrollStore 自动安装" = "Will download and auto-install via TrollStore";
-"将从云盘中删除「%@」，此操作无法撤销。" = "Remove “%@” from your cloud disk? This cannot be undone.";
 "将在当前歌曲结束时停止" = "Stops at the end of the current song";
 "将音频文件与同名 .lrc 歌词放入「文件 → 我的 iPhone → 触感引擎」；也支持音频文件自带的时间戳歌词。" = "Coloca audio y .lrc del mismo nombre en Archivos → En mi iPhone → 触感引擎 → 音乐. Se admiten letras sincronizadas incrustadas.";
 "尚未处理" = "Sin procesar";
@@ -412,8 +373,6 @@
 "已下载 %lld 首" = "Downloaded: %lld";
 "已下载歌曲的索引、歌词与封面，删除下载时一并移除。" = "Index, lyrics, and artwork for downloaded songs, removed along with the downloads.";
 "已下载，请用侧载工具安装" = "Downloaded — install with your sideloading tool";
-"已从云盘中删除" = "Deleted from cloud disk";
-"已从歌单中删除" = "Removed from playlist";
 "已使用 %@ GB / %@ GB" = "%@ GB used of %@ GB";
 "已保存 %lld 行 · 原时间 %lld 行 · %lld 行" = "%lld guardadas · %lld originales · %lld total";
 "已保存到文件" = "Guardado en Archivos";
@@ -424,21 +383,13 @@
 "已关闭" = "Desactivado";
 "已减少推荐" = "Recommendation reduced";
 "已切换到官方音源（%@）" = "Switched to the official source (%@)";
-"已切换到自定义音源（%@）" = "Switched to a custom source (%@)";
 "已删除%@" = "%@ deleted";
 "已占用" = "Used";
 "已取消" = "Cancelled";
 "已取消关注" = "Unfollowed";
-"已取消收藏" = "Removed from saved";
 "已完成的下载会保留。" = "Completed downloads will be kept.";
 "已开启心动模式" = "Heartbeat Mode enabled";
-"已打开歌单与平台曲库目录的本地副本，用于加快加载和离线浏览。删除后联网时重新获取。" = "Local copies of opened playlists and platform catalogs, for faster loading and offline browsing. Fetched again when online.";
-"已扫码" = "Scanned";
 "已找到更高音质，未查询" = "Not checked: a higher tier was found";
-"已收藏" = "Saved";
-"已收藏专辑" = "Album saved";
-"已收藏到「%@」" = "Added to “%@”";
-"已收藏歌单" = "Playlist saved";
 "已是最新版本" = "You’re up to date";
 "已暂停" = "Paused";
 "已校验" = "Verificado";
@@ -458,7 +409,6 @@
 "已选中，" = "Seleccionado, ";
 "已选择" = "Seleccionado";
 "已选择 %lld 首" = "%lld songs selected";
-"应用、歌词、离线封面与账号资料。" = "App, lyrics, offline artwork, and account details.";
 "应用使用与版权协议" = "Acuerdo de uso y derechos de autor";
 "应用信息" = "App Info";
 "应用内" = "In-App";
@@ -469,7 +419,6 @@
 "底栏与导航图标动效" = "Animaciones de barra e iconos";
 "延迟 %lld 毫秒" = "Latency %lld milliseconds";
 "开发者" = "Developer";
-"开启后，每首歌开始播放时比对官方音源与自定义音源，自定义音源能提供更高音质时自动切换；已下载的歌曲不受影响。" = "When on, each song is compared across the official source and your custom sources as it starts, and moves to a custom source that offers higher quality. Downloaded songs are not affected.";
 "开启系统竖排方向锁定时也可切换" = "Works even when Portrait Orientation Lock is on";
 "开始漫游" = "Start Roaming";
 "开源" = "Open Source";
@@ -482,9 +431,6 @@
 "当前正在使用蜂窝网络或个人热点" = "You’re on cellular or a personal hotspot";
 "当前版本 %@" = "Current version %@";
 "当前网络不允许下载，请检查蜂窝数据设置" = "This network doesn’t allow downloads. Check your cellular data settings.";
-"当前账号" = "Signed in as";
-"当前账号没有播放权限（需会员、购买专辑或无版权）" = "This account cannot play it (membership, purchase or rights required)";
-"当前账号没有播放权限，需要会员" = "This account cannot play it; membership required";
 "当前队列没有可离线播放的歌曲。连接网络后可继续，或前往已下载查看其他歌曲。" = "No songs in this queue are available offline. Reconnect to continue, or open Downloads to choose another song.";
 "当前：%@ · %@" = "Actual: %@ · %@";
 "当前：%@ · %@ · %@" = "Now: %1$@ · %2$@ · %3$@";
@@ -508,7 +454,6 @@
 "感谢以上开源项目及其作者。各项目的许可证以其仓库中的文本为准。" = "Thanks to the projects above and their authors. Each project's license text in its repository is authoritative.";
 "我喜欢的音乐" = "Liked Songs";
 "我的" = "Library";
-"我的收藏" = "Collections";
 "所有时间" = "All Time";
 "手动匹配歌词" = "Vincular letras manualmente";
 "手机号" = "Phone number";
@@ -517,9 +462,7 @@
 "打开文件目录" = "Abrir carpeta";
 "打开正在播放" = "Abrir reproductor";
 "打开系统设置中的“声音”" = "Opens Sound in System Settings";
-"打开网易云音乐 App，扫一扫登录" = "Open the NetEase Cloud Music app and scan to sign in";
 "扩窗补查" = "Revisión ampliada";
-"扫码登录" = "QR Code";
 "找不到服务器（域名解析失败）" = "Server not found (DNS lookup failed)";
 "找到 %lld 首匹配歌曲" = "%lld matching songs";
 "找到：%@" = "Encontrado: %@";
@@ -535,7 +478,6 @@
 "探索" = "Explore";
 "接口错误 (%lld)" = "API error (%lld)";
 "接续" = "Continue";
-"接续需要登录同一网易云账号" = "Sign in to the same NetEase account to continue playback";
 "推理出错，可导出日志" = "Error de inferencia; exporta registros.";
 "推荐" = "Inicio";
 "推荐歌单" = "Recommended Playlists";
@@ -543,7 +485,6 @@
 "提交" = "Commit";
 "提交歌曲信息" = "Submit song metadata";
 "搜索封面" = "Buscar portada";
-"搜索歌单内歌曲" = "Search in playlist";
 "搜索歌词" = "Buscar letras";
 "搜索音乐、歌手、专辑" = "Search songs, artists, albums";
 "搜索：%@" = "Search: %@";
@@ -564,7 +505,6 @@
 "播放时自动优选" = "Pick Best Source Automatically";
 "播放热门" = "Play Popular";
 "播放请求被拒绝（%lld）" = "The playback request was refused (%lld)";
-"播放过渡采样、调试记录与登录诊断，仅用于排查问题。" = "Muestras de transición y registros de diagnóstico, solo para resolver problemas.";
 "播放队列" = "Cola de reproducción";
 "播放队列是空的" = "The queue is empty";
 "播放页常亮" = "Mantener pantalla activa";
@@ -572,11 +512,6 @@
 "操作失败，专辑下架或版权锁定" = "Action failed — the album is delisted or rights-locked";
 "支持中文、日语、韩语、英语及混合语言。按音素顺序、声学概率及起音概率进行动态规划，修正逐字、逐词时间。基础解码参考 SOFA（MIT），扩展校验为二次开发。" = "Chino, japonés, coreano, inglés y mezclas. Programación dinámica según orden de fonemas y probabilidades acústicas y de inicio corrige tiempos de caracteres y palabras. Decodificación basada en SOFA (MIT); validación ampliada añadida.";
 "支持演唱" = "Modo canto disponible";
-"收藏" = "Save";
-"收藏到歌单" = "Add to Playlist";
-"收藏到歌单…" = "Add to Playlist…";
-"收藏的专辑" = "Saved Albums";
-"收藏的歌单" = "Saved Playlists";
 "收起" = "Show Less";
 "收起播放页" = "Cerrar reproductor";
 "放松" = "Chill";
@@ -584,13 +519,11 @@
 "整句" = "Línea completa";
 "文件名" = "Nombre de archivo";
 "文件大小不符" = "Tamaño incorrecto";
-"新建歌单" = "New Playlist";
 "新碟上架" = "New Albums";
 "无原文记录" = "Sin texto original";
 "无已确认发音" = "Sin pronunciaciones confirmadas";
 "无担保" = "Sin garantía";
 "无损" = "Lossless";
-"无损与 Hi-Res 需要黑胶 VIP，未开通时自动回落到可用音质" = "Lossless and Hi-Res require VIP; falls back automatically otherwise";
 "无明确漏字" = "Sin omisiones claras";
 "无明确证据" = "Sin evidencia clara";
 "无有效声学路径，无法判断漏字" = "Sin trayectoria acústica válida; omisiones indeterminadas.";
@@ -600,9 +533,7 @@
 "无法切换播放方式，请稍后重试" = "Couldn't change the playback mode. Try again later.";
 "无法判断" = "Indeterminado";
 "无法判断：%@" = "Indeterminado: %@";
-"无法加载歌单，请重试" = "Unable to load the playlist. Please try again.";
 "无法生成日志，请重试。" = "No se pudo generar el registro; reintenta.";
-"无法获取云盘上传服务器" = "Unable to find a cloud upload server";
 "无法解析音源地址，请检查网络后重试" = "The audio server could not be found. Check your connection and retry.";
 "无法读取下载" = "Unable to Load Downloads";
 "无法读取下载记录，请重试" = "Unable to read download records. Please try again.";
@@ -630,11 +561,8 @@
 "暂存最近播放的歌曲，不含已下载音乐。" = "Keeps recently played songs; excludes downloads.";
 "暂存最近播放的歌曲，包括汽水音乐解密后的音频，不含已下载音乐。" = "Recently played songs, including decrypted Qishui audio. Downloads are not included.";
 "暂无下载任务" = "No downloads";
-"暂无可用的云盘" = "No Cloud Disk Available";
 "暂无对齐记录，请先进行一次歌词对齐。" = "Sin historial. Sincroniza letras primero.";
 "暂无播放记录" = "No listening history yet";
-"暂无收藏的专辑" = "No saved albums";
-"暂无歌单" = "No playlists";
 "暂无歌曲" = "No songs";
 "暂无歌词" = "Sin letras";
 "暂无每日推荐" = "No daily recommendations yet";
@@ -667,8 +595,6 @@
 "未找到可用的专辑封面，请选择其他版本。" = "Sin portada; elige otra versión.";
 "未找到模型" = "Modelo no encontrado";
 "未检测到 TrollStore，将打开发布页手动侧载" = "TrollStore not found — the release page will open for manual sideloading";
-"未检测到 TrollStore：检查更新会打开发布页，需用侧载工具重新安装（登录状态与设置保留）" = "No TrollStore: Check for Updates opens the release page; reinstall with your sideloading tool (sign-in and settings are kept)";
-"未登录" = "Not signed in";
 "未知音质" = "Unknown quality";
 "未选择" = "No seleccionado";
 "未通过，使用原时间" = "Falló, tiempo original";
@@ -719,21 +645,14 @@
 "欢迎使用触感引擎。使用前请阅读本应用的使用与版权协议。点按“同意并继续”后进入本地音乐预览。" = "Bienvenido a Motor háptico. Lee el acuerdo de uso y derechos de autor y acepta para abrir la vista previa de música local.";
 "欢迎回来，%@" = "Welcome back, %@";
 "歌单" = "Playlist";
-"歌单与曲库快照" = "Playlist & Catalog Snapshots";
-"歌单名称" = "Playlist name";
-"歌单已创建" = "Playlist created";
-"歌单数据不完整，请重试" = "Playlist data is incomplete. Please try again.";
-"歌单暂无歌曲" = "This playlist is empty";
-"歌单未完整加载，搜索结果可能不完整" = "Playlist loading is incomplete; search results may be incomplete";
 "歌手" = "Artist";
 "歌手名" = "Artist Name";
 "歌手名称" = "Artista";
 "歌曲" = "Songs";
-"歌曲仍会保留在歌单中。" = "The songs will remain in your playlists.";
 "歌曲名" = "Song Name";
 "歌曲名称" = "Título";
 "歌曲已导入" = "Canción importada";
-"歌曲或账号已经变更，请重新打开。" = "Canción o cuenta cambiada; abre de nuevo.";
+"歌曲已经变更，请重新打开。" = "La canción ha cambiado; abre de nuevo.";
 "歌曲暂不可离线播放" = "Song Unavailable Offline";
 "歌曲正在使用中，请稍后重试" = "The song is in use. Please try again later.";
 "歌曲缓存" = "Song Cache";
@@ -766,7 +685,6 @@
 "正在下载 %lld%%" = "Downloading %lld%%";
 "正在切换音源…" = "Switching source…";
 "正在加载" = "Cargando";
-"正在加载歌单，搜索结果会继续更新…" = "Loading playlist — search results will keep updating…";
 "正在加载音源" = "Loading source";
 "正在播放" = "En reproducción";
 "正在查找本地歌曲" = "Buscando canciones";
@@ -774,8 +692,6 @@
 "正在查询…" = "Checking…";
 "正在检查更新…" = "Checking for updates…";
 "正在检测延迟…" = "Checking latency…";
-"正在比对官方音源与自定义音源…" = "Comparing the official source with custom sources…";
-"正在获取二维码…" = "Fetching QR code…";
 "正在计算存储空间…" = "Calculando espacio…";
 "此 Mac" = "This Mac";
 "此歌曲或所选音质暂不可下载" = "This song or quality is not available for download.";
@@ -785,7 +701,6 @@
 "每日推荐" = "Daily Recs";
 "民谣" = "Folk";
 "汉字读音" = "Furigana";
-"汽水歌单名称须为 1 到 30 个字符" = "Qishui playlist names must be 1 to 30 characters long.";
 "汽水音乐" = "Qishui Music";
 "没有匹配的歌曲" = "No Matching Songs";
 "没有可用的音源" = "No source available";
@@ -806,7 +721,6 @@
 "添加到「我喜欢」" = "Add to Liked Songs";
 "添加时间（由新到旧）" = "Date Added (Newest First)";
 "添加时间（由旧到新）" = "Date Added (Oldest First)";
-"添加音乐平台账号" = "Add a Music Account";
 "清晰发音优先精确定位；无法区分的连音利用前后确认锚点限定区间，必要时均匀推进高亮。邻字时间重叠时校正边界。" = "Localiza primero pronunciaciones claras; acota enlaces indistinguibles con anclas confirmadas y resalta uniformemente si hace falta. Corrige solapamientos.";
 "清理" = "Clear";
 "清空" = "Clear";
@@ -822,7 +736,6 @@
 "演唱：原唱音量" = "Canto: volumen de voz original";
 "漫游" = "Radio";
 "热藏" = "Most Collected";
-"热门歌单" = "Popular Playlists";
 "热门歌曲" = "Popular Songs";
 "爵士" = "Jazz";
 "版本" = "Version";
@@ -833,33 +746,15 @@
 "用当前模型补对齐" = "Completar con modelo actual";
 "用当前模型重新对齐…" = "Resincronizar con modelo actual…";
 "电子" = "Electronic";
-"登录" = "Sign In";
-"登录信息会用此密码加密。其他设备需输入同一密码才能登录。" = "Sign-in details are encrypted with this password. Other devices need the same password to sign in.";
-"登录凭据、账号信息与设备标识，退出登录后删除。" = "Sign-in credentials, account info, and device identifier, removed when you sign out.";
-"登录同步" = "Sync Sign-in";
-"登录后即可收藏歌曲" = "Sign in to like songs";
-"登录后开启私人漫游" = "Sign in to start Personal FM";
-"登录后才能查看每日推荐" = "Sign in to see daily recommendations";
-"登录后查看你喜欢的音乐" = "Sign in to see your liked songs";
-"登录失败，请重试" = "Sign-in failed — please try again";
-"登录已失效，请重新登录" = "Sign-in has expired; sign in again";
-"登录成功！" = "Signed in!";
-"登录未被识别，请重新登录后再试" = "Sign-in was not recognized; sign in again";
-"登录网易云音乐" = "Sign in to NetEase Cloud Music";
-"登录网易云音乐、QQ音乐或酷狗音乐后，可在这里查看云盘" = "Sign in to NetEase Cloud Music, QQ Music or Kugou Music to see your cloud disk here";
-"登录音乐平台" = "Sign In to a Music Service";
 "相似歌手" = "Similar Artists";
 "相邻句已保存边界异常，重新核对" = "Límites vecinos anómalos; revisar";
 "睡眠定时" = "Sleep Timer";
 "睡眠定时（剩余 %@）" = "Sleep Timer (%@ remaining)";
 "睡眠定时（本曲结束）" = "Sleep Timer (End of Song)";
-"私人漫游" = "Personal FM";
-"私人漫游中" = "Personal FM";
 "移除" = "Remove";
 "移除下载" = "Remove Download";
 "移除专辑下载" = "Remove Album Downloads";
 "移除所选的 %lld 首下载？" = "Remove %lld selected downloads?";
-"移除歌单下载" = "Remove Playlist Downloads";
 "稍后" = "Later";
 "第 %lld 次声学分析 · %@" = "Análisis acústico %lld · %@";
 "第三方声明" = "Third-Party Notices";
@@ -868,10 +763,8 @@
 "等待可用网络" = "Waiting for Network";
 "等待对齐" = "En espera";
 "等待手机确认…" = "Waiting for confirmation…";
-"等待歌单完整加载后下载全部歌曲" = "Download all songs once the complete playlist has loaded.";
 "管理本地文件" = "Gestionar archivos locales";
 "粗糙的鹿包" = "Cervatillo torpe";
-"精品歌单" = "Curated";
 "精选" = "Explore";
 "系统保存的接口响应。删除后部分页面首次加载会稍慢。" = "Server responses saved by the system. Some pages may load more slowly the first time after deleting.";
 "系统后台下载服务不可用，请保持应用在前台后重试" = "The system background download service is unavailable. Keep the app open and retry.";
@@ -912,7 +805,6 @@
 "自动选择音源" = "Choose Source Automatically";
 "自动邻句补齐" = "Corrección automática de líneas vecinas";
 "自动（%@）" = "Automatic (%@)";
-"自定义音源未能提供此歌曲：%@" = "Custom sources couldn’t provide this song: %@";
 "自检" = "Probar";
 "自检中" = "Probando";
 "自检失败" = "Prueba fallida";
@@ -926,7 +818,6 @@
 "英语" = "Inglés";
 "获取上传凭证" = "Get upload credentials";
 "获取下载地址" = "Preparing Download";
-"获取私人漫游数据失败" = "Failed to load Personal FM";
 "获取验证码" = "Send Code";
 "蓝牙" = "Bluetooth";
 "虚拟" = "Virtual";
@@ -934,9 +825,7 @@
 "补对齐" = "Completar";
 "要移除此下载吗？" = "Do you want to remove the download?";
 "要移除此专辑的所有下载吗？" = "Do you want to remove all downloads from this album?";
-"要移除此歌单的所有下载吗？" = "Do you want to remove all downloads from this playlist?";
 "解锁" = "Unlock";
-"解锁每日推荐、私人漫游与心动模式" = "Unlock daily recs, Personal FM and Heartbeat Mode";
 "触感反馈" = "Respuesta háptica";
 "触感引擎" = "Motor háptico";
 "触感引擎占用" = "Uso del motor háptico";
@@ -966,7 +855,6 @@
 "语言" = "Idioma";
 "说唱" = "Hip-Hop";
 "请仅导入有权使用的音频、歌词、封面和模型。权利归各自权利人，模型的使用及再分发以对应许可为准。本应用的使用许可不授予这些第三方内容的版权。" = "Importa solo audio, letras, portadas y modelos que tengas derecho a utilizar. Los derechos corresponden a sus titulares; el uso y redistribución de modelos se rigen por sus licencias. La licencia de la app no otorga derechos sobre contenido de terceros.";
-"请先在设置中导入并启用自定义音源" = "Import and enable a custom source in Settings first";
 "请先播放这首歌曲" = "Reproduce primero esta canción.";
 "请先播放这首歌曲，再长按使用模型对齐" = "Reproduce el título y mantén pulsado para sincronizar.";
 "请先播放这首歌曲，再长按生成人声" = "Reproduce el título y mantén pulsado para separar la voz.";
@@ -978,8 +866,6 @@
 "请选择有效的音频文件" = "Select a valid audio file";
 "贡献者：%@" = "Contributor: %@";
 "账号" = "Account";
-"账号触发了平台安全验证，请稍后再试" = "The platform asked for verification; try again later";
-"账号资料" = "Account Details";
 "跟随系统" = "Sistema";
 "跟随系统设置" = "Follows System Settings";
 "软件按现状提供，不保证始终无错误、无中断或适合任何特定用途。请自行备份本地音乐、歌词、模型及重要分析结果。" = "El software se ofrece tal cual, sin garantía de ausencia de errores, interrupciones o adecuación a un fin. Haz copias de música, letras, modelos y análisis importantes.";
@@ -1002,14 +888,11 @@
 "还原歌词时间" = "Restablecer tiempo";
 "还没有下载歌曲" = "No Downloaded Songs";
 "还没有关注歌手" = "No followed artists yet";
-"还没有创建歌单" = "No playlists yet";
-"还没有收藏专辑" = "No saved albums yet";
 "这里仅记录歌词中有证据的发音。未确认不等于一定没唱；若整句未形成有效路径，就标记无法判断。日志仅保存在本机。" = "Solo se registran pronunciaciones con evidencia. Sin confirmar no significa no cantado; sin trayectoria válida, indeterminado. Registros locales.";
 "进行中" = "En curso";
 "连唱" = "Líneas enlazadas";
 "连接超时" = "The connection timed out";
 "连接音源超时，请稍后重试" = "The source timed out. Please retry later.";
-"退出登录" = "Sign Out";
 "选择" = "Select";
 "选择下载音源" = "Choose Download Source";
 "选择匹配版本" = "Elegir versión";
@@ -1041,20 +924,15 @@
 "问题反馈" = "Report an Issue";
 "随机播放" = "Aleatorio";
 "集成或改编的代码与资源" = "Integrated or Adapted Code & Assets";
-"雷达歌单" = "Radar Playlists";
 "需要同意使用与版权协议" = "Se requiere aceptación";
-"需要登录" = "Sign-in required";
-"需要登录会员账号" = "Sign in with a member account";
 "需要购买单曲或专辑" = "Purchase of the song or album required";
 "需要输入同步密码" = "Sync password required";
 "韩语" = "Coreano";
-"音乐云盘" = "Cloud Disk";
 "音乐库" = "Library";
 "音乐目录中有 %lld 个文件暂时不能解码，文件保留。下拉可重新扫描。" = "%lld archivos no se pudieron decodificar y se conservaron. Desliza abajo para escanear.";
 "音乐触感反馈" = "Háptica musical";
 "音乐触感模式" = "Modo háptico";
 "音源「%@」已被删除" = "The source “%@” was removed.";
-"音源优选" = "Best Source";
 "音源加载失败：%@" = "Couldn’t load the source: %@";
 "音源地址跳转异常，请更换音源" = "The source redirected incorrectly. Try another source.";
 "音源拒绝了下载请求，请重试" = "The source refused the download. Please retry.";
@@ -1094,5 +972,23 @@
 "验证码" = "Verification code";
 "验证码已发送" = "Code sent";
 "高解析" = "Hi-Res";
-"黑胶 VIP" = "VIP";
 "完成歌词对齐并生成人声与伴奏后可用" = "Disponible tras sincronizar las letras y generar las pistas vocal e instrumental.";
+
+"未能生成双轨，请查看歌词对齐日志" = "No se pudieron separar las pistas. Consulta los registros de alineación.";
+
+"歌曲操作" = "Acciones de canción";
+
+"使用模型" = "Usar modelos";
+
+"正在暂停生成音轨" = "Pausando separación";
+
+"继续生成音轨" = "Continuar separación";
+
+"烟紫" = "Morado ahumado";
+"浅翠绿" = "Verde jade";
+"雾蓝" = "Azul bruma";
+
+"主题颜色" = "Color del tema";
+"外观" = "Apariencia";
+"红色" = "Rojo";
+"豆沙粉" = "Rosa empolvado";

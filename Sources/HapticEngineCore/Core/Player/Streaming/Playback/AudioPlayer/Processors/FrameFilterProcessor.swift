@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 //
 //  Created by Dimitrios C on 19/05/2021.
 //  Copyright © 2021 Decimal. All rights reserved.

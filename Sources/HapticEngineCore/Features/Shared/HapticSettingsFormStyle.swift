@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import UIKit
 
@@ -122,10 +121,11 @@ private struct HapticSettingsSection: View {
 
 @available(iOS 18, *)
 private struct HapticSettingsLabelStyle: LabelStyle {
+    @Environment(\.appThemePalette) private var appThemePalette
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
             configuration.icon
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(appThemePalette.accent)
                 .frame(width: 24)
                 .hapticSettingsInk(.button)
             configuration.title
@@ -136,6 +136,7 @@ private struct HapticSettingsLabelStyle: LabelStyle {
 
 @available(iOS 18, *)
 private struct HapticSettingsToggleStyle: ToggleStyle {
+    @Environment(\.appThemePalette) private var appThemePalette
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .center, spacing: 12) {
             configuration.label
@@ -143,7 +144,7 @@ private struct HapticSettingsToggleStyle: ToggleStyle {
             Toggle("", isOn: configuration.$isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .tint(Theme.accent)
+                .tint(appThemePalette.accent)
                 .hapticSettingsInk(.button, phaseOffset:0.38)
         }
     }
@@ -178,4 +179,3 @@ private struct HapticSettingsNavigationStyle: ButtonStyle {
         .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
-#endif

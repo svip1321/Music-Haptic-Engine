@@ -4,9 +4,15 @@
 
 > 음악을 듣는 데 그치지 않고 느낄 수 있도록.
 >
-> 버전: 1.0.21（Build 21）｜배포자 표기: 粗糙的鹿包（Clumsy Fawn） 및 ChatGPT(AI 개발 및 문서 작성 협업)
+> 버전: 1.0.29（Build 29）｜배포자 표기: 粗糙的鹿包（Clumsy Fawn） 및 ChatGPT(AI 개발 및 문서 작성 협업)
 >
 > 이 프로젝트는 독립적인 로컬 음악 및 햅틱 기술 데모 앱(iOS 표시 이름: 触感引擎)이며, 상업용 음악, 가사, 앨범 아트 또는 모델 가중치를 포함하지 않습니다. 이 소스 코드 패키지는 다운로드, 검토 및 개발용입니다.
+
+
+**설정 → 디스플레이 및 언어 → 테마 색상**에서 스모키 퍼플(기본값 `#907DB6`), 빨간색(`#EC4949`), 제이드 그린, 미스트 블루, 더스티 로즈를 선택할 수 있습니다. 각 항목 앞에는 색상 견본이, 선택한 항목 오른쪽에는 체크 표시가 나타납니다. 라이트/다크 모드와 별도로 저장되며 테마 컨트롤과 저장 공간 색상 띠가 재생을 다시 시작하지 않고 갱신됩니다. 앨범 아트 유동 배경과 상태를 나타내는 색상은 독립적으로 유지됩니다.
+
+
+홈 화면 아이콘은 내장 Icon Composer 대체 아이콘을 통해 테마를 따르며 흰색 선과 유리 레이어를 유지합니다. 투명/색조 모드는 iOS가 제어합니다. 다음 곡과 이전 곡의 로컬 커버를 미리 준비하고 잠금 화면 메타데이터와 커버 또는 중립 플레이스홀더를 함께 게시합니다.
 
 ## 앱 스크린샷
 
@@ -41,13 +47,15 @@ Music Haptic Engine의 핵심은 음악 플랫폼의 통합이 아니라 **재�
 
 주의: 원본 음악 및 가사는 자신에게 사용 권한이 있는 파일이어야 합니다. 프로젝트는 테스트용 상업 음악을 배포하지 않으며, 개인적으로 구매한 음악을 소스 코드와 함께 공개하는 것도 권장하지 않습니다.
 
+**모델 압축 파일 다운로드:** 이번 버전은 최초 릴리스의 모델 파일을 그대로 사용합니다. 이미 다운로드했다면 다시 받을 필요가 없습니다. [v1.0.21 Release (모델 파일 다운로드)](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21)의 Assets에서 `HapticEngine-Models.zip`을 선택하고 2.1절의 SHA-256을 확인한 뒤 압축을 풀어 4절에 따라 가져오세요. 각 모델 가중치의 사용과 재배포에는 해당 라이선스가 적용됩니다.
+
 ### 2.1 다운로드 파일 SHA-256 무결성 검증
 
 아래 두 원본 다운로드 파일의 SHA-256을 개발용 컴퓨터에서 다시 계산하여 배포자가 제공한 지문과 일치함을 확인했습니다. 다운로드를 완료한 뒤 파일이 있는 디렉터리에서 다음 명령을 실행하고 64자리 16진수 출력값을 표의 값과 한 글자씩 비교하세요(대소문자는 무관합니다). 값이 다르면 설치, 압축 해제 또는 가져오기를 하지 말고 신뢰할 수 있는 배포자 경로에서 다시 받으세요. SHA-256은 신뢰할 수 있는 기준 지문과 바이트가 일치함을 검증하며 코드 서명, 작성자 인증 또는 모델 재배포 허락을 의미하지 않습니다. 재서명이나 재압축 시 해시가 달라집니다. 모델 압축 파일은 이 소스 패키지에 포함되지 않으며, 릴리스 파일의 제공은 배포자가 담당합니다. 압축을 푼 후 4절의 개별 모델 지문도 확인하세요.
 
 | 파일 | 정확한 바이트 수 | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.21.ipa | 22,105,429 | 6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db |
+| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 두 모델 압축 파일 이름은 내용이 완전히 같은 파일을 가리킵니다. ASCII 파일명 HapticEngine-Models.zip으로 다운로드한 경우 아래 명령의 원래 중국어 파일명을 이 이름으로 변경하세요. 두 파일의 SHA-256은 동일합니다. 이 검증은 파일 내용만 확인하기 위한 것이며, 릴리스 파일의 제공 여부는 Releases 페이지에 실제로 표시된 파일을 기준으로 합니다.
@@ -55,19 +63,19 @@ Music Haptic Engine의 핵심은 음악 플랫폼의 통합이 아니라 **재�
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.21.ipa" "触感引擎Models.zip"
+sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.21.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. 파일, 실행 경로 및 가져오기 규칙
@@ -243,14 +251,14 @@ Music Haptic Engine의 세 가지 독립적인 햅틱 표현:
 ## 7. 빌드 및 개발
 
 - macOS 및 Xcode를 사용합니다. 현재 릴리스는 Xcode의 iOS 27.3 SDK 환경에서 Release 구성으로 빌드되었습니다. 기기 호환성은 실제 배포 대상, 시스템 API 및 기능 사용 가능 여부를 기준으로 합니다.
-- ios/CodaIOS.xcworkspace를 열고 CodaIOS Scheme을 선택합니다. 이 이름은 현재 존재하는 프로젝트의 역사적 내부 이름이며 제품의 실행 식별자가 아닙니다.
+- ios/MusicHapticEngine.xcworkspace를 열고 MusicHapticEngine Scheme을 선택합니다.
 - 제품은 HapticEngine.app이며 Bundle ID는 Config/AppIdentity.xcconfig에서 정의합니다. 자신의 개발용 서명 및 기기를 선택할 수 있습니다. 다른 사람의 서명 자격 증명을 복사하지 마십시오.
-- 기존 빌드 매개변수 CODA_APP_NAME / CODA_BUNDLE_IDENTIFIER는 기존 내부 설정 키입니다. 앱의 실제 표시 이름은 触感引擎이며 개발용 Bundle ID에는 별도의 .dev를 사용할 수 있습니다. 소스 코드를 제출할 때 개인 계정 토큰, 개발팀의 비공개 자격 증명 또는 기기 정보를 포함하지 마십시오.
+- 빌드 설정 MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER는 표시 이름과 Bundle ID를 정의합니다. 표시 이름은 触感引擎이며 개발용에는 별도의 .dev를 사용할 수 있습니다. 개인 토큰, 비공개 자격 증명, 기기 정보를 커밋하지 마십시오.
 - 빌드 후 필요한 경우 서명 및 설치합니다. Release에서 생성된 서명되지 않은 IPA에는 Apple 서명 서비스 또는 App Store 배포 권한이 자동으로 부여되지 않습니다.
 - 모델 및 곡은 Package 또는 IPA의 빌드 리소스가 아닙니다. 사용자가 3, 4절에 따라 직접 가져와야 합니다.
 - 코드 테스트 및 로직 회귀 테스트는 Tests와 버전별 변경 기록/회귀 파일에 있습니다. 1.0.21에는 연동 애니메이션, 가시성 및 빠른 전환 곡선 테스트가 추가되었습니다. 실제 기기 성능과 실제 모델 출력은 여전히 별도로 검증해야 합니다.
 
-이번 제공물은 독립적인 정리된 소스 검토용 사본(원본 IPA의 재배포가 아님)입니다. 하드코딩된 서명 팀 및 원격 서명 인증 정보, 과거 실제 계정/네트워크 테스트, 자동 업로드·공개 워크플로, 권리가 검증되지 않은 이전 플랫폼 아트워크를 제외했으며 빌드 가능한 소스와 모델 인터페이스, 필수 의존성은 유지했습니다. 이전 원격 서명 서비스는 기본적으로 비활성화되어 있으며, 개발자가 로컬 환경 변수에서 신뢰할 수 있는 HTTPS 서비스를 명시적으로 설정해야 합니다. [소스 검토 기록](SOURCE-REVIEW.md)을 참조하세요.
+이 버전은 독립적으로 빌드 가능한 정리된 소스입니다. 이전 플랫폼 계정, 로그인, 즐겨찾기, 앨범 관리, 온라인 재생, 원격 서명 모듈은 단순히 숨기는 대신 삭제했습니다. 세 가지 주요 페이지, 로컬 파일 가져오기 및 재생, 익명 가사·앨범 아트 검색, 모델 처리, 전체 화면 가사와 유동적인 배경은 유지했습니다. 모델 가중치는 별도로 가져와야 합니다. [소스 검토 기록](SOURCE-REVIEW.md)을 참조하세요.
 
 ## 8. 독창적 기술 및 저작권 안내
 
@@ -283,3 +291,35 @@ Kim Vocal 2, UVR 9482, SOFA 가중치, 발음 사전 및 기타 제3자 모델�
 ---
 
 개발자 홈페이지: https://github.com/svip1321
+
+## 10. 업스트림 프로젝트, 기술 출처 및 라이선스
+
+아래 프로젝트는 재생, UI, 가사 및 모델 처리의 기반 또는 참고 자료입니다. 원저작자 고지와 라이선스를 유지하고 새로운 햅틱, 모델 연동, 인터랙션 애니메이션을 계승·수정 부분과 구분합니다. 모델 코드의 라이선스는 가중치 재배포 허가와 별개입니다.
+
+**UI 기여 범위:** 새로 설계한 홈, 설정, 약관 화면, 테마 및 연동 동작은 본 프로젝트의 추가 구현입니다. 전체 화면 가사·재생 상세는 상류의 가사 렌더링, 재생 구조와 전환을 수정해 사용합니다. 미니 플레이어 등 유지된 컨트롤에도 상류 구현 또는 참고가 있으므로 실제 출처와 라이선스를 표시하되 새로 설계한 화면을 상류의 원본으로 간주하지 않습니다.
+
+| 프로젝트 | 용도 / 관계 | 라이선스 또는 확인 상태 |
+| --- | --- | --- |
+| [Coda](https://github.com/Wow-CaiCai/Coda) | 상속한 재생 코드 및 유지한 재생 컨트롤(파생) | AGPL-3.0-or-later |
+| [Kumone](https://github.com/missuo/kumone) | 파생 기반의 업스트림 | LGPL-3.0 |
+| [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | iOS 재생(통합) | MIT |
+| [MeloX](https://github.com/youshen2/MeloX) | 전체 화면 가사·재생 상세 렌더링 및 전환(수정), 유지한 컨트롤 참고 | GPL-3.0-only |
+| [BetterLyrics](https://github.com/jayfunc/BetterLyrics) | 유동 배경(참고) | 업스트림 고지 참조 |
+| [Lyricify Lyrics Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | 가사 검색·디코딩(통합/참고) | Apache-2.0 |
+| [Beans-Music](https://github.com/XIaodou0416/Beans-Music) | 익명 가사·이미지 메타데이터(수정) | MIT |
+| [Lucide](https://github.com/lucide-icons/lucide) | 아이콘(참고/수정) | ISC |
+| [Kim Vocal 2](https://github.com/KimberleyJensen/kmdx-net_music-source-separation) | 보컬·반주 분리 | 정확한 가중치 재배포 허가 미확인 |
+| [Ultimate Vocal Remover (UVR)](https://github.com/Anjok07/ultimatevocalremovergui) | 분리 모델 참고 | MIT (GUI); 정확한 가중치 재배포 허가 미확인 |
+| [SOFA](https://github.com/qiuqiao/SOFA) | 음소 정렬 | 정확한 가중치 재배포 허가 미확인 |
+| [ONNX Runtime 1.22.0](https://github.com/microsoft/onnxruntime) | 로컬 추론 | MIT |
+| [Apple Core Haptics](https://developer.apple.com/documentation/corehaptics) | 시스템 햅틱 프레임워크 | Apple SDK |
+
+역사적 출처와 전체 고지는 [제3자 고지 목록](ThirdPartyNotices/README.md), 네 언어 모델의 자세한 검토는 [가중치 라이선스 검토](ThirdPartyNotices/MODEL-LICENSE-REVIEW.md)를 참조하십시오. 과거 기록은 현재 앱의 기능 목록이 아닙니다.
+
+### 모든 오픈 소스 기여자에게
+
+아낌없이 공유한 코드 한 줄이 누군가의 새로운 꿈의 시작이 될 수 있습니다. Music Haptic Engine이 오늘에 이르기까지, 한 번도 만나지 못했어도 자신의 지혜와 열정을 세상과 나누어 주는 사람들이 있었습니다.
+
+모든 업스트림 프로젝트와 유지관리자, 기여자 여러분께 진심으로 감사드립니다. 여러분이 쌓아 올린 토대 위에서 우리는 음악에 대한 사랑을 손끝으로 느낄 수 있는 온기로 바꿀 수 있었습니다.
+
+이 오픈 소스 정신이 계속 전해져 음악이 들리는 것을 넘어 느껴질 수 있기를 바랍니다.

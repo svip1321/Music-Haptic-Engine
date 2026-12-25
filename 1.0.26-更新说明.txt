@@ -1,0 +1,20 @@
+Music Haptic Engine 1.0.26 (Build 26) — 本地测试候选 / Local candidate
+2026-12-25
+
+中文
+1. 实际删除旧登录、账号、收藏、专辑管理、在线播放、平台远程签名等无关模块与资源，不是隐藏入口。
+2. 保留主页、协议、设置、本地播放、全屏歌词及原流体背景、原触感与模型处理、歌词封面匹配。
+3. 累计包含分轨诊断、多声道模型专用立体声转换（原始播放不变）、歌曲操作/模型菜单、暂停继续修复、独立演唱能力。
+4. 生产源码 147,551 → 55,582 行（减少 62.33%）；IPA 21,726,490 → 17,408,717 字节（减少 19.87%）。
+5. Xcode Release 构建成功，独立模拟器 5 项逻辑回归通过；真机帧率/模型输出待验收。
+6. 六语文档、第三方许可与感谢、模型指纹保留；不包含模型权重或用户歌曲。
+
+English
+1. Removed legacy account, sign-in, favorites, album management, online playback and remote-signing modules and unused resources.
+2. Retained three main pages, local playback, full-screen lyrics and the fluid background, haptics, model processing, anonymous lyrics and cover matching.
+3. Includes cumulative diagnostics, multichannel model-only downmix, flat song/model actions, separation pause/resume and independent singing readiness.
+4. Production source: 147,551 → 55,582 lines (62.33% reduction); IPA: 21,726,490 → 17,408,717 bytes (19.87% reduction).
+5. Unsigned Xcode Release build and five simulator logic regressions passed; physical-device performance and inference still require validation.
+6. Six-language documentation, attribution, licenses and model fingerprints retained. Model weights and user songs excluded.
+
+SHA-256: e5cacc6a1af8abcaa536683dd485a4944451ad3c5bdd15943497eed9fd29fc32

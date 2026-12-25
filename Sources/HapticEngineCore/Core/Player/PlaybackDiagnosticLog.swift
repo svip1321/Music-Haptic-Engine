@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 /// Test-only bounded in-memory diagnostics. No raw inputs, URLs or credentials.
@@ -33,4 +32,3 @@ final class PlaybackDiagnosticLog: @unchecked Sendable {
         return (["Music 测试版播放诊断 · build \(build)", "本次运行的脱敏阶段和数字状态。无账号、凭据、歌曲名或链接。", ""] + (rows.isEmpty ? ["尚无播放事件：先点歌复现，再回来导出。"] : rows)).joined(separator: "\n") + "\n"
     }
 }
-#endif

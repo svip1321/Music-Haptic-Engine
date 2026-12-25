@@ -2,12 +2,8 @@ import Combine
 import SwiftUI
 
 extension Notification.Name {
-    static let showDownloadedMusic = Notification.Name("Coda.showDownloadedMusic")
-    static let showSettings = Notification.Name("Coda.showSettings")
-}
-
-private struct OpenLoginKey: EnvironmentKey {
-    static let defaultValue: () -> Void = {}
+    static let showDownloadedMusic = Notification.Name("HapticEngine.showLocalMusic")
+    static let showSettings = Notification.Name("HapticEngine.showSettings")
 }
 
 private struct PopDestinationKey: EnvironmentKey {
@@ -24,11 +20,6 @@ extension EnvironmentValues {
         set { self[PopDestinationKey.self] = newValue }
     }
 
-    var openLogin: () -> Void {
-        get { self[OpenLoginKey.self] }
-        set { self[OpenLoginKey.self] = newValue }
-    }
-
     var openDestination: (Destination) -> Void {
         get { self[OpenDestinationKey.self] }
         set { self[OpenDestinationKey.self] = newValue }
@@ -42,11 +33,6 @@ struct PlayerChromeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            #if os(macOS)
-            .overlay(alignment: .bottomTrailing) {
-                if !compactWindowLayout { MainColumnPlayerBar(geometry: geometry) }
-            }
-            #endif
             .overlay(alignment: .trailing) {
                 rightPanel
             }
@@ -72,74 +58,15 @@ struct PlayerChromeModifier: ViewModifier {
     }
 }
 
-#if os(macOS)
-private struct MainColumnPlayerBar: View {
-    @ObservedObject var geometry: MainColumnGeometry
-
-    var body: some View {
-        if geometry.layout.width > 0 {
-            PlayerBar().frame(width: geometry.layout.width)
-        }
-    }
-}
-
-#endif
 
 enum SidebarItem: Hashable {
-    case downloaded
-    case home
-    case fm
-    case search
-    case account
-    case settings
-    case likedSongs
-    case daily
-    case recents
-    case collections
-    case cloud
-    case playlist(Int)
+    case home, settings
 }
 
 enum Destination: Hashable {
-    case sidebar(SidebarItem)
-    case downloaded, downloadTasks
+    case localMusic
     case openSourceLicenses
-    #if os(iOS)
     case hapticSettings(HapticSettingsRoute)
-    #endif
-    #if os(macOS)
-    case shortcuts
-    #endif
-    case playlist(Int)
-    case radarPlaylist(Int)
-    case album(Int)
-    case artist(Int)
-    case artistSection(Int, ArtistSection)
-    case daily
-    case toplists
-    case providerToplists(MusicProvider)
-    case newAlbums
-    case recommendedArtists
-    case recents
-    case playRanking
-    case collections
-    case librarySection(LibrarySection)
-    case cloud
-    case search(String)
-    case searchKind(SearchKindRoute)
-    case qqBrowse(QQMusicBrowseKind)
-    case exploreCategory(String)
-    case aggregate(AggregatePage)
-    case platformPlaylists(MusicProvider)
-}
-
-extension Destination {
-    /// Only an explicit sidebar route replaces the selected root. Page links
-    /// keep their own history, even when the sidebar has an equivalent entry.
-    var sidebarRoot: SidebarItem? {
-        guard case .sidebar(let item) = self else { return nil }
-        return item
-    }
 }
 
 extension Array where Element == Destination {
@@ -152,21 +79,16 @@ extension Array where Element == Destination {
 /// Registers all shared navigation destinations on a stack.
 struct DestinationsModifier: ViewModifier {
     @Environment(\.compactWindowLayout) private var compactWindowLayout
-    @EnvironmentObject private var account: AccountStore
-    #if os(iOS)
     @Environment(\.sceneScrollPage) private var scrollPage
     @Environment(\.mainColumnGeometry) private var mainColumnGeometry
     @Environment(\.iPadChrome) private var iPadChrome
-    #endif
 
     func body(content: Content) -> some View {
         content.navigationDestination(for: Destination.self) { destination in
-            ReplaceableDestination(destination: destination) { shown in
-                sizedDestinationView(for: shown)
-                    #if os(iOS)
+            Group {
+                sizedDestinationView(for: destination)
                     .environment(\.sceneScrollPage, .init(section: scrollPage?.section ?? .home,
-                                                        path: [shown]))
-                    #endif
+                                                        path: [destination]))
             }
             .id(destination)
             .environment(\.pushedDestination, destination)
@@ -181,7 +103,6 @@ struct DestinationsModifier: ViewModifier {
             destinationView(for: destination)
                 .navigationBarBackButtonHidden(false)
         } else {
-        #if os(iOS)
         if let mainColumnGeometry, iPadChrome == .legacy {
             destinationView(for: destination)
                 .iPadDestinationBackButton()
@@ -197,27 +118,16 @@ struct DestinationsModifier: ViewModifier {
             destinationView(for: destination)
                 .iPadDestinationBackButton()
         }
-        #else
-        destinationView(for: destination)
-            .navigationBarBackButtonHidden(true)
-            .safeAreaInset(edge: .top, alignment: .leading, spacing: 12) {
-                DesktopDestinationBackButton()
-                    .padding(.leading, 20)
-            }
-            .desktopContentClearance()
-        #endif
         }
     }
 
     @ViewBuilder
     private func destinationView(for destination: Destination) -> some View {
         switch destination {
-        case .downloaded:
+        case .localMusic:
             MusicHapticPreviewLocalMusicPage()
-        #if os(iOS)
         case .hapticSettings(let route):
             route.page
-        #endif
         default:
             EmptyView()
         }
@@ -226,34 +136,20 @@ struct DestinationsModifier: ViewModifier {
 
 extension View {
     func desktopContentClearance() -> some View {
-        #if os(macOS)
-        modifier(DesktopContentClearance())
-        #else
         self
-        #endif
     }
 
     /// Legacy iPad's canvas owns the shared top edge beside the sidebar.
     func pageHeaderTopPadding(_ defaultPadding: CGFloat) -> some View {
-        #if os(iOS)
         modifier(PageHeaderTopPadding(defaultPadding: defaultPadding))
-        #else
-        // Desktop's shared column owns the first content edge.
-        self
-        #endif
     }
 
     func legacyIPadContentClearance(geometry: MainColumnGeometry) -> some View {
-        #if os(iOS)
         modifier(LegacyIPadContentClearance(geometry: geometry))
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder
     fileprivate func iPadDestinationBackButton() -> some View {
-        #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
             safeAreaInset(edge: .top, alignment: .leading, spacing: 12) {
                 IPadDestinationBackButton()
@@ -262,9 +158,6 @@ extension View {
         } else {
             self
         }
-        #else
-        self
-        #endif
     }
 
     func playerChrome(geometry: MainColumnGeometry) -> some View {
@@ -276,17 +169,11 @@ extension View {
     /// the translucent dock can blur the content passing behind it.
     @ViewBuilder
     func playerContentInset() -> some View {
-        #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
             modifier(IPadPlayerContentInset())
         } else {
             self
         }
-        #else
-        // The macOS floating bar and legacy iPhone chrome use explicit trailing
-        // PlayerClearanceSpacer content instead.
-        self
-        #endif
     }
 
     func appDestinations() -> some View {
@@ -295,7 +182,6 @@ extension View {
     }
 }
 
-#if os(iOS)
 private struct PageHeaderTopPadding: ViewModifier {
     var phoneLayout = PhonePageLayout()
     let defaultPadding: CGFloat
@@ -353,6 +239,7 @@ private struct LegacyIPadContentClearance: ViewModifier {
 
 /// A compact floating control shares the sidebar and player surface on pushed pages.
 private struct IPadDestinationBackButton: View {
+    @Environment(\.appThemePalette) private var appThemePalette
     @Environment(\.dismiss) private var dismiss
     @Environment(\.popDestination) private var popDestination
 
@@ -367,14 +254,13 @@ private struct IPadDestinationBackButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .foregroundStyle(Theme.accent)
+        .foregroundStyle(appThemePalette.accent)
         .modifier(IPadFloatingSurface())
         .accessibilityLabel("返回")
         .accessibilityIdentifier("iPad.destination.back")
     }
 }
 
-#endif
 
 /// The two playback facts page chrome depends on. Observing PlayerService
 /// itself would rebuild every page's spacer and toolbar on each progress tick.
@@ -412,7 +298,6 @@ struct PlayerClearanceSpacer: View {
         if compactWindowLayout {
             Color.clear.frame(height: Theme.Layout.scrollBreathingMargin)
         } else {
-        #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
             Color.clear.frame(height: Theme.Layout.scrollBreathingMargin)
         } else if #available(iOS 26.0, *) {
@@ -428,72 +313,7 @@ struct PlayerClearanceSpacer: View {
                     : Theme.Layout.FloatingChrome.tabBarClearance
             )
         }
-        #else
-        Color.clear.frame(
-            height: Theme.Layout.playerChromeClearance + Theme.Layout.scrollBreathingMargin
-        )
-        #endif
         }
     }
 }
 
-#if os(macOS)
-enum DesktopChromeLayout {
-    // Wide content extends under the transparent titlebar. Reserve its native
-    // window-button row plus the floating surfaces' usual outer margin so the
-    // sidebar and page begin together below the traffic lights.
-    static let topInset: CGFloat = 30 + SidebarLayout.outerInset
-}
-
-private struct DesktopContentClearance: ViewModifier {
-    @Environment(\.compactWindowLayout) private var compactWindowLayout
-    @Environment(\.mainColumnGeometry) private var geometry
-
-    func body(content: Content) -> some View {
-        if compactWindowLayout {
-            content
-        } else if let geometry {
-            DesktopColumnContent(geometry: geometry) { content }
-        } else {
-            content
-        }
-    }
-}
-
-private struct DesktopColumnContent<Content: View>: View {
-    @ObservedObject var geometry: MainColumnGeometry
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .environment(\.musicLibraryContentWidth, geometry.layout.width)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .padding(.leading, geometry.layout.leadingInset)
-            .padding(.top, DesktopChromeLayout.topInset)
-    }
-}
-
-struct DesktopFloatingSurface: ViewModifier {
-    func body(content: Content) -> some View {
-        content.modifier(FloatingGlassSurface(
-            shape: RoundedRectangle(cornerRadius: 26, style: .continuous)))
-    }
-}
-
-private struct DesktopDestinationBackButton: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "chevron.backward")
-                .font(.body.weight(.semibold))
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .foregroundStyle(Theme.accent)
-        .modifier(DesktopFloatingSurface())
-        .accessibilityLabel("返回")
-    }
-}
-#endif

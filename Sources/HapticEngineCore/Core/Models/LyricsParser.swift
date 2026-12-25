@@ -65,7 +65,7 @@ struct ParsedLyrics: Hashable {
 
     var synchronizedLines: [TimedLyricLine] {
         timeline ?? lines.map { line in
-            TimedLyricLine(id: "coda:\(line.id)", time: line.time,
+            TimedLyricLine(id: "mhe:\(line.id)", time: line.time,
                 timingKind: line.words == nil ? .lineSynchronized : .precise,
                 text: line.text, syllables: (line.words ?? []).map {
                     LyricSyllable(text: $0.text, startTime: $0.start, endTime: $0.end, uniformLinear: $0.uniformLinear)
@@ -85,7 +85,7 @@ struct ParsedLyrics: Hashable {
 }
 
 // The timed lyric parser handles parsing and annotation alignment.
-// This adapter only retains Coda's API response and Japanese-reading models.
+// This adapter retains the inherited API response and Japanese-reading models.
 enum LyricsParser {
     static func parseLRC(_ source: String) -> [(time: TimeInterval, text: String)] {
         TimedLyricParser.parseLRC(source).map { ($0.time, $0.text) }

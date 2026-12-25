@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 //
 //  Created by Dimitrios Chatzieleftheriou on 22/05/2020.
 //  Copyright © 2020 Decimal. All rights reserved.
@@ -99,9 +99,7 @@ final class NetworkDataStream {
         underlyingQueue.async { [weak self] in
             guard let self = self else { return }
             guard let streamCallback = self.streamCallback else { return }
-            #if os(iOS)
             if let response { PlaybackDiagnosticLog.shared.add(.audioHTTP, response.statusCode) }
-            #endif
             streamCallback(.response(response))
         }
     }
@@ -120,12 +118,10 @@ final class NetworkDataStream {
             guard let self = self else { return }
             guard let stream = self.streamCallback else { return }
             if let error = error {
-                #if os(iOS)
                 let failure = error as NSError
                 if failure.domain == NSURLErrorDomain {
                     PlaybackDiagnosticLog.shared.add(.transportURLError, failure.code)
                 }
-                #endif
                 stream(.stream(.failure(error)))
             } else {
                 let completion = Completion(response: response, error: error)

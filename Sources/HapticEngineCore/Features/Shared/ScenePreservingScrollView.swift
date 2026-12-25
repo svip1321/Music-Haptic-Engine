@@ -8,10 +8,6 @@ struct ScenePreservingScrollView<Content: View>: View {
     var isPrimaryContent = true
     @ViewBuilder var content: () -> Content
     @Environment(\.compactWindowLayout) private var compactWindowLayout
-    #if os(macOS)
-    @Environment(\.mainColumnGeometry) private var mainColumnGeometry
-    #endif
-    #if os(iOS)
     @StateObject private var position: SceneScrollPosition
     @Environment(\.sceneScrollStore) private var scrollStore
     @Environment(\.sceneScrollPage) private var scrollPage
@@ -42,7 +38,6 @@ struct ScenePreservingScrollView<Content: View>: View {
         if #available(iOS 17.0, *) { return 0 }
         return 44
     }
-    #endif
 
     init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, isPrimaryContent: Bool = true,
          file: StaticString = #fileID, line: UInt = #line,
@@ -51,49 +46,24 @@ struct ScenePreservingScrollView<Content: View>: View {
         self.showsIndicators = showsIndicators
         self.isPrimaryContent = isPrimaryContent
         self.content = content
-        #if os(iOS)
         _position = StateObject(wrappedValue: SceneScrollPosition(label: "\(file):\(line)", vertical: axes == .vertical))
-        #endif
     }
 
     var body: some View {
         ScrollView(axes, showsIndicators: showsIndicators) {
             content()
-                #if os(iOS)
                 .background(SceneScrollProbe(position: position,
                     store: axes.contains(.vertical) ? scrollStore : nil, page: scrollPage,
                     isPrimaryContent: isPrimaryContent && axes == .vertical,
                     allowsChromeOverflow: allowsChromeOverflow))
                 .padding(.vertical, fingerTouchClearance)
-                #endif
         }
-        #if os(iOS)
         .padding(.vertical, -fingerTouchClearance)
         .modifier(IPadScrollOverflow(enabled: allowsChromeOverflow))
-        #elseif os(macOS)
-        .modifier(DesktopScrollOverflow(enabled: mainColumnGeometry != nil && !compactWindowLayout))
-        #endif
     }
 }
 
-#if os(macOS)
-/// Both shelves and their enclosing vertical viewport must allow overflow;
-/// MainWindow clips the resulting canvas at the actual window edges.
-private struct DesktopScrollOverflow: ViewModifier {
-    let enabled: Bool
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if enabled {
-            content.scrollClipDisabled()
-        } else {
-            content
-        }
-    }
-}
-#endif
-
-#if os(iOS)
 private struct IPadScrollOverflow: ViewModifier {
     let enabled: Bool
 
@@ -106,7 +76,6 @@ private struct IPadScrollOverflow: ViewModifier {
         }
     }
 }
-#endif
 
 extension View {
     /// Draws this view above a following horizontal `ScenePreservingScrollView`
@@ -124,16 +93,11 @@ extension View {
 extension View {
     @ViewBuilder
     func nativeTabBarScrolling() -> some View {
-        #if os(iOS)
         background(SceneScrollProbe(position: nil, store: nil, page: nil,
                                     isPrimaryContent: true, searchesDescendants: true))
-        #else
-        self
-        #endif
     }
 }
 
-#if os(iOS)
 /// Owned above NavigationSplitView. iPadOS 16 can replace the entire detail
 /// subtree during app-switcher adaptation, including its SwiftUI StateObjects.
 final class SceneScrollPositionStore: ObservableObject {
@@ -414,6 +378,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
     private var startsAtTop = false
     private var suspended = false
     private var replacedWhileSuspended=false
+    private var actuallyBackgrounded=false
     private var restoring = false
     private var applying = false
     private var restoreScheduled = false
@@ -427,6 +392,8 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
         // UIApplication resigns before the scene's snapshot layout starts.
         NotificationCenter.default.addObserver(self, selector: #selector(suspend),
                                                name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(markBackgrounded),
+                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resume),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
     }
@@ -479,17 +446,22 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
         // it here, when UIKit may already have performed a snapshot layout.
         suspended = true
         replacedWhileSuspended=false
+        actuallyBackgrounded=false
         restoring = false
     }
+
+    @objc private func markBackgrounded() { actuallyBackgrounded=true }
 
     @objc private func resume() {
         guard suspended else { return }
         suspended = false
         let replaced=replacedWhileSuspended
+        let backgrounded=actuallyBackgrounded
         replacedWhileSuspended=false
+        actuallyBackgrounded=false
         guard let scroll=scrollView else{return}
         let target=targetOffset(in:scroll)
-        if !replaced && !Self.positionDiffers(scroll.contentOffset,target) {
+        if !replaced && (!backgrounded || !Self.positionDiffers(scroll.contentOffset,target)) {
             // A transient system shade leaves the same live scroll view in
             // place. No layoutIfNeeded or offset write is warranted.
             leadingInset=scroll.adjustedContentInset.left
@@ -599,4 +571,3 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
     }
 }
 
-#endif

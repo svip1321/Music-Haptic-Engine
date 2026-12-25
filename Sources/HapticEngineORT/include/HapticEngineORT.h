@@ -1,5 +1,5 @@
-#ifndef CODA_ORT_H
-#define CODA_ORT_H
+#ifndef MHE_ORT_H
+#define MHE_ORT_H
 #include <stddef.h>
 #include <stdint.h>
 typedef struct HapticEngineORTSession HapticEngineORTSession;

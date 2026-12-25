@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 //
 //  Created by Dimitrios Chatzieleftheriou on 16/06/2020.
 //  Copyright © 2020 Decimal. All rights reserved.
@@ -718,7 +718,6 @@ private func _converterCallback(
 // MARK: HardwareCodedClass method
 
 private func getHardwareCodecClassDescription(formatId: UInt32, classDesc: UnsafeMutablePointer<AudioClassDescription>) -> Bool {
-    #if os(iOS)
         var size: UInt32 = 0
         let formatIdSize = UInt32(MemoryLayout.size(ofValue: formatId))
         var id = formatId
@@ -735,7 +734,6 @@ private func getHardwareCodecClassDescription(formatId: UInt32, classDesc: Unsaf
             classDesc.pointee = item
             return true
         }
-    #endif
     return false
 }
 #endif

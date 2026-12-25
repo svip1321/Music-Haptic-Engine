@@ -42,7 +42,6 @@ struct LibraryShortcutMotion {
 }
 #endif
 
-#if os(iOS)
 import SwiftUI
 
 /// The same system-layer renderer is shared by portrait, landscape and
@@ -61,4 +60,3 @@ struct LibraryShortcutAnimatedGlyph: View {
         }
     }
 }
-#endif

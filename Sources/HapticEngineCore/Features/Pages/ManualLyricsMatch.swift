@@ -1,4 +1,3 @@
-#if os(iOS)
 import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -7,17 +6,12 @@ import UIKit
 struct ManualLyricsRequest: Identifiable {
     let id = UUID()
     let track: Track
-    let account: String?
 
-    @MainActor var stillBelongsToAccount: Bool {
-        guard let account else { return LocalMusicLibrary.isLocal(track) }
-        return AggregateMode.shared.userID(of: track.provider) == account
+    @MainActor var isLocalRecording: Bool {
+        LocalMusicLibrary.isLocal(track)
     }
 
     @MainActor func storageKey() async -> String? {
-        if let account {
-            return "cloud:\(track.provider.rawValue):\(account):\(track.id)"
-        }
         guard let file = LocalMusicLibrary.shared.fileURL(for: track) else { return nil }
         return await Task.detached(priority: .utility) {
             guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
@@ -45,12 +39,29 @@ extension Notification.Name {
 
 @MainActor
 enum ManualTrackArtwork {
-    static func saved(for track: Track, cloudAccount: String? = nil) async -> URL? {
-        let request = ManualLyricsRequest(track: track, account: cloudAccount)
-        guard request.stillBelongsToAccount, await ManualLyricsStore.shared.hasSavedMatches(),
+    private static var residentAddresses: [MusicAlignmentTrackKey:(Date,URL)] = [:]
+    static func cachedAddress(for track:Track) -> URL? {
+        let key=MusicAlignmentTrackKey(track)
+        guard let item=residentAddresses[key],Date().timeIntervalSince(item.0)<1800 else { return nil }
+        return LocalArtworkStorage.rebased(item.1.absoluteString)
+    }
+    static func invalidateCachedAddresses() { residentAddresses.removeAll() }
+
+    static func saved(for track: Track) async -> URL? {
+        let request = ManualLyricsRequest(track: track)
+        guard request.isLocalRecording, await ManualLyricsStore.shared.hasSavedMatches(),
               let key = await request.storageKey(), !Task.isCancelled,
-              request.stillBelongsToAccount else { return nil }
-        return await ManualLyricsStore.shared.artwork(key)
+              request.isLocalRecording else { return nil }
+        let address=await ManualLyricsStore.shared.artwork(key)
+        guard !Task.isCancelled else { return nil }
+        let identity=MusicAlignmentTrackKey(track)
+        if let address {
+            if residentAddresses.count>=128,let first=residentAddresses.min(by:{$0.value.0<$1.value.0})?.key {
+                residentAddresses[first]=nil
+            }
+            residentAddresses[identity]=(Date(),address)
+        } else { residentAddresses[identity]=nil }
+        return address
     }
 
     static func source(for candidate: LyricsCandidate, duration: TimeInterval) async -> URL? {
@@ -127,17 +138,17 @@ actor ManualLyricsStore {
     func artwork(_ key: String) -> URL? {
         if let data = try? Data(contentsOf: artworkLocation(key)),
            let scope = try? JSONDecoder().decode(String.self, from: data),
-           let url = CloudCoverStorage.existing(scope) { return url }
-        return record(key)?.artworkScope.flatMap(CloudCoverStorage.existing)
+           let url = LocalArtworkStorage.existing(scope) { return url }
+        return record(key)?.artworkScope.flatMap(LocalArtworkStorage.existing)
     }
 
     func saveArtwork(_ cover: Data, key: String) throws {
         guard !cover.isEmpty, cover.count <= 512 * 1024,
-              (try? CloudCoverStorage.load(cover)) != nil else { throw CocoaError(.fileReadCorruptFile) }
+              (try? LocalArtworkStorage.load(cover)) != nil else { throw CocoaError(.fileReadCorruptFile) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let digest = SHA256.hash(data: cover).map { String(format: "%02x", $0) }.joined()
         let scope = "manual-track-artwork:" + key + ":" + digest
-        _ = try CloudCoverStorage.write(cover, scope: scope)
+        _ = try LocalArtworkStorage.write(cover, scope: scope)
         try JSONEncoder().encode(scope).write(to: artworkLocation(key), options: .atomic)
         hasMatches = true
     }
@@ -148,10 +159,10 @@ actor ManualLyricsStore {
         var artworkScope = record(key)?.artworkScope
         var addedCover = false
         if let cover, !cover.isEmpty, cover.count <= 512 * 1024,
-           (try? CloudCoverStorage.load(cover)) != nil {
+           (try? LocalArtworkStorage.load(cover)) != nil {
             let digest = SHA256.hash(data: cover).map { String(format: "%02x", $0) }.joined()
             let candidate = "manual-track-artwork:" + key + ":" + digest
-            if (try? CloudCoverStorage.write(cover, scope: candidate)) != nil {
+            if (try? LocalArtworkStorage.write(cover, scope: candidate)) != nil {
                 artworkScope = candidate
                 addedCover = true
                 try? JSONEncoder().encode(candidate).write(to: artworkLocation(key), options: .atomic)
@@ -345,16 +356,16 @@ struct ManualLyricsMatchSheet: View {
     }
 
     private func save() {
-        guard let selected, candidates.indices.contains(selected), request.stillBelongsToAccount else {
-            notice = "歌曲或账号已经变更，请重新打开。"
+        guard let selected, candidates.indices.contains(selected), request.isLocalRecording else {
+            notice = "歌曲已经变更，请重新打开。"
             return
         }
         let result = candidates[selected]
         working = true
         task = Task {
-            guard let key = await request.storageKey(), request.stillBelongsToAccount else {
+            guard let key = await request.storageKey(), request.isLocalRecording else {
                 working = false
-                notice = "歌曲或账号已经变更，请重新打开。"
+                notice = "歌曲已经变更，请重新打开。"
                 return
             }
             guard !Task.isCancelled else { return }
@@ -364,7 +375,7 @@ struct ManualLyricsMatchSheet: View {
                 else { url = await ManualTrackArtwork.source(for: result, duration: request.track.duration) }
                 let cover: Data?
                 if let url { cover = await ManualTrackArtwork.jpeg(for: url) } else { cover = nil }
-                guard !Task.isCancelled, request.stillBelongsToAccount else {
+                guard !Task.isCancelled, request.isLocalRecording else {
                     working = false
                     return
                 }
@@ -375,7 +386,7 @@ struct ManualLyricsMatchSheet: View {
                         return
                     }
                     try await ManualLyricsStore.shared.saveArtwork(cover, key: key)
-                    NotificationCenter.default.post(name: .manualTrackArtworkChanged, object: nil)
+                    ManualTrackArtwork.invalidateCachedAddresses(); NotificationCenter.default.post(name: .manualTrackArtworkChanged, object: nil)
                     await PlayerService.shared.reloadManualLyrics(for: request)
                     ToastCenter.shared.show("封面已保存，歌词保持不变")
                     dismiss()
@@ -388,7 +399,7 @@ struct ManualLyricsMatchSheet: View {
                         LyricsSelection(source: result.source, response: result.response), key: key, manual: true)
                 }
                 guard !Task.isCancelled else { return }
-                if addedCover { NotificationCenter.default.post(name: .manualTrackArtworkChanged, object: nil) }
+                if addedCover { ManualTrackArtwork.invalidateCachedAddresses(); NotificationCenter.default.post(name: .manualTrackArtworkChanged, object: nil) }
                 await PlayerService.shared.reloadManualLyrics(for: request)
                 ToastCenter.shared.show(addedCover ? "歌词和封面已保存" : "歌词已保存，保留原封面")
                 dismiss()
@@ -417,4 +428,3 @@ struct LocalSongDirectoryBrowser: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
-#endif

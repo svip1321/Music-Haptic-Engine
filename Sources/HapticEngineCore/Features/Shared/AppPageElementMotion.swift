@@ -647,13 +647,9 @@ extension View {
     /// explicitly opts out, including any shared control inside its sheets.
     @ViewBuilder func appPageControlMotion(_ kind:AppPageElementKind = .button,
                                           allowed:Bool = true) -> some View {
-        #if os(iOS)
         if #available(iOS 17, *) {
             modifier(AppPageNewControlMotion(kind:kind,allowed:allowed))
         } else { self }
-        #else
-        self
-        #endif
     }
 
     /// Only leaf content receives this modifier. No parent ScrollView, shelf,
@@ -664,71 +660,47 @@ extension View {
                                                 thirdText: Bool = false,
                                                 roundedPanel: Bool = false,
                                                 phaseOffset: Double = 0) -> some View {
-        #if os(iOS)
         if #available(iOS 17, *) {
             modifier(AppPageElementMotion(kind: kind, allowed: allowed, pairedText: pairedText, secondText:secondText, thirdText: thirdText, roundedPanel: roundedPanel, phaseOffset:phaseOffset))
         } else { self }
-        #else
-        self
-        #endif
     }
 
     /// Consume the existing page cue without adding an affine transform.
     @ViewBuilder func appPageLinkedNativeCue(_ action:@escaping (AppPageElementCue,Double)->Void) -> some View {
-        #if os(iOS)
         if #available(iOS 17,*) {modifier(AppPageLinkedNativeCue(action:action))}
         else {self}
-        #else
-        self
-        #endif
     }
 
     /// Only the individual title and metadata line move. The parent text
     /// pair is one admitted event, one layout probe, and one transaction.
     @ViewBuilder func appPageTextPairLine(_ line: Int) -> some View {
-        #if os(iOS)
         if #available(iOS 17, *) { modifier(AppPageTextPairLineMotion(line: line)) }
         else { self }
-        #else
-        self
-        #endif
     }
 
     /// A pure static leaf within the original pair, e.g. song title or
     /// second-line caption. Keep live badges and buttons outside this layer.
     @ViewBuilder func appPageNativePairLine(_ line:Int,key:String,leading:Bool=true) -> some View {
-        #if os(iOS)
         if #available(iOS 18,*),UIDevice.current.userInterfaceIdiom == .phone {
             AppPageStaticInk(ink:self,identity:key,line:line,leading:leading,rotates:false)
         } else if #available(iOS 17,*) { appPageTextPairLine(line) }
         else { self }
-        #else
-        self
-        #endif
     }
 
     /// Static leaf on an existing unconditional page-motion path.
     @ViewBuilder func appPageNativeElementMotion(_ key:String,kind:AppPageElementKind,allowed:Bool=true) -> some View {
-        #if os(iOS)
         if #available(iOS 18,*),UIDevice.current.userInterfaceIdiom == .phone,allowed {
             AppPageStaticInk(ink:self,identity:key,line:0,leading:kind == .rowText || kind == .row || kind == .section,rotates:kind == .rowArtwork)
                 .appPageElementMotion(kind,pairedText:true,secondText:false)
         } else { appPageElementMotion(kind,allowed:allowed) }
-        #else
-        self
-        #endif
     }
 
     /// Fixed labels/symbols on existing buttons. The live glass and menu
     /// are deliberately not rendered into an image.
     @ViewBuilder func appPageNativeControlMotion(_ key:String,kind:AppPageElementKind = .button,allowed:Bool=true) -> some View {
-        #if os(iOS)
         if #available(iOS 18,*),UIDevice.current.userInterfaceIdiom == .phone {
             modifier(AppPageNativeControlGate(ink:self,identity:key,kind:kind,allowed:allowed))
         } else { appPageControlMotion(kind,allowed:allowed) }
-        #else
-        self
-        #endif
     }
 
     /// The original Text supplies exact layout. On iPhone, cache only its
@@ -736,61 +708,40 @@ extension View {
     /// for a new per-frame geometry value for every caption.
     @ViewBuilder func appPageWrappedCardTitle(_ title:String,style:AppPageCardInkStyle,
                                                reservesTitleSpace:Bool=false) -> some View {
-        #if os(iOS)
         if #available(iOS 18, *),UIDevice.current.userInterfaceIdiom == .phone {
             modifier(AppPageNativeCardInkModifier(title:title,style:style,lines:2,reserves:reservesTitleSpace))
         } else if #available(iOS 17, *) { appPageTextPairLine(0) }
         else { self }
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder func appPageCardArtistName(_ title:String,style:AppPageCardInkStyle) -> some View {
-        #if os(iOS)
         if #available(iOS 18, *),UIDevice.current.userInterfaceIdiom == .phone {
             modifier(AppPageNativeCardInkModifier(title:title,style:style,lines:1,reserves:false,primaryLine:true))
                 .appPageElementMotion(.detail,pairedText:true,secondText:false)
         } else { appPageElementMotion(.detail) }
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder func appPageCardSubtitle(_ title:String,style:AppPageCardInkStyle) -> some View {
-        #if os(iOS)
         if #available(iOS 18, *),UIDevice.current.userInterfaceIdiom == .phone {
             modifier(AppPageNativeCardInkModifier(title:title,style:style,lines:1,reserves:false))
         } else if #available(iOS 17, *) { appPageTextPairLine(2) }
         else { self }
-        #else
-        self
-        #endif
     }
 
     @available(iOS 18, *)
     @ViewBuilder func appPageCompositedDetailTitle(_ title:String,centered:Bool,
                                                    run:AppPageRenderRun?,enabled:Bool,captionStyle:AppPageCardInkStyle?=nil) -> some View {
-        #if os(iOS)
         modifier(AppPageNativeCardInkModifier(title:title,style:captionStyle ?? (centered ? .detailCentered:.detailLeading),
                                                lines:captionStyle == nil ? 2:1,reserves:false,splitLines:false))
             .environment(\.appPageTextPairContext,.init(first:run,second:nil,third:nil,enabled:enabled))
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder func appPageDestinationMotion(forceLocal: Bool = false) -> some View {
-        #if os(iOS)
         if #available(iOS 17, *) { modifier(AppPageDestinationMotion(forceLocal: forceLocal)) }
         else { self }
-        #else
-        self
-        #endif
     }
 }
 
-#if os(iOS)
 import UIKit
 
 extension AppPageElementCue {
@@ -1803,4 +1754,3 @@ private struct AppPageElementMotion: ViewModifier {
         }
     }
 }
-#endif

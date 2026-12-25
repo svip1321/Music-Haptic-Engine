@@ -118,7 +118,6 @@ enum NativeRowBadgeGeometry {
 }
 #endif
 
-#if os(iOS)
 import UIKit
 import SwiftUI
 
@@ -163,7 +162,7 @@ struct LibraryNativeShortcutGlyph: UIViewRepresentable {
     func makeUIView(context:Context)->LibraryNativeShortcutHost { .init(kind:kind,weight:strokeWeight) }
     func updateUIView(_ view:LibraryNativeShortcutHost,context:Context) {
         view.update(pulse:pulse,color: UIColor.label.resolvedColor(with:UITraitCollection(userInterfaceStyle:scheme == .dark ? .dark:.light)),
-                    active:!reduceMotion && scenePhase == .active,synchronized:synchronized)
+                    active:!reduceMotion && scenePhase != .background,synchronized:synchronized)
     }
     static func dismantleUIView(_ view:LibraryNativeShortcutHost,coordinator:()) { view.stop() }
 }
@@ -271,13 +270,14 @@ final class LibraryNativeShortcutHost:UIView {
 }
 
 struct LibraryNativeGearGlyph: UIViewRepresentable {
+    @Environment(\.appThemePalette) private var appThemePalette
     let pulse:Date?
     var synchronized=false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     func makeUIView(context:Context)->LibraryNativeGearHost { .init() }
     func updateUIView(_ view:LibraryNativeGearHost,context:Context) {
-        view.update(pulse:pulse,color:UIColor(Theme.accent),active:!reduceMotion && scenePhase == .active,synchronized:synchronized)
+        view.update(pulse:pulse,color:UIColor(appThemePalette.accent),active:!reduceMotion && scenePhase != .background,synchronized:synchronized)
     }
     static func dismantleUIView(_ view:LibraryNativeGearHost,coordinator:()) { view.stop() }
 }
@@ -547,4 +547,3 @@ final class NativeAlignmentProgressHost:UIView {
         CATransaction.commit()
     }
 }
-#endif

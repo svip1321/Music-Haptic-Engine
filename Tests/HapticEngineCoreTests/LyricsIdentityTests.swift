@@ -139,16 +139,6 @@ import Testing
                                              album: nil, duration: 218, track: river) != nil)
     }
 
-    @Test func aliasesLoadOnlyForNeteaseCatalogTracksAndOnce() async throws {
-        let river = try track("River Flows in You", artist: "Yiruma", artistID: 990_002, seconds: 218)
-        let calls = Counter()
-        let loader: @Sendable (Int) async throws -> [String] = { _ in await calls.increment(); return ["李闰珉"] }
-        await LyricsArtistAliases.shared.load(for: river, loader: loader)
-        await LyricsArtistAliases.shared.load(for: river, loader: loader)
-        #expect(await calls.value == 1)
-        #expect(LyricsMatching.artistMatches(["李闰珉"], track: river))
-    }
-
     @Test func differentArtistIsAcceptedOnlyForNearIdenticalInstrumentals() throws {
         let river = try track("River Flows in You", artist: "Yiruma", album: "The Best", seconds: 214.7)
         func score(_ instrumental: Bool?, album: String? = nil, duration: Double = 215.5) -> Double? {

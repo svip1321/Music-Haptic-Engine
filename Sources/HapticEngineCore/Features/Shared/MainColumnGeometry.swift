@@ -55,7 +55,6 @@ extension EnvironmentValues {
     }
 }
 
-#if os(iOS)
 /// Measure the split controller itself: its detail root leaves the visible
 /// navigation hierarchy after a push and no longer reports size changes.
 struct IPadMainColumnGeometryReader: UIViewControllerRepresentable {
@@ -286,4 +285,3 @@ private final class SplitDetailBoundsProbe: UIView {
         onLayout?()
     }
 }
-#endif

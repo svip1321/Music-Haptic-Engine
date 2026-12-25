@@ -1,4 +1,4 @@
-#if os(iOS) || CODA_STREAMING_TESTS
+#if os(iOS) || MHE_STREAMING_TESTS
 //
 //  Created by Dimitrios Chatzieleftheriou on 01/06/2020.
 //  Copyright © 2020 Decimal. All rights reserved.
@@ -140,6 +140,7 @@ open class AudioPlayer {
     /// A Boolean value that indicates whether the audio engine is running.
     /// `true` if the engine is running, otherwise, `false`
     public var isEngineRunning: Bool { audioEngine.isRunning }
+    var isHardwareRunning: Bool {outputUnit?.isRunning == true}
 
     /// The `AVAudioMixerNode` as created by the underlying audio engine
     public var mainMixerNode: AVAudioMixerNode {
@@ -466,9 +467,7 @@ open class AudioPlayer {
         guard playerContext.internalState == .paused else { return }
         defer { sourceQueue.async { [weak self] in self?.processSource() } }
         do {
-            #if os(iOS)
             try AVAudioSession.sharedInstance().setActive(true)
-            #endif
             try startEngine()
         } catch {
             // Keep .paused so another resume can retry when hardware is available.
@@ -694,10 +693,13 @@ open class AudioPlayer {
 
     /// Pauses the audio engine and stops the player's hardware
     private func pauseEngine() {
-        guard isEngineRunning else { return }
-        audioEngine.reset()
-        audioEngine.pause()
+        // The output unit may still be running after the engine route was
+        // torn down. Quiesce its callback before resetting the manual engine.
         outputUnit?.stopHardware()
+        if isEngineRunning {
+            audioEngine.pause()
+            audioEngine.reset()
+        }
         StreamingLogger.debug("engine paused ⏸", category: .generic)
     }
 
@@ -729,8 +731,8 @@ open class AudioPlayer {
         }
         do {
             try startEngineIfNeeded()
-            try unit.allocateRenderResources()
-            try unit.startHardware()
+            if !unit.renderResourcesAllocated {try unit.allocateRenderResources()}
+            if !unit.isRunning {try unit.startHardware()}
         } catch {
             stopEngine(reason: .error)
             raiseUnexpected(error: .audioSystemError(.playerStartError))
