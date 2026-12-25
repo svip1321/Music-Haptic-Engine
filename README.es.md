@@ -33,7 +33,7 @@ El núcleo de Music Haptic Engine no es la agregación de plataformas musicales,
 - Con los modelos de alineación SOFA, puede alinear una letra conocida con la pronunciación real y calibrar la respuesta háptica de cada carácter o unidad de pronunciación, sin marcar por la fuerza como alineados los caracteres que carecen de evidencia acústica.
 - Apple Core Haptics programa la salida háptica según el tiempo real del reproductor, en lugar de generar vibraciones en función del desplazamiento de la letra o de las animaciones visuales.
 
-Las funciones del proyecto están orientadas a archivos musicales y modelos locales. La reproducción básica no requiere una cuenta en una plataforma musical ni la instalación de los modelos de los cuatro idiomas. La búsqueda en línea de letras y portadas es una función auxiliar opcional; no ofrece reproducción de canciones en línea, acceso a música comercial ni ventajas de suscripciones a plataformas.
+El proyecto está orientado a los archivos musicales y modelos locales. La reproducción básica no requiere instalar los modelos de los cuatro idiomas. La búsqueda pública de letras y carátulas es una función auxiliar opcional.
 
 ## 2. Inicio rápido
 

@@ -1,64 +1,38 @@
-# Music Haptic Engine changelog
+# Music Haptic Engine 更新日志 / Changelog
 
-This log covers Music Haptic Engine itself. Historical upstream product releases are not releases of this application; see [upstream notices](ThirdPartyNotices/README.md).
+仅记录正式发布版本的实际功能与修复。 / Public releases and their actual changes.
 
-## 1.0.29 - 2026-12-25 (Build 29; physical-device validation pending)
-- 主题颜色首行，外观、语言随后；三行共享尾部字号、间距及箭头基准。
-- 红色简名；琥珀橙更换为豆沙粉，旧选择迁移保留。
-- 普通桌面图标底色跟随五种主题，Icon Composer 原白色线条、玻璃层保留；透明及着色模式由 iOS 控制。
-- 锁屏下一首／上一首封面预热，标题和封面一次发布；无可用封面用中性占位，避免上一首的图片错误覆盖新歌曲。
-- Align display/language selectors, replace amber with dusty rose, and persist migrated preferences; bundle original-glyph alternate icons and prepare system Now Playing artwork before track transitions.
-- Unsigned Xcode Release and eleven simulator core regression tests passed. Actual lock-screen/frame timing and transparent icon appearance remain subject to real-device verification.
-- IPA: 36,074,126 bytes. SHA-256: \`c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572\`.
+## [1.0.29](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.29) - 2026-12-25 (Build 29)
 
-## 1.0.28 - 2026-12-25 (local candidate)
-- 区分真正后台与通知中心、控制中心的短暂失焦，避免返回时重复扫描歌曲、统计存储、重查每行模型缓存或重触发入场动画。
-- Preserve visible motion through transient system overlays; defer actual background-only refresh and avoid duplicate library, storage and badge work.
-- 流体背景原有配色、全屏歌词、播放条动画和模型功能保留；实际真机帧率仍需验证。
-- 新增五种主题配色及左侧色块、右侧勾选；选择即时传递到主页、设置、协议、导航、存储色带和模型进度，无需重启。
-- Added five persistent, live theme palettes with leading swatches and trailing selection checkmarks. Artwork backgrounds stay album-derived.
-- Removed unreachable obsolete UI/debug implementations without changing retained controls or upstream attribution.
-- Xcode Release and ten simulator logic regressions passed. Physical-device compositor performance remains unverified.
-- IPA: 17,475,516 bytes. SHA-256: `7fb5a087d9d82645e58d68022fc457b68fbe9c17b81c4b4dc6f3cc17909251df`.
+### 功能与修复
+- 分轨诊断记录真实失败阶段、音频格式、声道数、分段进度与缓存状态，支持本地 JSON 导出。
+- 多声道输入按声道布局生成模型专用立体声，正常播放保留原始声道。
+- 歌曲长按菜单采用分组布局，按歌曲管理分轨暂停、继续与断点恢复，防止重复生成。
+- Kim 人声与伴奏分轨就绪后独立启用唱歌模式，不依赖逐字歌词对齐。
+- 改善音频恢复、播放状态与实际音频输出同步；冷启动恢复上次歌曲、位置和封面，保持暂停。
+- 优化前后台切换、通知中心和控制中心的动画与刷新策略；保留全屏歌词、流体背景及自适应刷新率。
+- 五种实时主题配色（烟紫、红色、浅翠绿、雾蓝、豆沙粉），适配深浅模式、设置与二级界面；统一选择器对齐。
+- 桌面图标底色随主题联动，保留原线条和玻璃图层；iOS 控制透明/着色外观。
+- 锁屏封面预加载待播歌曲及上一首；歌名、歌手和封面同步更新，为无封面歌曲提供中性占位。
+- 优化代码及资源体积、完整六语文档与导入说明；原模型包不重复分发，继续参阅 [v1.0.21 Release](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21)。
 
-## 1.0.27 - 2026-12-25 (local candidate)
-- 实体设备只使用系统音量，不叠加不可见的旧内部音量；修复 seek、快速切歌与暂停恢复时的增益状态，音频会话中断及硬件输出重置处理。
-- Use system volume only on physical iOS devices; reconcile gain after decoder/seek transitions, hardware output and session interruption/reset recovery.
-- 独立原子保存最近歌曲、播放位置与封面；即使旧队列无法恢复，也保留可验证的本地歌曲；冷启动保持暂停，手动封面优先。
-- Atomic last-song/position checkpoint independent of full queue decoding; local artwork re-resolution and manual priority; remain paused on startup.
-- Xcode Release and eight simulator logic tests passed. iPhone output and cold-start visual checks remain pending.
-- IPA: 17,431,589 bytes. SHA-256: `e27ad6e1a3e125785877c8ba66630e1d5cd01b9cd70091fa1a201ec0b9a6899a`.
+### Features and fixes
+- Improved separation diagnostics and local JSON logs; layout-aware stereo downmix for model inference only, preserving original multichannel playback.
+- Grouped song actions; per-track pause/resume and checkpoint recovery, preventing duplicate generation.
+- Singing mode activates with verified Kim vocal/accompaniment stems independently of lyric alignment.
+- Improved audio recovery and durable last-track, position and artwork restoration; remains paused at cold start.
+- Improved lifecycle and animation recovery for background/foreground changes and system overlays; retained full-screen lyrics, fluid backgrounds and adaptive refresh.
+- Five live theme palettes with consistent selector layout, light/dark appearance and secondary-page integration; alternate icon backgrounds follow the theme while preserving glyph and glass layers.
+- Prefetch neighboring artwork, atomically update lock-screen metadata and use a neutral fallback when artwork is unavailable.
+- Optimized code and resources; complete six-language documentation, with the existing model archive available via the linked original release.
 
-## 1.0.26 - 2026-12-25 (local candidate)
-- 实际移除旧登录、账号、收藏、专辑管理、在线播放、平台远程签名及无用资源；保留主页、协议、设置、全屏歌词、流体背景、本地播放、歌词和封面匹配、触感及模型处理。
-- Removed obsolete account, library-management, online-playback and remote-signing implementations and unused assets; retained local playback, anonymous lyric/artwork matching, haptics, model jobs, full-screen lyrics and fluid background.
-- 累计包含 1.0.22–1.0.25 的诊断、六声道处理、菜单暂停/继续及演唱解耦修复。
-- Xcode unsigned Release and five local simulator regression tests passed. Physical-device visual smoothness and model output still require testing.
-- IPA: 17,408,717 bytes, 19.87% smaller than 1.0.25. SHA-256: `e5cacc6a1af8abcaa536683dd485a4944451ad3c5bdd15943497eed9fd29fc32`.
+**验证 / Verification:** Xcode iOS 27.3 SDK 无签名 Release 构建成功，11 项模拟器核心回归通过；实际设备动画帧时间、锁屏封面、透明图标及模型输出仍待独立验证。 Unsigned Release build and 11 simulator core tests passed; physical-device validation pending.
 
-## 1.0.25 - 2026-12-24 (local candidate)
-- 解耦 Kim 双轨演唱能力和歌词逐字对齐；录音、双轨、模型指纹及播放设备验证通过即可启用唱歌。补充演唱就绪诊断。
-- Enable singing independently of lyric alignment when the verified local Kim pair is attached to the same recording and playback engine.
-- Xcode unsigned Release and 20 readiness combinations passed; iPhone validation pending.
-- IPA SHA-256: `64b0e2fe1346b592bbeff0f54f7ce0c1b4501fcc390f29514f512fffcd2e7789`.
+**IPA SHA-256:** `c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572`.
 
-## 1.0.24 - 2026-12-24 (local candidate)
-- 切歌后仍按原歌曲的分轨任务显示暂停、暂停中与继续；断点安全恢复，避免重复触发。
-- Song-specific separation pause/resume actions across context menus; 36 state combinations passed.
-- IPA SHA-256: `0b03c4d782616c2a567749989953fa26d3e23ff55c251ef2357297d1febae219`.
+## [1.0.21](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21) - 2026-12-24 (Build 21)
 
-## 1.0.23 - 2026-12-24 (local candidate)
-- 支持多声道录音的模型专用立体声输入；正常播放保持原声道；原生长按菜单按歌曲操作和使用模型分组。
-- Layout-aware downmix for model processing only; preserve normal multichannel playback; flatten model actions.
-- Nine layouts and 2,319 numeric checks, six-channel FLAC decoding and three mixing regressions passed.
-- IPA SHA-256: `7edcc2a84ecf2f8935f7123a024d4b82acbb5e89cbcb016cc3f74ce3fac228e8`.
+- 首次正式发布。支持本地歌曲、歌词与封面匹配、音乐触感、模型分轨及逐字对齐、深浅外观、六语文档。
+- First public release: local music, lyric and artwork matching, multi-layer haptics, local model separation and lyric alignment, light/dark appearance and six-language documentation.
 
-## 1.0.22 - 2026-12-24 (local candidate)
-- 提供真实分轨错误、音频格式、声道数、分段及缓存诊断，支持本机 JSON 日志导出。
-- Preserve actual separation failures and bounded local diagnostics.
-- IPA SHA-256: `ee633f4a6a18fd6cd28fb9ec9afa5715dfb91ddebf62a28dac5a1d84f5426794`.
-
-## 1.0.21 - 2026-12-24 (public baseline)
-- 独立的 Music Haptic Engine：本地文件、歌词和封面匹配、音乐触感、模型分轨与逐字对齐、浅色/深色主题、六语文档。
-- Independent local music haptics, model processing, lyric and cover matching, light/dark appearance and six-language documentation.
-- [Release v1.0.21](https://github.com/svip1321/Music-Haptic-Engine/releases/tag/v1.0.21).
+**IPA SHA-256:** `6ceb88434ccd0cb8d318e537794129a6e04d6be9653c06c80676eba5c0b333db`.

@@ -33,7 +33,7 @@ The core of Music Haptic Engine is not music platform aggregation, but **transfo
 - With a SOFA alignment model, known lyrics can be aligned with the actual pronunciation, calibrating lyric haptics per character or pronunciation unit rather than forcibly marking units without acoustic evidence as aligned.
 - Haptic output is scheduled through Apple Core Haptics and follows the actual playback time, rather than generating vibrations based on scrolling lyrics or visual animations.
 
-The project's functionality is intended for local music files and local models. Basic playback requires neither a music platform account nor all four language models. Online lyric and artwork lookup are optional auxiliary features; they do not provide online song playback, access to commercial music, or platform membership benefits.
+The project is designed for local music files and local models. Basic playback does not require all four language models. Public lyric and artwork lookup are optional auxiliary features.
 
 ## 2. Quick start
 

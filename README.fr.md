@@ -33,7 +33,7 @@ Le cœur de Music Haptic Engine n'est pas l'agrégation de plateformes musicales
 - Avec un modèle d'alignement SOFA, les paroles connues peuvent être alignées sur les sons effectivement prononcés ; le retour haptique des paroles est ainsi calibré caractère par caractère ou phonème par phonème, sans déclarer artificiellement alignés des caractères dépourvus d'indices acoustiques.
 - Les effets haptiques sont planifiés au moyen d'Apple Core Haptics et suivent le temps réel du lecteur, et non le défilement de la page de paroles ou les animations visuelles.
 
-Les fonctionnalités du projet sont destinées aux fichiers musicaux et aux modèles locaux. La lecture de base ne nécessite ni compte sur une plateforme musicale ni installation des quatre modèles linguistiques. La recherche de paroles et de pochettes en ligne est une aide facultative : elle ne permet ni d'écouter des morceaux en ligne, ni d'obtenir de la musique commerciale ou des avantages réservés aux abonnés d'une plateforme.
+Le projet est destiné aux fichiers musicaux et aux modèles locaux. La lecture de base ne nécessite pas l’installation des quatre modèles linguistiques. La recherche publique de paroles et de pochettes est une aide facultative.
 
 ## 2. Démarrage rapide
 
