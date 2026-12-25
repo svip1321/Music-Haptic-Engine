@@ -1,9 +1,0 @@
-Music Haptic Engine 1.0.22 (Build 22) - 分轨专项诊断版
-基于 v1.0.21 (c9ef07d)。
-修复分轨临时工作目录创建异常被 try? 吞掉的问题；保留分轨实际错误。
-新增本地分轨阶段、音频格式/采样率/声道/帧数、分段进度、原始错误域/码与缓存复用分类，纳入 设置 > 歌词对齐日志 > 生成完整 JSON 日志。
-未更改音乐、歌词匹配、播放交互、模型算法或权重，未内置歌曲及模型。
-English: Preserve real stem-draft failures, capture bounded local per-stage and per-tile diagnostics, and export via existing lyric alignment logs. No changes to playback, model weights or user assets.
-
-验证：Xcode Release unsigned BUILD SUCCEEDED；本机诊断日志回归测试通过（路径脱敏、错误码、分段、旧日志兼容）；真机问题仍需复现。未发布 GitHub。
-IPA SHA-256: ee633f4a6a18fd6cd28fb9ec9afa5715dfb91ddebf62a28dac5a1d84f5426794

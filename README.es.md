@@ -236,7 +236,7 @@ Lo anterior describe los puntos reales de integración de este proyecto. No es u
 
 La implementación actual verifica los resultados mediante las huellas de la grabación y de la letra y almacena en caché los datos intermedios de separación de voz; las pistas de canto de Kim y el estado de alineación SOFA se identifican por separado. La alineación del modelo selecciona los tiempos según las pronunciaciones conocidas, la evidencia acústica y los límites fiables. Los idiomas mixtos se adaptan en la capa de pronunciación sin modificar por iniciativa propia la letra original mostrada. Los fragmentos para los que no se haya establecido una ruta fiable conservan sus marcas temporales originales o se señalan como indeterminados; no se deben inventar resultados de alineación para mejorar el porcentaje de finalización. Las pistas de audio independientes deben validar la huella de la grabación y la del modelo de separación para evitar utilizar por error versiones diferentes de una canción con el mismo nombre.
 
-Los dos tipos de estado situados después del nombre del intérprete muestran, respectivamente, el progreso de generación de pistas y el progreso de alineación de la letra mediante modelos. Al finalizar se mantienen los iconos de canto y respiración; el botón de canto queda deshabilitado si no se cumplen las condiciones de alineación válida y disponibilidad de voz/acompañamiento.
+Los dos indicadores próximos al nombre del intérprete muestran por separado el progreso de la separación y de la alineación de letras. El modo de canto se habilita cuando se han validado las pistas Kim de voz y acompañamiento correspondientes a la grabación y el motor de reproducción local está listo; no exige alinear las letras.
 
 ## 6. Ajustes, diagnóstico y privacidad
 
@@ -256,9 +256,9 @@ Los dos tipos de estado situados después del nombre del intérprete muestran, r
 - Los ajustes MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER definen el nombre visible y el Bundle ID. El nombre visible es 触感引擎; el Bundle ID de desarrollo puede usar .dev. No incluyas tokens personales, credenciales privadas ni información de dispositivos en los commits.
 - Una vez compilado, firma e instala según sea necesario. Un IPA sin firmar generado en Release no obtiene automáticamente los servicios de firma de Apple ni los permisos de publicación en App Store.
 - Los modelos y las canciones no son recursos de compilación de Package o IPA; cada usuario debe importarlos según las secciones 3 y 4.
-- Las pruebas de código y de regresión lógica se encuentran en Tests y en los archivos de cambios y regresión de cada versión. La versión 1.0.21 añade pruebas de animaciones coordinadas, visibilidad y curvas de cambio rápido. El rendimiento real en dispositivos y las salidas reales de los modelos todavía requieren una evaluación independiente.
+- Las pruebas de regresión están en Tests; los resultados de compilación y pruebas verificados se documentan en [CHANGELOG.md](CHANGELOG.md). Hay que validar por separado el rendimiento real del dispositivo y los resultados del modelo.
 
-Esta versión es un árbol de código fuente independiente, limpio y compilable. Se han eliminado, no solo ocultado, los módulos antiguos de cuentas, inicio de sesión, favoritos, gestión de álbumes, reproducción en línea y firma remota. Se conservan las tres páginas principales, la importación y reproducción local, la búsqueda anónima de letras y carátulas, el procesamiento de modelos, las letras a pantalla completa y el fondo fluido. Los pesos de los modelos se importan por separado. Consulta el [informe de revisión de fuentes](SOURCE-REVIEW.md).
+Este proyecto ofrece tres páginas principales, importación y reproducción local, búsqueda anónima de letras y carátulas, procesamiento de modelos, letras a pantalla completa y fondo fluido. Los pesos se importan por separado. Consulta el [informe de revisión de fuentes](SOURCE-REVIEW.md).
 
 ## 8. Tecnología original y declaración de derechos de autor
 

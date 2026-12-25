@@ -1,23 +1,6 @@
-# NetEase client-log protocol
+# Historical NetEase attribution and license
 
-`Sources/Coda/Core/API/NeteasePlaybackLog.swift` adapts the NCBL v3 framing,
-ChaCha20 stream encryption, fixed-modulus key wrapping and multipart upload
-contract from NeteaseCloudMusicApiEnhanced/api-enhanced, commit
-`984cc021b8598cf94c22134f32a8426887fb2de7`, `util/ncbl.js` and
-`module/scrobble_v1.js`:
-
-https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced
-
-The upstream utilities credit folltoshe/netease-report-listen-song. Kumone
-implements the binary protocol in Swift without a JavaScript runtime. Its
-event builder reports actual playback data and omits upstream's fabricated
-UI referral chains and hardcoded fee/membership/audio-effect values.
-
-The fixture `Tests/CodaCoreTests/Fixtures/ncbl-reference.json` was generated
-offline using that JavaScript implementation, fixed entropy, synthetic
-credentials and Node 24 Zstandard compression. It contains no user data.
-Production uses standards-compliant raw-block Zstandard frames; independent
-Node Zstandard decoding also verified empty, boundary and multi-block frames.
+Source: [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced), revision `984cc021b8598cf94c22134f32a8426887fb2de7`. The upstream utilities credit folltoshe/netease-report-listen-song. This notice is retained solely for copyright provenance; the previous implementation is not present in the current app.
 
 The MIT License (MIT)
 

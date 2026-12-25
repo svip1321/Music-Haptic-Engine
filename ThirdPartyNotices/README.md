@@ -1,80 +1,37 @@
-# 开源仓库与第三方参考索引 / Historical upstream provenance
+# 开源来源、贡献者与许可 / Open-source provenance and licenses
 
-本索引保留上游 Coda 所使用或参考的历史出处、版本及通知，供源码授权溯源；不是 Music Haptic Engine 当前功能或依赖清单。旧登录、收藏、在线音乐组件的历史引用不表示本应用提供这些服务。当前实际用途见项目六语 README；完整许可及原作者声明见本目录。
+本项目为 Music Haptic Engine，仅提供本地播放、公开歌词与封面匹配、音乐触感、本地模型处理和三个主页面及播放详情。以下区分当前保留的代码、技术参考与仅为保护原作者权利而保留的历史法律声明。感谢所有开源贡献者。
 
-## 1. 派生来源
+## 当前代码来源与技术参考 / Current sources and references
 
-| 仓库 | 许可证 | 说明 |
+| 项目 / Project | 用途 / Relationship | 许可与原文 / License |
 | --- | --- | --- |
-| [missuo/kumone](https://github.com/missuo/kumone) | LGPL-3.0（[Kumone-LGPL-3.0.txt](Kumone-LGPL-3.0.txt)） | Coda 的上游项目。保留原作者版权；派生前的版本历史见[上游变更记录](https://github.com/missuo/kumone/blob/main/CHANGELOG.md)。 |
+| [Coda](https://github.com/Wow-CaiCai/Coda) | 派生播放器基础与保留的播放控件 / Inherited player foundation | AGPL-3.0-or-later, [LICENSE](../LICENSE) |
+| [Kumone](https://github.com/missuo/kumone) | 派生基础的上游 / Upstream foundation | [LGPL-3.0](Kumone-LGPL-3.0.txt) |
+| [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | 本地音频解码与播放 / Local playback | [MIT notice](AudioStreaming.md) |
+| [MeloX](https://github.com/youshen2/MeloX) | 全屏歌词、播放详情、歌词渲染、播放过渡及相关控件 / Lyrics and player details | [GPL-3.0-only notice](MeloX.md), [COPYING](../COPYING) |
+| [BetterLyrics](https://github.com/jayfunc/BetterLyrics) | 流体背景与歌词视觉参考 / Visual reference | [Source notice](BetterLyrics.md) |
+| [Lyricify Lyrics Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | 匿名歌词与 KRC 解码 / Public lyrics and KRC | [Apache-2.0 notice](Lyricify-Lyrics-Helper.md) |
+| [Beans-Music](https://github.com/XIaodou0416/Beans-Music) | 匿名词图元数据参考及保留法律出处 / Public metadata provenance | [MIT notice](Beans-Music.md) |
+| [bodian-music-api](https://github.com/Mintcolour/bodian-music-api) | 公开歌词及搜索元数据 / Public lyrics and search | [AGPL-3.0 notice](Bodian.md) |
+| QQ Music public protocol references | 公开歌词与封面匹配 / Public lyrics and artwork | [References and notices](QQMusicProtocolReferences.md) |
+| [Lucide](https://github.com/lucide-icons/lucide) | 歌词相关图标 / Lyric controls | [ISC notice](Lucide.md) |
+| [FFmpeg](https://github.com/FFmpeg/FFmpeg) | AudioStreaming 上游 MP4 重排参考 / MP4 restructuring reference | LGPL-2.1+, upstream notices |
+| [ONNX Runtime 1.22.0](https://github.com/microsoft/onnxruntime) | 本地模型推理 / Local inference | [MIT](ONNXRuntime-1.22.0-LICENSE.txt), [Third-party notices](ONNXRuntime-1.22.0-ThirdPartyNotices.txt) |
+| [Kim Vocal 2](https://github.com/KimberleyJensen/kmdx-net_music-source-separation), [UVR](https://github.com/Anjok07/ultimatevocalremovergui), [SOFA](https://github.com/qiuqiao/SOFA) | 分轨与逐发音对齐 / Separation and alignment | [模型权重许可核查 / Model license review](MODEL-LICENSE-REVIEW.md) |
+| [Core Haptics](https://developer.apple.com/documentation/corehaptics) | 系统触感框架 / Apple SDK | Apple SDK |
 
-## 2. 集成或改编的代码与资源
+新设计的主页、设置、协议、主题及新增联动动效属于本项目新增实现；上游全屏歌词/播放详情、播放器基础及实际保留控件按其源码出处和许可标注。
 
-这些仓库的代码、算法或素材已进入本仓库，分发时需遵守其许可证。
+## 历史法律声明 / Historical legal notices
 
-| 仓库 | 版本 | 许可证 | 在 Coda 中的位置 | 说明文件 |
-| --- | --- | --- | --- | --- |
-| [dimitris-c/AudioStreaming](https://github.com/dimitris-c/AudioStreaming) | 1.2.8 `4d9bb98` | MIT | `Sources/Coda/Core/Player/Streaming`（iOS 播放） | [AudioStreaming.md](AudioStreaming.md) |
-| [youshen2/MeloX](https://github.com/youshen2/MeloX) | `a41ea0e`、`09713ed` | GPL-3.0-only | `Core/Player/Lyrics`、`LyricsCursor`、`DesktopLyricScrollTransition`、歌词排版与网易云歌词请求 | [MeloX.md](MeloX.md) |
-| [XIaodou0416/Beans-Music](https://github.com/XIaodou0416/Beans-Music) | `f988131` | MIT | QQ 音乐 / 酷狗 API 与登录（`Core/API/Providers`） | [Beans-Music.md](Beans-Music.md) |
-| [WXRIW/Lyricify-Lyrics-Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper) | `77e7acb` | Apache-2.0 | `AlternativeLyricsAPI.swift`（QQ / 酷狗 / LRCLIB 歌词、KRC 解码） | [Lyricify-Lyrics-Helper.md](Lyricify-Lyrics-Helper.md) |
-| [guowenye/qishui-api](https://github.com/guowenye/qishui-api) | `e409c10` | MIT | `QishuiMusicAPI.swift` | [Qishui-API.md](Qishui-API.md) |
-| [sodahub-org/libresoda](https://github.com/sodahub-org/libresoda) | `5edd2ff` | AGPL-3.0-or-later | `QishuiPlayback.swift`、`QishuiAudio.swift` | [Qishui-API.md](Qishui-API.md)、[许可证全文](libresoda-AGPL-3.0.txt) |
-| [sodahub-org/sodam](https://github.com/sodahub-org/sodam) | `f43a22b`、`a378433` | 见上游 NOTICE | 汽水播放协议；`Features/Home/QishuiModeIcons` 图标 | [Qishui-API.md](Qishui-API.md) |
-| [guohuiyuan/music-lib](https://github.com/guohuiyuan/music-lib) | — | 见 libresoda NOTICE | libresoda 的原始 Rust 实现 | [Qishui-API.md](Qishui-API.md) |
-| [Mintcolour/bodian-music-api](https://github.com/Mintcolour/bodian-music-api)（提取自 [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)） | 0.1.2 | AGPL-3.0 | `BodianMusicAPI.swift`（波点音乐签名、扫码登录、目录、播放与逐字歌词解码） | [Bodian.md](Bodian.md) |
-| [ldm0715/bowen_music](https://github.com/ldm0715/bowen_music) | `a6eb46d` | GPL-3.0 | `BodianCatalog.swift`（波点首页模块、排行榜、搜索、歌单编辑、收藏关注、评论与会员接口） | [Bodian.md](Bodian.md) |
-| [yakult-green-tea/qq-music-api](https://github.com/yakult-green-tea/qq-music-api) | `d27a9b5` | MIT | QQ 音乐登录态收藏传输与歌曲 / 专辑 / 歌单操作 | [QQMusicProtocolReferences.md](QQMusicProtocolReferences.md) |
-| [jixunmoe/qmweb-sign](https://github.com/jixunmoe/qmweb-sign) | `15305a3` | MIT | QQ 音乐网页请求签名与加密 | [QQMusicProtocolReferences.md](QQMusicProtocolReferences.md) |
-| [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) | `984cc02` | MIT | `NeteasePlaybackLog.swift`（NCBL 听歌记录上报） | [NeteasePlaybackLog.md](NeteasePlaybackLog.md) |
-| [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | — | ISC | 播放器、歌词、收藏等按钮图标 | [Lucide.md](Lucide.md) |
+下列来源的旧功能不属于当前 App。仅保留原项目链接、版权和法律文本，不提供旧功能操作或接入说明。
 
-## 3. 依赖包与运行时下载资源
+- [Qishui-API、SodaM、libresoda、React 的历史法律声明](Qishui-API.md)。
+- [NetEase 历史 MIT 版权声明](NeteasePlaybackLog.md)。
+- 其他历史协议参考（仅出处）：[MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi)、[moli-lihuashi/Mineradio-Vision](https://github.com/moli-lihuashi/Mineradio-Vision)、[1970905901/kgka_Music_hl](https://github.com/1970905901/kgka_Music_hl)、[MeoProject/lx-music-api-server](https://github.com/MeoProject/lx-music-api-server)、[lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile)（Apache-2.0）、[jiajia2222/Moumusic](https://github.com/jiajia2222/Moumusic)（LGPL-3.0）、[chongya369/qqmusic-api-py](https://github.com/chongya369/qqmusic-api-py)、[zihe114514/qishui-reverse-report](https://github.com/zihe114514/qishui-reverse-report)、[Px-asen/Twilight-Echo-plugins](https://github.com/Px-asen/Twilight-Echo-plugins)、[Sparkle](https://github.com/sparkle-project/Sparkle)。这些不是当前 App 的功能或运行时依赖。
+- 上游历史记录见 [v1.0.21 源码快照](https://github.com/svip1321/Music-Haptic-Engine/tree/v1.0.21)，当前版本仅保留实际项目说明和许可证。
 
-| 仓库 | 版本 | 许可证 | 用途 |
-| --- | --- | --- | --- |
-| [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) | 2.9.x | MIT 类（见上游 LICENSE） | macOS 自动更新（Swift Package 依赖） |
-| 字节跳动浏览器安全 SDK（`bdms.js`） | — | 各自条款 | 汽水音乐登录页运行时加载，未复制进仓库 |
-| [facebook/react](https://github.com/facebook/react) React / ReactDOM | 17.0.2 UMD 生产版 | MIT（[React-LICENSE](React-LICENSE)） | 原样内置于 `Core/API/QishuiVerificationAssets`，供汽水二次验证组件使用 |
+## 许可证 / Licenses
 
-## 4. 仅参考接口协议（未复制源码）
-
-以下仓库仅用于核对接口名、请求字段与返回结构，Swift 实现为独立编写。
-
-| 仓库 | 许可证 | 参考内容 | 记录位置 |
-| --- | --- | --- | --- |
-| [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) | — | 酷狗歌单、云盘、听歌历史、会员接口与加密参数 | [KugouPlaylistProtocolReferences.md](KugouPlaylistProtocolReferences.md)、`docs/development/kugou-cloud-library.md` |
-| [moli-lihuashi/Mineradio-Vision](https://github.com/moli-lihuashi/Mineradio-Vision) | — | 酷狗云盘客户端身份与设备注册 | [KugouPlaylistProtocolReferences.md](KugouPlaylistProtocolReferences.md) |
-| [1970905901/kgka_Music_hl](https://github.com/1970905901/kgka_Music_hl) | — | 酷狗客户端功能与接口语义 | `docs/development/kugou-cloud-library.md` |
-| [jsososo/QQMusicApi](https://github.com/jsososo/QQMusicApi) | GPL-3.0 | QQ 音乐歌单、歌手关注、专辑接口 | [QQMusicProtocolReferences.md](QQMusicProtocolReferences.md) |
-| [Yyyangshenghao/simple-music](https://github.com/Yyyangshenghao/simple-music) | GPL-3.0 | 同上 | [QQMusicProtocolReferences.md](QQMusicProtocolReferences.md) |
-| [GitHub-ZC/wp_MusicApi](https://github.com/GitHub-ZC/wp_MusicApi) | — | QQ 音乐搜索、播放地址与歌词请求 | [QQMusicProtocolReferences.md](QQMusicProtocolReferences.md) |
-| [MeoProject/lx-music-api-server](https://github.com/MeoProject/lx-music-api-server) | — | QQ 音乐会员身份字段 | `docs/architecture/music-platforms.md` |
-| [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) | Apache-2.0 | 洛雪音乐自定义源脚本协议（`globalThis.lx` 的事件、请求与工具函数） | `Core/Player/Unblock/CustomSource/LXHostPreload.swift` |
-| [jiajia2222/Moumusic](https://github.com/jiajia2222/Moumusic) | LGPL-3.0 | 以 JavaScriptCore 承载自定义源脚本，以及导入与管理流程 | `Core/Player/Unblock/CustomSource/` |
-| [chongya369/qqmusic-api-py](https://github.com/chongya369/qqmusic-api-py) | — | QQ 音乐 identity 返回结构 | `docs/architecture/music-platforms.md` |
-| [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) | GPL-3.0 | 汽水 Passport 会话与二次验证流程 | [Qishui-API.md](Qishui-API.md) |
-| [zihe114514/qishui-reverse-report](https://github.com/zihe114514/qishui-reverse-report) | — | 汽水扫码登录协议 | `docs/development/qishui-integration.md` |
-| [Px-asen/Twilight-Echo-plugins](https://github.com/Px-asen/Twilight-Echo-plugins) | — | 汽水登录 1049 状态处理 | `docs/development/qishui-integration.md` |
-| [jayfunc/BetterLyrics](https://github.com/jayfunc/BetterLyrics) | — | 流光背景与歌词高亮的视觉参考 | [BetterLyrics.md](BetterLyrics.md) |
-| [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL-2.1+ | `qt-faststart.c` 的 MP4 重排思路（AudioStreaming 上游注释） | `Streaming/.../Mp4Restructure.swift` |
-
-## 5. 历史调研资料
-
-`docs/archive` 中的调研文档还提到以下仓库，仅用于方案对比，未进入代码：
-
-- 网易云接口对照：[qier222/YesPlayMusic](https://github.com/qier222/YesPlayMusic)、[Lincb522/NeteaseCloudMusicAPI-Swift](https://github.com/Lincb522/NeteaseCloudMusicAPI-Swift)
-- AutoMix 混音：[walkywalker/automix](https://github.com/walkywalker/automix)、[sony/fxnorm-automix](https://github.com/sony/fxnorm-automix)、[c4dm/qm-dsp](https://github.com/c4dm/qm-dsp)、[libsndfile/libsamplerate](https://github.com/libsndfile/libsamplerate)
-- 音源分离：[facebookresearch/demucs](https://github.com/facebookresearch/demucs)、[adefossez/demucs](https://github.com/adefossez/demucs)、[lucidrains/BS-RoFormer](https://github.com/lucidrains/BS-RoFormer)、[deezer/spleeter](https://github.com/deezer/spleeter)、[sigsep/open-unmix-pytorch](https://github.com/sigsep/open-unmix-pytorch)、[Anjok07/ultimatevocalremovergui](https://github.com/Anjok07/ultimatevocalremovergui)、[CarlGao4/Demucs-Gui](https://github.com/CarlGao4/Demucs-Gui)、[dexxdean/htdemucs-coreml](https://github.com/dexxdean/htdemucs-coreml)、[StemSplit/demucs-onnx](https://github.com/StemSplit/demucs-onnx)、[sevagh/demucs.cpp](https://github.com/sevagh/demucs.cpp)、[sevagh/demucs.onnx](https://github.com/sevagh/demucs.onnx)、[ssmall256/demucs-mlx](https://github.com/ssmall256/demucs-mlx)、[ssmall256/mlx-audio-separator](https://github.com/ssmall256/mlx-audio-separator)
-- 其他模型与工具：[apple/coremltools](https://github.com/apple/coremltools)、[ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)、[snakers4/silero-vad](https://github.com/snakers4/silero-vad)、[CPJKU/madmom_models](https://github.com/CPJKU/madmom_models)、[f0k/ismir2015](https://github.com/f0k/ismir2015)、[tensorflow/models](https://github.com/tensorflow/models)
-
-## 许可证说明
-
-Coda 整体以 AGPL-3.0-or-later 发布（[LICENSE](../LICENSE)）。各来源的许可关系：
-
-- Kumone（LGPL-3.0）：LGPL-3.0 允许改按 GPL / AGPL 分发，原文保留在 [Kumone-LGPL-3.0.txt](Kumone-LGPL-3.0.txt)。
-- MeloX（GPL-3.0-only）：改编文件保持 GPL-3.0-only 并带 SPDX 文件头，全文见 [COPYING](../COPYING)；GPL-3.0 第 13 条允许与 AGPL-3.0 代码组合。
-- libresoda（AGPL-3.0-or-later）：与项目许可一致，原文另见 [libresoda-AGPL-3.0.txt](libresoda-AGPL-3.0.txt)。
-- MIT、ISC、Apache-2.0 代码均可并入 AGPL-3.0 项目，保留各自的版权与许可声明。
-
-GPL / AGPL 应用无法上架 App Store；如需上架，须先移除 MeloX 与 libresoda 的改编代码。汽水听歌模式图标来自 SodaM，其声明仅称“受各自许可和来源条款约束”，再分发授权尚未确认。
+完整 [LICENSE](../LICENSE)、[COPYING](../COPYING) 及本目录的第三方原始许可证均保留。继承、修改与组合的代码遵循其实际许可；代码许可并不自动授权模型权重、词典、音乐、歌词和封面的再分发。请参阅 [模型权重许可核查](MODEL-LICENSE-REVIEW.md)。

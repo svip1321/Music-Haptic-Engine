@@ -236,7 +236,7 @@ This describes the actual integration interfaces in this project, not a copy-and
 
 The current implementation verifies results using recording and lyric fingerprints and caches intermediate vocal separation data; Kim singing stems and SOFA alignment status have independent indicators. Model alignment selects timings based on known pronunciation, acoustic evidence, and credible boundaries. Mixed languages receive pronunciation-layer adaptation without arbitrarily modifying the original displayed lyrics. Segments without a credible path keep their original timing or are marked indeterminate; results must not be fabricated as aligned simply to improve the completion rate. Independent stem output must be checked against the recording and separation model fingerprints to avoid using the wrong version of a song with the same name.
 
-The two kinds of status next to the artist name display stem generation progress and lyric model alignment progress, respectively. Once complete, the singing and breathing icons remain; the singing button is disabled unless valid alignment and usable vocal/accompaniment tracks are both available.
+The two indicators next to the artist show stem generation and lyric alignment progress independently. Singing becomes available once the matching Kim vocal and accompaniment tracks have been verified and the local playback engine is ready. Lyric alignment is not required for singing.
 
 ## 6. Settings, diagnostics, and privacy
 
@@ -256,9 +256,9 @@ The two kinds of status next to the artist name display stem generation progress
 - Build settings MHE_APP_NAME / MHE_BUNDLE_IDENTIFIER define the display name and bundle identifier. The app display name is 触感引擎; a development bundle ID may use a separate .dev suffix. Do not commit personal tokens, private credentials or device information.
 - Sign and install the build as needed. An unsigned IPA produced by a Release build does not automatically receive Apple's signing services or permission to publish on the App Store.
 - Models and songs are not Package or IPA build resources; users must import them according to Sections 3 and 4.
-- Code tests and logic regression tests are in Tests and the version-specific changelogs/regression files. Version 1.0.21 adds linked animation, visibility, and rapid-switch curve tests. Actual device performance and model output still require independent verification.
+- Tests and [CHANGELOG.md](CHANGELOG.md) describe the regression coverage and verified build results. Actual device performance and model output still require independent verification.
 
-This is a separate, buildable, cleaned source tree. Obsolete platform account, sign-in, favorites, album management, online playback, and remote-signing modules have been removed, not merely hidden. The three main pages, local file import and playback, anonymous lyric and artwork matching, model processing, full-screen lyrics and fluid background are retained. Model weights must still be imported separately. See the [source review report](SOURCE-REVIEW.md).
+This project contains the three main pages, local file import and playback, anonymous lyric and artwork matching, model processing, full-screen lyrics and fluid background. Model weights are imported separately. See the [source review report](SOURCE-REVIEW.md).
 
 ## 8. Original technology and copyright statement
 

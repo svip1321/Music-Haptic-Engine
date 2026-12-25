@@ -4,15 +4,7 @@ Source: https://github.com/XIaodou0416/Beans-Music
 
 Revision: `f9881318caf774129205c3160510ef0dfa318adc`
 
-Kumone adapts QQMusicAPI.swift, KugouMusicAPI.swift, QQMusicAuth.swift,
-KugouMusicAuth.swift, and their network models. Changes include symbol isolation,
-macOS support, app keychain persistence, staged QR sessions, cancellation fences,
-platform-aware identifiers, model conversion and account management.
-QR authorization additionally uses correctly encoded form components, cookies
-scoped by domain/path, quoted callback parsing and validated music-session exchange. Upstream
-request logging is omitted to avoid recording credentials or response payloads.
-
-QQ/KuGou album matching follows the search fallback in Beans/SearchView.swift.
+Historical provenance of the QQ Music and KuGou metadata references. Music Haptic Engine retains only anonymous lyric and artwork matching.
 
 ## License
 

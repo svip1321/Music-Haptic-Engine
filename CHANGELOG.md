@@ -40,19 +40,23 @@ This log covers Music Haptic Engine itself. Historical upstream product releases
 - 解耦 Kim 双轨演唱能力和歌词逐字对齐；录音、双轨、模型指纹及播放设备验证通过即可启用唱歌。补充演唱就绪诊断。
 - Enable singing independently of lyric alignment when the verified local Kim pair is attached to the same recording and playback engine.
 - Xcode unsigned Release and 20 readiness combinations passed; iPhone validation pending.
+- IPA SHA-256: `64b0e2fe1346b592bbeff0f54f7ce0c1b4501fcc390f29514f512fffcd2e7789`.
 
 ## 1.0.24 - 2026-12-24 (local candidate)
 - 切歌后仍按原歌曲的分轨任务显示暂停、暂停中与继续；断点安全恢复，避免重复触发。
 - Song-specific separation pause/resume actions across context menus; 36 state combinations passed.
+- IPA SHA-256: `0b03c4d782616c2a567749989953fa26d3e23ff55c251ef2357297d1febae219`.
 
 ## 1.0.23 - 2026-12-24 (local candidate)
 - 支持多声道录音的模型专用立体声输入；正常播放保持原声道；原生长按菜单按歌曲操作和使用模型分组。
 - Layout-aware downmix for model processing only; preserve normal multichannel playback; flatten model actions.
 - Nine layouts and 2,319 numeric checks, six-channel FLAC decoding and three mixing regressions passed.
+- IPA SHA-256: `7edcc2a84ecf2f8935f7123a024d4b82acbb5e89cbcb016cc3f74ce3fac228e8`.
 
 ## 1.0.22 - 2026-12-24 (local candidate)
 - 提供真实分轨错误、音频格式、声道数、分段及缓存诊断，支持本机 JSON 日志导出。
 - Preserve actual separation failures and bounded local diagnostics.
+- IPA SHA-256: `ee633f4a6a18fd6cd28fb9ec9afa5715dfb91ddebf62a28dac5a1d84f5426794`.
 
 ## 1.0.21 - 2026-12-24 (public baseline)
 - 独立的 Music Haptic Engine：本地文件、歌词和封面匹配、音乐触感、模型分轨与逐字对齐、浅色/深色主题、六语文档。

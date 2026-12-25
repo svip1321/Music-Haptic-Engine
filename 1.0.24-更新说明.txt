@@ -1,8 +1,0 @@
-Music Haptic Engine 1.0.24 (Build 24) 候选版
-保留 1.0.23 多声道支持及新菜单。修复主页/本地列表/通用歌曲长按菜单在切换播放歌曲后，仍在运行的 Kim Task 错误显示生成而非暂停；统一按歌曲自身任务状态判断，暂停中禁用重复操作，暂停完成后显示继续，并对本地原录音安全恢复断点，不切换正在播放的歌曲。暂停显示来自分轨自身状态而非歌词对齐。缓存清理同步清除已暂停标志。
-English: Fix song-specific stem task actions and progress presentation across context menus; preserve local resumable checkpoints, disable duplicate pause/start, separate stem and lyric state. Candidate, not published.
-
-本机验证：36 个菜单状态组合与三处入口、任务身份及恢复路径检查通过；iPhone 菜单实测待用户确认。
-
-Xcode Release unsigned BUILD SUCCEEDED；IPA 完整性校验通过。未提交 Git，未发布 GitHub。
-IPA SHA-256: 0b03c4d782616c2a567749989953fa26d3e23ff55c251ef2357297d1febae219

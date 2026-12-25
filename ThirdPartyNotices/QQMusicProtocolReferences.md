@@ -1,27 +1,16 @@
-# QQ Music protocol references
+# QQ Music public lyrics and artwork references
 
-The original Swift implementations of playlist creation/subscription, artist
-follow lists and artist/album RPCs were checked against these public protocol
-implementations:
+Current use: public QQ Music metadata and lyric requests in `Sources/HapticEngineCore/Core/API/AlternativeLyricsAPI.swift`; QRC decoding also credits MeloX, see [MeloX.md](MeloX.md). Anonymous lyric search is the preferred default.
 
-- https://github.com/jsososo/QQMusicApi at `13b08afd3180cc74d76fff208956b77a560abd22` (GPL-3.0).
-- https://github.com/Yyyangshenghao/simple-music at `9e4ef81e0404bb6f39696677a43f6bffb6a29444` (GPL-3.0).
+Source and historical attribution:
+- [jsososo/QQMusicApi](https://github.com/jsososo/QQMusicApi) `13b08afd3180cc74d76fff208956b77a560abd22`, GPL-3.0.
+- [Yyyangshenghao/simple-music](https://github.com/Yyyangshenghao/simple-music) `9e4ef81e0404bb6f39696677a43f6bffb6a29444`, GPL-3.0.
+- [yakult-green-tea/qq-music-api](https://github.com/yakult-green-tea/qq-music-api) `d27a9b55875991e99751719c683cfd0045f3290f`, MIT.
+- [jixunmoe/qmweb-sign](https://github.com/jixunmoe/qmweb-sign/tree/15305a3cc39f80eb1646ab2bae46468231765736), MIT.
+- [GitHub-ZC/wp_MusicApi](https://github.com/GitHub-ZC/wp_MusicApi) public protocol reference.
+- [Beans-Music attribution](Beans-Music.md).
 
-References provide endpoint names, request fields and response shapes. Kumone's
-Swift code integrates these operations into its existing isolated account,
-transport, model and UI layers. No reference JavaScript/TypeScript source files
-are bundled. Existing Beans-Music adaptations retain their separate notice.
-
-The authenticated collection transport and song, album and playlist operations
-were adapted from https://github.com/yakult-green-tea/qq-music-api at
-`d27a9b55875991e99751719c683cfd0045f3290f` (MIT). The singer operations use
-QQ Music's web singer and profile request definitions, which that repository
-does not expose. The web request signing and encryption algorithms were
-adapted from https://github.com/jixunmoe/qmweb-sign/tree/15305a3cc39f80eb1646ab2bae46468231765736 (MIT).
-
-Search, play-URL and lyric request behavior (`client_search_cp`, `musicu.fcg`
-vkey requests) was cross-checked against the reverse-engineering notes in
-https://github.com/GitHub-ZC/wp_MusicApi. No source files are bundled.
+No upstream JavaScript or TypeScript sources are bundled. Historical references do not describe current product functionality.
 
 MIT License
 
