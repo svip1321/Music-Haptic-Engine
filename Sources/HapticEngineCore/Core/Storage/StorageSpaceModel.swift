@@ -10,6 +10,7 @@ final class StorageSpaceModel: ObservableObject {
     private let reader: StorageUsageReader
     private let images: ImageCache
     private var reloadRequested = false
+    private var measuring = false
 
     init(reader: StorageUsageReader? = nil, images: ImageCache = .shared) {
         self.images = images
@@ -71,7 +72,7 @@ final class StorageSpaceModel: ObservableObject {
     /// Deletes one rebuildable kind of app data. Folders are emptied rather
     /// than removed, so stores that created them at launch keep writing.
     func clear(_ kind: AppDataKind) async {
-        guard kind.isDeletable, !isClearing, !isLoading else { return }
+        guard kind.isDeletable, !isClearing, !measuring else { return }
         isClearing = true
         clearingAppData = kind
         message = nil
@@ -119,22 +120,24 @@ final class StorageSpaceModel: ObservableObject {
         return failed
     }
 
-    func reload(clearMessage: Bool = true) async {
+    func reload(clearMessage: Bool = true, quiet: Bool = false) async {
         guard !Task.isCancelled else { return }
-        guard !isLoading else { reloadRequested = true; return }
-        if clearMessage { message = nil }
-        isLoading = true
-        defer { isLoading = false }
+        guard !measuring else { reloadRequested = true; return }
+        if clearMessage && message != nil {message=nil}
+        measuring = true
+        let showLoading = !quiet || snapshot == nil
+        if showLoading { isLoading = true }
+        defer { measuring = false; if showLoading {isLoading = false} }
         repeat {
             reloadRequested = false
             let measured = await reader.read(audioFiles: [])
             guard !Task.isCancelled else { return }
-            snapshot = measured
+            if snapshot?.hasSameSettingsPresentation(as:measured) != true {snapshot=measured}
         } while reloadRequested && !Task.isCancelled
     }
 
     func clear(_ category: StorageCategory) async {
-        guard !isClearing, !isLoading else { return }
+        guard !isClearing, !measuring else { return }
         isClearing = true
         clearingCategory = category
         message = nil

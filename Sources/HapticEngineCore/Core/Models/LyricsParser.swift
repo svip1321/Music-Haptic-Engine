@@ -62,6 +62,11 @@ struct ParsedLyrics: Hashable {
     var contributor: String?
     var translationContributor: String?
     var timeline: [TimedLyricLine]?
+    /// Original-only haptic input also retains LRC rows missing from a partial YRC.
+    var vocalTimingTimeline: [TimedLyricLine]?
+    /// True only for a complete, actually source-timed original lyric body.
+    /// Display estimates, translations and model sidecars never set this flag.
+    var hasCompleteAuthoredWordTiming = false
 
     var synchronizedLines: [TimedLyricLine] {
         timeline ?? lines.map { line in
@@ -86,6 +91,167 @@ struct ParsedLyrics: Hashable {
 
 // The timed lyric parser handles parsing and annotation alignment.
 // This adapter retains the inherited API response and Japanese-reading models.
+/// A precise line duration alone is not word timing. Inspect original source
+/// syllables, and require coverage of every sung line (including LRC-only
+/// rows that a partially supplied YRC payload would omit from the display).
+enum MusicAuthoredLyricCoverage {
+    private static func bodyKey(_ text: String) -> String {
+        text.precomposedStringWithCompatibilityMapping.lowercased()
+            .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
+            .map(String.init).joined()
+    }
+
+    private static func lyricBody(_ raw: [TimedLyricLine], lrc: String, track: Track?) -> [TimedLyricLine] {
+        let lines = LyricDuetParser.apply(lrc: lrc, to: raw)
+        let credits = LyricsParser.creditIndices(lines.map { ($0.time, $0.text) })
+        return lines.enumerated().compactMap { index, line in
+            guard !credits.contains(index), !bodyKey(line.text).isEmpty,
+                  !["纯音乐，请欣赏", "没有填词的纯音乐"].contains(where: line.text.contains),
+                  !(index == 0 && track.map { LyricsParser.isTitleHeader(line.text, track: $0) } == true)
+            else { return nil }
+            return line
+        }
+    }
+
+    /// The visual parser continues to prefer YRC. For vocal quotas only,
+    /// retain genuinely missing original LRC rows, without duplicating a
+    /// corresponding timed row or interpreting translated/romanized tracks.
+    static func originalHapticTimeline(displayed: [TimedLyricLine], originalLRC: [TimedLyricLine],
+                                       lrc: String, track: Track?) -> [TimedLyricLine] {
+        let ordinary = lyricBody(originalLRC, lrc: lrc, track: track)
+        guard !displayed.isEmpty, !ordinary.isEmpty else { return displayed.isEmpty ? ordinary : displayed }
+        let byText = Dictionary(grouping: displayed, by: { bodyKey($0.text) })
+        let starts = displayed.map(\.time).sorted()
+        func hasNearbyStart(_ start: Double) -> Bool {
+            var low=0, high=starts.count
+            while low < high {
+                let mid=(low+high)/2
+                if starts[mid] < start - 0.20 { low=mid+1 } else { high=mid }
+            }
+            return low < starts.count && starts[low] <= start + 0.20
+        }
+        let extra = ordinary.filter { row in
+            guard !hasNearbyStart(row.time) else { return false }
+            return !(byText[bodyKey(row.text)]?.contains { abs($0.time - row.time) <= 1.0 } ?? false)
+        }
+        return (displayed + extra).sorted { $0.time < $1.time }
+    }
+
+    /// A provider may explicitly attach the closed Japanese consonant to the
+    /// following voiced unit at the same time. This is not a missing word and
+    /// does not create a separate acoustic anchor.
+    static func isZeroDurationAttachment(_ text: String) -> Bool {
+        let key = bodyKey(text)
+        return key == "っ" || key == "ッ"
+    }
+
+    static func fullyTimed(_ line: TimedLyricLine, allowsSingleShortGroup: Bool = false) -> Bool {
+        guard line.timingKind == .precise, line.time.isFinite, line.time >= 0,
+              let duration = line.duration, duration.isFinite, duration > 0,
+              (line.time + duration).isFinite, !line.syllables.isEmpty,
+              !bodyKey(line.text).isEmpty,
+              bodyKey(line.syllables.map(\.text).joined()) == bodyKey(line.text) else { return false }
+        let sung = line.syllables.filter { !bodyKey($0.text).isEmpty }
+        guard !sung.isEmpty else { return false }
+        var lastStart = -Double.infinity
+        var positiveSpans = 0
+        for (index, word) in sung.enumerated() {
+            guard word.sourceTimedStart, word.startTime.isFinite, word.endTime.isFinite,
+                  word.startTime >= max(0, line.time - 0.12),
+                  word.startTime > lastStart, word.endTime >= word.startTime,
+                  word.endTime <= line.time + duration + 0.25 else { return false }
+            if word.endTime == word.startTime {
+                // Only an explicitly timed closed consonant sharing the
+                // following positive span is an admissible zero-length unit.
+                // Arbitrary missing timestamps, reversed times and duplicate
+                // independent sung anchors still invalidate coverage.
+                guard isZeroDurationAttachment(word.text), index + 1 < sung.count,
+                      sung[index + 1].sourceTimedStart,
+                      sung[index + 1].startTime == word.startTime,
+                      sung[index + 1].endTime > sung[index + 1].startTime else { return false }
+                continue
+            }
+            lastStart = word.startTime
+            positiveSpans += 1
+        }
+        guard positiveSpans > 0 else { return false }
+        // Recognize an explicitly timed short phrase in an otherwise
+        // demonstrably word-timed source. A collection of single whole-line
+        // spans must not be mistaken for genuine multi-unit timing.
+        if positiveSpans == 1 {
+            let tokenizer = NLTokenizer(unit: .word)
+            tokenizer.string = line.text
+            let maxWords = allowsSingleShortGroup && bodyKey(line.text).count <= 20 ? 3 : 1
+            var count = 0
+            tokenizer.enumerateTokens(in: line.text.startIndex..<line.text.endIndex) { range, _ in
+                if !bodyKey(String(line.text[range])).isEmpty { count += 1 }
+                return count <= maxWords
+            }
+            guard count <= maxWords else { return false }
+        }
+        return true
+    }
+
+    static func complete(response: LyricResponse, track: Track? = nil) -> Bool {
+        guard !MusicInstrumentalHapticPolicy.isInstrumental(title: track?.name ?? "",
+                    hasLyricsInstrumentalMarker: response.pureMusic == true) else { return false }
+        let lrc = LyricsParser.removingCredits(fromLRC: response.lrc?.lyric ?? "")
+        let yrc = (response.yrc?.lyric ?? "").components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("{") }.joined(separator: "\n")
+        return complete(lrc: lrc, yrc: yrc, yrcLines: TimedLyricParser.parseYRC(yrc),
+                        lrcLines: TimedLyricParser.parseLRC(lrc), track: track)
+    }
+
+    /// Playback passes the already parsed original tracks and filtered body;
+    /// no second source parse or translated/romanized text processing.
+    static func complete(lrc: String, yrc: String, yrcLines: [TimedLyricLine],
+                         lrcLines: [TimedLyricLine], track: Track?,
+                         displayedOriginal: [TimedLyricLine]? = nil) -> Bool {
+        let sourceLines = yrcLines.isEmpty ? lrcLines : yrcLines
+        let markers = ["纯音乐，请欣赏", "没有填词的纯音乐"]
+        guard !MusicInstrumentalHapticPolicy.isInstrumental(title: track?.name ?? ""),
+              !(sourceLines.count <= 10 && sourceLines.contains { line in markers.contains(where: line.text.contains) })
+        else { return false }
+        let original = displayedOriginal.map { $0.filter { !bodyKey($0.text).isEmpty } } ?? lyricBody(sourceLines, lrc: lrc, track: track)
+        let hasIndependentWordSpans = original.contains { line in
+            line.syllables.filter { unit in unit.sourceTimedStart && unit.endTime > unit.startTime &&
+                !bodyKey(unit.text).isEmpty }.count > 1 && fullyTimed(line)
+        }
+        guard !original.isEmpty, original.allSatisfy({
+            fullyTimed($0, allowsSingleShortGroup: hasIndependentWordSpans)
+        }) else { return false }
+        let precise = yrcLines.isEmpty ? [] : original
+        let ordinary = yrcLines.isEmpty ? [] : lyricBody(lrcLines, lrc: lrc, track: track)
+        // If an explicit word-timing track exists, every normal LRC row must
+        // have a corresponding original timed row, not just a translation.
+        // Use a one-use match for repeated chorus lines; minor provider offsets
+        // are accepted only inside a tight, text-equal time window.
+        if !precise.isEmpty {
+            var consumed = Set<Int>()
+            let candidates = Dictionary(grouping: precise.indices, by: { bodyKey(precise[$0].text) })
+            for line in ordinary {
+                let key = bodyKey(line.text)
+                guard let match = candidates[key]?.filter({ !consumed.contains($0) &&
+                    abs(precise[$0].time - line.time) <= 1.0
+                }).min(by: { abs(precise[$0].time - line.time) < abs(precise[$1].time - line.time) })
+                else { return false }
+                consumed.insert(match)
+            }
+            // A parser can drop untimed text before the first YRC word marker.
+            // Do not label such an original payload as fully synchronized.
+            let prefixPattern = #"^\s*\[[^\]]+\]([^\(]*)\(\d+,\d+"#
+            for raw in yrc.components(separatedBy: .newlines) {
+                guard let match = raw.range(of: prefixPattern, options: .regularExpression),
+                      let bracket = raw[match].firstIndex(of: "]"),
+                      let marker = raw[match].lastIndex(of: "("), bracket < marker
+                else { continue }
+                if !bodyKey(String(raw[raw.index(after: bracket)..<marker])).isEmpty { return false }
+            }
+        }
+        return true
+    }
+}
+
 enum LyricsParser {
     static func parseLRC(_ source: String) -> [(time: TimeInterval, text: String)] {
         TimedLyricParser.parseLRC(source).map { ($0.time, $0.text) }
@@ -221,12 +387,15 @@ enum LyricsParser {
         // Netease writes only credit lines as JSON inside YRC.
         let yrc = (response.yrc?.lyric ?? "").components(separatedBy: .newlines)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("{") }.joined(separator: "\n")
+        var originalYRC: [TimedLyricLine] = []
+        var originalLRC: [TimedLyricLine] = []
         var native = TimedLyricParser.parse(
             yrc: yrc, lrc: lrc,
             translatedYRC: response.ytlrc?.lyric ?? "",
             translatedLRC: response.tlyric?.lyric ?? "",
             romanizedYRC: response.yromalrc?.lyric ?? "",
-            romanizedLRC: response.romalrc?.lyric ?? "")
+            romanizedLRC: response.romalrc?.lyric ?? "",
+            inspectOriginals: { originalYRC = $0; originalLRC = $1 })
         var result = ParsedLyrics()
         result.isInstrumental = response.pureMusic == true
         result.contributor = response.lyricUser?.nickname
@@ -245,6 +414,11 @@ enum LyricsParser {
             native.removeFirst()
         }
         result.timeline = native
+        result.vocalTimingTimeline = result.isInstrumental ? [] :
+            (originalYRC.isEmpty ? native : MusicAuthoredLyricCoverage.originalHapticTimeline(
+                displayed: native, originalLRC: originalLRC, lrc: lrc, track: track))
+        result.hasCompleteAuthoredWordTiming = !result.isInstrumental && MusicAuthoredLyricCoverage.complete(
+            lrc: lrc, yrc: yrc, yrcLines: originalYRC, lrcLines: originalLRC, track: track, displayedOriginal: native)
         let timedTranslation = TimedLyricParser.parseYRC(response.ytlrc?.lyric ?? "")
         let canEstimateLines = !MusicInstrumentalHapticPolicy.isInstrumental(title: track?.name ?? "",
                                                                             hasLyricsInstrumentalMarker: result.isInstrumental)

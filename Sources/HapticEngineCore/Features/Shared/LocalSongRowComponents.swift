@@ -374,6 +374,8 @@ struct TrackContextPreview<Items: View>: ViewModifier {
     var previewHeight: CGFloat = 50
     var preview: () -> AnyView = { AnyView(EmptyView()) }
     var keepsLiftBackdrop = false
+    var sourceCornerRadius:CGFloat = 15
+    var showsPreviewBackdrop = true
     var songOwner: MusicAlignmentTrackKey? = nil
     var songMenuSession: TrackSongMenuSession? = nil
     @ViewBuilder var items: () -> Items
@@ -410,13 +412,13 @@ struct TrackContextPreview<Items: View>: ViewModifier {
         } else if useNativeLift {
             content
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { previewWidth = $0 }
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius:sourceCornerRadius,style:.continuous))
                 .contextMenu(menuItems: visibleItems) {
                     if previewWidth > 0 {
                         previewWithIdentity()
                             .frame(width: previewWidth, height: min(92, max(44, previewHeight)))
-                            .background(Color(uiColor: .secondarySystemBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .background(showsPreviewBackdrop ? Color(uiColor:.secondarySystemBackground):Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius:sourceCornerRadius,style:.continuous))
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -456,11 +458,11 @@ private struct AlignmentMenuSnapshot: Equatable {
 @MainActor
 private extension MusicModelAlignmentDisplay {
     func badgeSnapshot(_ key: MusicAlignmentTrackKey) -> AlignmentBadgeSnapshot {
-        .init(key:key,state: state(for: key), stem: stemStages[key], cacheRevision: singingCacheRevision)
+        .init(key:key,state: badgeState(for: key), stem: stemStages[key], cacheRevision: singingCacheRevision)
     }
     func badgePublisher(_ key: MusicAlignmentTrackKey) -> AnyPublisher<AlignmentBadgeSnapshot, Never> {
-        Publishers.CombineLatest3($states, $stemStages, $singingCacheRevision)
-            .map { .init(key:key,state: $0.0[key] ?? .hidden, stem: $0.1[key], cacheRevision: $0.2) }
+        Publishers.CombineLatest4($states, $stemStages, $singingCacheRevision, $authoredCoverage)
+            .map { .init(key:key,state: Self.badgeState(model: $0.0[key] ?? .hidden, authored: $0.3[key] ?? .checking), stem: $0.1[key], cacheRevision: $0.2) }
             .removeDuplicates().eraseToAnyPublisher()
     }
     func menuSnapshot(_ key: MusicAlignmentTrackKey) -> AlignmentMenuSnapshot {
@@ -539,6 +541,69 @@ struct IndependentAlignmentProgressSlots: Equatable {
     }
 }
 
+/// Pure presentation mapping shared by every homepage card. No job state
+/// is changed or fabricated by this wrapper.
+struct HomeAlignmentBadgePresentation:Equatable {
+    let kind:NativeAlignmentSlotKind
+    var completeGreen=false
+    var animates=false
+    var label=""
+    var value=""
+    static func stem(_ state:IndependentAlignmentProgressSlots.Stem)->Self {
+        switch state {
+        case .hidden:return .init(kind:.hidden)
+        case .saved:return .init(kind:.singing,animates:true,label:"支持演唱")
+        case .generating(let stage):return .init(kind:.progress,animates:true,label:stage.title,value:stage.countText ?? "")
+        }
+    }
+    static func lyrics(_ state:MusicModelAlignmentDisplay.State)->Self {
+        switch state {
+        case .hidden,.interrupted,.failed:return .init(kind:.hidden)
+        case .queued:return .init(kind:.queued,label:"等待对齐")
+        case .running(let done,let total):
+            return .init(kind:.progress,animates:true,label:MusicAlignmentRingProgress.accessibilityStage(for:done,total:total),value:"\(done) / \(total)")
+        case .paused(let done,let total):
+            return .init(kind:.progress,label:"歌词对齐暂停，回到前台自动继续",value:"\(done) / \(total)")
+        case .partial(let done,let total):
+            return .init(kind:.breathing,animates:true,label:"歌词部分对齐",value:"已对齐 \(done)/\(total) 句，\(total-done) 句使用原时间")
+        case .aligned:return .init(kind:.breathing,animates:true,label:"歌词与触感已对齐")
+        case .fullyAligned:return .init(kind:.breathing,completeGreen:true,animates:true,label:"歌词全部对齐")
+        }
+    }
+}
+
+@available(iOS 17,*)
+@MainActor
+private struct HomeAlignmentNativeSlot:View {
+    let presentation:HomeAlignmentBadgePresentation
+    let color:UIColor
+    let progress:MusicAlignmentProgressMotion
+    let active:Bool
+    let phase:Double
+    let offset:Double
+    @State private var relay=NativeAlignmentSlotRelay()
+    @ViewBuilder var body:some View {
+        if presentation.kind == .hidden {
+            // No native host, geometry observer or linked cue listener for a
+            // status that does not exist; reserve only its fixed layout slot.
+            Color.clear.frame(width:20,height:20)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            VisibleAlignmentBadge(active:active && presentation.animates) { visible in
+                NativeAlignmentLinkedSlotSurface(kind:presentation.kind,color:color,progress:progress,
+                    active:visible,phase:phase,relay:relay)
+                    .frame(width:20,height:20)
+            }
+            .frame(width:20,height:20)
+            .appPageLinkedNativeCue { cue,uptime in relay.pulse(cue,uptime:uptime,offset:offset) }
+            .allowsHitTesting(false)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel(Text(presentation.label))
+            .accessibilityValue(Text(presentation.value))
+        }
+    }
+}
+
 struct ModelAlignmentRowBadge: View {
     @Environment(\.appThemePalette) private var appThemePalette
     enum Fallback { case none }
@@ -608,28 +673,34 @@ struct ModelAlignmentRowBadge: View {
         Group {
             if independentProgressColumns {
                 let slots=IndependentAlignmentProgressSlots(stemStage:stemStage,singing:singing,lyrics:visible)
-                HStack(spacing:7) {
-                    ZStack {
-                        Color.clear.accessibilityHidden(true).allowsHitTesting(false)
-                        switch slots.stem {
-                        case .hidden: EmptyView()
-                        case .generating(let stage):
-                            stemBadge(stage).appPageElementMotion(.button,phaseOffset:0.18)
-                        case .saved:
-                            singingMark.appPageElementMotion(.button,phaseOffset:0.18)
-                        }
+                if #available(iOS 17,*) {
+                    let stem=HomeAlignmentBadgePresentation.stem(slots.stem)
+                    let lyric=HomeAlignmentBadgePresentation.lyrics(slots.lyrics)
+                    let active = !reduceMotion && scenePhase != .background
+                    let phase = reduceMotion ? 0:pulseClock.phase(at:Date().timeIntervalSinceReferenceDate)
+                    HStack(spacing:7) {
+                        HomeAlignmentNativeSlot(presentation:stem,color:UIColor(appThemePalette.accent),
+                            progress:stemProgress.motion,active:active,phase:phase,offset:0.18)
+                        HomeAlignmentNativeSlot(presentation:lyric,color:UIColor(lyric.completeGreen ? Color.green:appThemePalette.accent),
+                            progress:motion,active:active,phase:phase,offset:0.34)
                     }
-                    .frame(width:20,height:20)
-                    .allowsHitTesting(false)
-                    ZStack {
-                        Color.clear.accessibilityHidden(true).allowsHitTesting(false)
-                        alignmentBadge(slots.lyrics)
-                            .appPageElementMotion(.button,phaseOffset:0.34)
-                    }
-                    .frame(width:20,height:20)
-                    .allowsHitTesting(false)
+                    .fixedSize(horizontal:true,vertical:false)
+                } else {
+                    HStack(spacing:7) {
+                        ZStack {
+                            Color.clear.accessibilityHidden(true)
+                            switch slots.stem {
+                            case .hidden:EmptyView()
+                            case .generating(let stage):stemBadge(stage)
+                            case .saved:singingMark
+                            }
+                        }.frame(width:20,height:20).allowsHitTesting(false)
+                        ZStack {
+                            Color.clear.accessibilityHidden(true)
+                            alignmentBadge(slots.lyrics)
+                        }.frame(width:20,height:20).allowsHitTesting(false)
+                    }.fixedSize(horizontal:true,vertical:false)
                 }
-                .fixedSize(horizontal:true,vertical:false)
             } else if fixedLocalColumns {
                 HStack(spacing: 9) {
                     ZStack {
@@ -668,6 +739,7 @@ struct ModelAlignmentRowBadge: View {
             }
             .task(id: refresh) {
                 guard refresh.active else{return}
+                await MusicAlignmentJobs.shared.recoverAuthoredTiming(for: track)
                 await MusicAlignmentJobs.shared.recoverBadge(for: track)
             }
             .onAppear {
@@ -736,7 +808,7 @@ struct ModelAlignmentRowBadge: View {
                     do { try await Task.sleep(for: .seconds(seconds + 0.025)) } catch { return }
                     guard !Task.isCancelled,presentationKey==key else{return}
                     settle=nil
-                    guard scenePhase == .active,status.state(for:key)==value else{return}
+                    guard scenePhase == .active,status.badgeState(for:key)==value else{return}
                     withAnimation(.easeOut(duration: 0.19)) { presentation = value }
                 }
             } else {

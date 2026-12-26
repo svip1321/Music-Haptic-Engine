@@ -1,7 +1,9 @@
 import AVFoundation
 import CryptoKit
+import Combine
 import Foundation
 import ImageIO
+import Network
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -18,6 +20,120 @@ struct LocalAutomaticPairingPlan {
     }
 }
 
+/// Explicit per-recording network work state. Only the two affected cover
+/// observers receive a changed Boolean, not a global grid animation tick.
+@MainActor
+final class LocalAutomaticPairingDisplay {
+    struct Ticket: Equatable {
+        let key: MusicAlignmentTrackKey
+        let generation: UUID
+    }
+    private let active = CurrentValueSubject<MusicAlignmentTrackKey?, Never>(nil)
+    private var ticket: Ticket?
+    var activeKey: MusicAlignmentTrackKey? { active.value }
+
+    func isActive(_ key: MusicAlignmentTrackKey) -> Bool { active.value == key }
+
+    func activePublisher(for key: MusicAlignmentTrackKey) -> AnyPublisher<Bool, Never> {
+        active.map { $0 == key }.removeDuplicates().eraseToAnyPublisher()
+    }
+
+    @discardableResult
+    func begin(_ key: MusicAlignmentTrackKey) -> Ticket {
+        let next = Ticket(key:key,generation:UUID())
+        ticket = next
+        if active.value != key { active.send(key) }
+        return next
+    }
+
+    func finish(_ value: Ticket) {
+        guard ticket == value else { return }
+        ticket = nil
+        if active.value != nil { active.send(nil) }
+    }
+
+    func retire(_ key:MusicAlignmentTrackKey) {
+        guard let ticket, ticket.key == key else { return }
+        finish(ticket)
+    }
+}
+
+/// Network recovery invalidates only incomplete network attempts, not good
+/// local/manual/cache matches or an in-flight recording. Starting a request
+/// before connectivity is restored must not consume its next recovery retry.
+struct LocalAutomaticPairingRetryLedger {
+    struct Ticket: Equatable {
+        fileprivate let path:String
+        fileprivate let id:UUID
+        fileprivate let epoch:UInt64
+        fileprivate let started:Date
+    }
+    private enum Outcome { case preparing, network, settled, incomplete }
+    private struct Attempt {
+        let ticket:Ticket
+        var outcome:Outcome
+    }
+    private var attempts:[String:Attempt] = [:]
+    private var epoch:UInt64 = 0
+    private var permissionFallbackUsed=false
+    let interval:TimeInterval
+    init(interval:TimeInterval = 15 * 60) { self.interval=interval }
+
+    func permits(_ path:String, now:Date=Date()) -> Bool {
+        guard let attempt=attempts[path] else{return true}
+        switch attempt.outcome {
+        case .preparing,.network: return false
+        case .settled: return now.timeIntervalSince(attempt.ticket.started) >= interval
+        case .incomplete: return attempt.ticket.epoch != epoch || now.timeIntervalSince(attempt.ticket.started) >= interval
+        }
+    }
+
+    mutating func begin(_ path:String, now:Date=Date()) -> Ticket? {
+        guard permits(path,now:now) else{return nil}
+        let ticket=Ticket(path:path,id:UUID(),epoch:epoch,started:now)
+        attempts[path]=Attempt(ticket:ticket,outcome:.preparing)
+        return ticket
+    }
+
+    mutating func beginNetwork(_ ticket:Ticket) {
+        guard attempts[ticket.path]?.ticket == ticket else{return}
+        attempts[ticket.path]?.outcome = .network
+    }
+
+    /// Return true if restoration arrived during this unfinished request.
+    /// Its successor is queued only after this ticket has actually finished.
+    @discardableResult
+    mutating func finish(_ ticket:Ticket, unresolved:Bool) -> Bool {
+        guard let attempt=attempts[ticket.path],attempt.ticket == ticket else{return false}
+        let incomplete=attempt.outcome == .network && unresolved
+        attempts[ticket.path]?.outcome = incomplete ? .incomplete : .settled
+        return incomplete && ticket.epoch != epoch
+    }
+
+    mutating func retire(_ path:String) { attempts[path]=nil }
+
+    mutating func recover() { epoch &+= 1 }
+
+    /// Some first-launch network consent sheets cause only inactive/active
+    /// and the system path can stay satisfied. Allow one fallback per process
+    /// when real network work has been blocked/incomplete. Ordinary repeated
+    /// Control Center / notification overlays cannot continually clear cooldown.
+    @discardableResult
+    mutating func recoverFromPermissionSheet() -> Bool {
+        guard !permissionFallbackUsed, attempts.values.contains(where:{
+            $0.outcome == .network || $0.outcome == .incomplete
+        }) else{return false}
+        permissionFallbackUsed=true
+        recover()
+        return true
+    }
+
+    func needsRecovery(_ path:String) -> Bool {
+        guard let attempt=attempts[path] else{return false}
+        return attempt.outcome == .incomplete && attempt.ticket.epoch != epoch
+    }
+}
+
 /// User-owned music in Documents, with an optional 音乐 subfolder. This index holds references, never
 /// copies files, and does not let the offline-download janitor touch imports.
 @MainActor
@@ -30,6 +146,9 @@ final class LocalMusicLibrary: ObservableObject {
     }
 
     @Published private(set) var tracks: [Track] = []
+    /// The first home grid is not an empty library while disk indexing is
+    /// still in flight. Reveal it only after the first visible artwork batch.
+    @Published private(set) var initialHomeReady = false
     @Published private(set) var isRefreshing = false
     @Published private(set) var unreadableFileCount = 0
 
@@ -44,10 +163,150 @@ final class LocalMusicLibrary: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var covers: [Track: (Date, String?)] = [:]
     private var coverRequests: [Track: Task<String?, Never>] = [:]
+    enum HomeArtwork {
+        case photo(UIImage)
+        case missing
+        var image: UIImage? {
+            if case .photo(let value) = self { return value }
+            return nil
+        }
+    }
+    // Only first-screen images are held strongly; scrolling cards use the
+    // existing bounded ImageCache. Keep the prepared pixels, not just URLs,
+    // so the first native layer transaction cannot show a fallback color.
+    private var initialHomeArtwork: [Track:HomeArtwork] = [:]
+
+    func preparedHomeArtwork(for track:Track) -> HomeArtwork? {
+        initialHomeArtwork[track]
+    }
+
+    func resolveHomeArtwork(for track: Track) async -> HomeArtwork {
+        // Manual choice always wins, including when an automatic lookup is
+        // finishing in parallel. This is the existing manual/local/auto order.
+        if let manual=await ManualTrackArtwork.saved(for:track),
+           let image=await ImageCache.shared.image(for:manual.withLocalImagePixelLimit(768)) {
+            return .photo(image)
+        }
+        guard !Task.isCancelled else { return .missing }
+        if let address=await artwork(for:track),
+           let url=address.resizedImageURL(768),url.isFileURL,
+           let image=await ImageCache.shared.image(for:url) {
+            return .photo(image)
+        }
+        return .missing
+    }
+
+    func refreshPreparedHomeArtwork(_ artwork:HomeArtwork,for track:Track) {
+        if initialHomeArtwork[track] != nil { initialHomeArtwork[track]=artwork }
+    }
+
+    /// Bound launch work to eight visible slots, respecting the user's
+    /// persisted ordering. Off-main I/O/decoding stays in the existing
+    /// artwork lookup and image cache; no network catalog request is awaited.
+    private func prepareInitialHomeArtwork(_ tracks:[Track]) async {
+        let ordered=PreviewSongSlotOrdering.reconcile(PreviewSongSlots.shared.assigned,
+                    paths:tracks.compactMap(\.localRelativePath))
+        let byPath=Dictionary(tracks.compactMap { track in
+            track.localRelativePath.map { ($0.precomposedStringWithCanonicalMapping,track) }
+        },uniquingKeysWith:{first,_ in first})
+        let visible=(0..<PreviewSongSlotOrdering.minimum).compactMap {
+            ordered[String($0)].flatMap{byPath[$0]}
+        }
+        for track in visible {
+            guard !Task.isCancelled else {return}
+            initialHomeArtwork[track]=await resolveHomeArtwork(for:track)
+        }
+    }
+
+    let automaticPairingDisplay = LocalAutomaticPairingDisplay()
     private var pairingQueue: [Track] = []
     private var pairingTask: Task<Void,Never>?
-    private var pairingAttempts: [String:Date] = [:]
-    private static let retryInterval: TimeInterval = 15 * 60
+    private var pairingRetry = LocalAutomaticPairingRetryLedger()
+    private let pairingPathMonitor = NWPathMonitor()
+    private var pairingPathConnected:Bool?
+    private var pairingBackgrounded=false
+    private var pairingInactive=false
+    #if DEBUG && targetEnvironment(simulator)
+    private var syntheticPairingArmed=false
+    func armSyntheticPairingPreview() {
+        guard syntheticPairingPreview,!syntheticPairingArmed else{return}
+        syntheticPairingArmed=true
+        let fixtures=tracks.filter {
+            ["MHE Layout 0","MHE Layout A deliberately long song title acoustic version"].contains($0.name)
+        }
+        for track in fixtures {if let path=track.localRelativePath {pairingRetry.retire(path)}}
+        enqueueAutomaticPairing(fixtures)
+    }
+    #endif
+
+    private init() {
+        pairingInactive=UIApplication.shared.applicationState == .inactive
+        let center=NotificationCenter.default
+        center.addObserver(forName:.manualTrackArtworkChanged,object:nil,queue:.main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.initialHomeArtwork.removeAll() }
+        }
+        center.addObserver(forName:UIApplication.willResignActiveNotification,object:nil,queue:.main) { [weak self] _ in
+            MainActor.assumeIsolated {self?.pairingInactive=true}
+        }
+        center.addObserver(forName:UIApplication.didEnterBackgroundNotification,object:nil,queue:.main) { [weak self] _ in
+            MainActor.assumeIsolated {self?.pairingBackgrounded=true;self?.pairingInactive=true}
+        }
+        center.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main) { [weak self] _ in
+            MainActor.assumeIsolated {self?.automaticPairingDidBecomeActive()}
+        }
+        pairingPathMonitor.pathUpdateHandler={ [weak self] path in
+            let connected=path.status == .satisfied
+            Task { @MainActor [weak self] in self?.automaticPairingPathChanged(connected:connected) }
+        }
+        pairingPathMonitor.start(queue:DispatchQueue(label:"haptic.localPairing.network",qos:.utility))
+    }
+
+    private var syntheticPairingPreview:Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["MHE_AUTOMATIC_PAIRING_UI_TEST"] == "1"
+        #else
+        return false
+        #endif
+    }
+
+    private func automaticPairingPathChanged(connected:Bool) {
+        let previous=pairingPathConnected
+        pairingPathConnected=connected
+        // Only a genuine restored path qualifies, not initial/duplicate
+        // satisfied callbacks or network type changes while connected.
+        guard !syntheticPairingPreview,previous == false,connected else{return}
+        pairingRetry.recover()
+        enqueueRecoveryPairing()
+    }
+
+    private func automaticPairingDidBecomeActive() {
+        let background=pairingBackgrounded,inactive=pairingInactive
+        pairingBackgrounded=false;pairingInactive=false
+        if !syntheticPairingPreview {
+            if background {
+                // Returning from system Settings may not change NWPath for
+                // per-app WLAN/cellular authorization, so retry missing
+                // network fields once on a real foreground return as well.
+                pairingRetry.recover()
+                enqueueRecoveryPairing()
+                return
+            }
+            if inactive,pairingRetry.recoverFromPermissionSheet() {
+                enqueueRecoveryPairing()
+                return
+            }
+        }
+        // A real background pause leaves pending items in place. No extra
+        // directory scan, task delay, or broad observable UI state mutation.
+        enqueueAutomaticPairing([])
+    }
+
+    private func enqueueRecoveryPairing() {
+        let unfinished=tracks.filter { track in
+            track.localRelativePath.map{pairingRetry.needsRecovery($0)} ?? false
+        }
+        enqueueAutomaticPairing(unfinished)
+    }
 
     private nonisolated static func automaticArtworkScope(_ key: String) -> String {
         "local-auto-artwork:" + key
@@ -177,14 +436,21 @@ final class LocalMusicLibrary: ObservableObject {
             let change = await Task.detached(priority: .utility) { await Self.scanChanges(reusing: old) }.value
             if let change {
                 for track in change.invalidatedCovers {
+                    automaticPairingDisplay.retire(MusicAlignmentTrackKey(track))
                     covers[track] = nil
-                    if let path = track.localRelativePath { pairingAttempts[path] = nil }
+                    initialHomeArtwork[track] = nil
+                    if let path = track.localRelativePath { pairingRetry.retire(path) }
                 }
                 let changed = entries.count != change.entries.count || !change.invalidatedCovers.isEmpty
                 entries = change.entries
+                if !initialHomeReady {
+                    await prepareInitialHomeArtwork(change.tracks)
+                }
                 if tracks != change.tracks { tracks = change.tracks }
                 if unreadableFileCount != change.unreadable { unreadableFileCount = change.unreadable }
+                if !initialHomeReady { initialHomeReady=true }
                 if changed { NotificationCenter.default.post(name: .hapticEngineStorageFootprintDidChange, object: nil) }
+                MusicAlignmentJobs.shared.scanAuthoredTiming(for: change.tracks)
                 enqueueAutomaticPairing(change.tracks)
             }
         } while refreshAgain
@@ -207,7 +473,7 @@ final class LocalMusicLibrary: ObservableObject {
         for track in candidates {
             guard let path=track.localRelativePath,
                   let entry=entries[path],
-                  pairingAttempts[path].map({now.timeIntervalSince($0) >= Self.retryInterval}) ?? true else {continue}
+                  pairingRetry.permits(path,now:now) else {continue}
             let indexed=entry.track
             if prioritize {
                 pairingQueue.removeAll { $0.localRelativePath == path }
@@ -217,7 +483,8 @@ final class LocalMusicLibrary: ObservableObject {
                 pairingQueue.append(indexed)
             }
         }
-        guard pairingTask == nil, !pairingQueue.isEmpty else {return}
+        guard pairingTask == nil, !pairingQueue.isEmpty,
+              UIApplication.shared.applicationState != .background else {return}
         pairingTask=Task { [weak self] in
             guard let self else {return}
             await self.drainAutomaticPairing()
@@ -230,19 +497,41 @@ final class LocalMusicLibrary: ObservableObject {
               !pairingQueue.isEmpty {
             let track=pairingQueue.removeFirst()
             guard let path=track.localRelativePath, entries[path]?.track == track,
-                  pairingAttempts[path].map({Date().timeIntervalSince($0) >= Self.retryInterval}) ?? true else {continue}
-            pairingAttempts[path]=Date()
-            await pairAutomatically(track)
+                  let attempt=pairingRetry.begin(path) else {continue}
+            let unresolved=await pairAutomatically(track,attempt:attempt)
+            if pairingRetry.finish(attempt,unresolved:unresolved),
+               entries[path]?.track == track {
+                enqueueAutomaticPairing([track])
+            }
             // Give foreground touches and audio/animation transactions a
             // scheduling opportunity before another catalog request.
             await Task.yield()
         }
     }
 
-    private func pairAutomatically(_ track:Track) async {
+    /// True means a missing field really entered the network matching path
+    /// but remains unresolved. A no-work local/manual/cache preflight never
+    /// receives a permission-recovery retry.
+    private func pairAutomatically(_ track:Track,attempt:LocalAutomaticPairingRetryLedger.Ticket) async -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // UI test only: deterministic synthetic work on the two named
+        // simulator fixtures. Never enters the device Release build and
+        // never contacts catalogs or changes the real matching result.
+        if syntheticPairingPreview {
+            // Arm from the UI test's first deliberate cover tap after the
+            // app is responsive; simulator launch time must not consume
+            // the test-only synthetic network work window.
+            guard syntheticPairingArmed,
+                  ["MHE Layout 0","MHE Layout A deliberately long song title acoustic version"].contains(track.name) else {return false}
+            let synthetic=automaticPairingDisplay.begin(MusicAlignmentTrackKey(track))
+            defer {automaticPairingDisplay.finish(synthetic)}
+            try? await Task.sleep(for:.seconds(track.name == "MHE Layout 0" ? 14:18))
+            return false
+        }
+        #endif
         let request=ManualLyricsRequest(track: track)
         guard let path=track.localRelativePath, let key=await request.storageKey(),
-              !Task.isCancelled, entries[path]?.track == track else {return}
+              !Task.isCancelled, entries[path]?.track == track else {return false}
         let manualFolder = await DeviceLyricsFolder.shared.read(key,manual:true)
         let manualLyrics = manualFolder != nil ? manualFolder : await ManualLyricsStore.shared.read(key)
         let manualArtwork = await ManualLyricsStore.shared.artwork(key)
@@ -256,7 +545,14 @@ final class LocalMusicLibrary: ObservableObject {
         let projection=track.localLyricsLookupTrack
         // Never guess a missing artist or recording duration. The existing
         // metadata-only matching methods enforce title/version/artist/length.
-        guard projection.duration > 0, !projection.artists.isEmpty else {return}
+        guard projection.duration > 0, !projection.artists.isEmpty,
+              plan.fetchLyrics || plan.fetchArtwork, !Task.isCancelled,
+              entries[path]?.track == track else { return false }
+        pairingRetry.beginNetwork(attempt)
+        // An already matched, manual, local or invalid entry never flashes a
+        // spinner. The ticket ends on success, miss, cancellation or removal.
+        let ticket = automaticPairingDisplay.begin(MusicAlignmentTrackKey(track))
+        defer { automaticPairingDisplay.finish(ticket) }
         var gotLyrics=false
         var gotArtwork=false
         if plan.fetchLyrics,
@@ -269,22 +565,28 @@ final class LocalMusicLibrary: ObservableObject {
         if plan.fetchArtwork, !Task.isCancelled,
            // Respect a manual answer which arrived during the lyric search.
            await ManualLyricsStore.shared.artwork(key) == nil,
-           let hit=await AlternativeLyricsAPI.matchingArtwork(for:projection,requiringAlbum: !LyricsMatching.normalized(projection.album.name).isEmpty),
-           let remote=ManualTrackArtwork.safeURL(hit),
-           let jpeg=await ManualTrackArtwork.jpeg(for:remote),
+           let artwork=await AlternativeLyricsAPI.automaticArtwork(for:projection,requiringAlbum: !LyricsMatching.normalized(projection.album.name).isEmpty),
            !Task.isCancelled, entries[path]?.track == track,
            await request.storageKey() == key,
            await ManualLyricsStore.shared.artwork(key) == nil {
             let scope=Self.automaticArtworkScope(key)
-            if (try? LocalArtworkStorage.write(jpeg,scope:scope)) != nil {
+            if (try? LocalArtworkStorage.write(artwork.jpeg,scope:scope)) != nil {
                 gotArtwork=true
+                initialHomeArtwork[track]=nil
                 NotificationCenter.default.post(name:.localAutomaticArtworkChanged,object:track.id)
             }
         }
         if gotLyrics || gotArtwork {
             NotificationCenter.default.post(name:.hapticEngineStorageFootprintDidChange,object:nil)
-            await PlayerService.shared.reloadAutomaticLocalMetadata(for:track,lyricsReady:gotLyrics,artworkReady:gotArtwork)
+            let lyricsReady=gotLyrics, artworkReady=gotArtwork
+            // Player-side artwork decoding or lyric reconstruction should
+            // not serialize the next song's network request. The player
+            // already rejects stale recording/generation and manual saves.
+            Task { @MainActor in
+                await PlayerService.shared.reloadAutomaticLocalMetadata(for:track,lyricsReady:lyricsReady,artworkReady:artworkReady)
+            }
         }
+        return (plan.fetchLyrics && !gotLyrics) || (plan.fetchArtwork && !gotArtwork)
     }
 
     nonisolated func lyricsResponse(for track: Track) async -> LyricResponse? {

@@ -9,10 +9,9 @@ struct LibraryMenuPulseWitness: UIViewRepresentable {
     let enabled:Bool
     let onPulse:()->Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     func makeUIView(context:Context)->LibraryMenuPulseAnchor { .init() }
     func updateUIView(_ view:LibraryMenuPulseAnchor,context:Context) {
-        view.enabled=enabled && !reduceMotion && scenePhase == .active
+        view.enabled=enabled && !reduceMotion
         view.onPulse=onPulse
     }
     static func dismantleUIView(_ view:LibraryMenuPulseAnchor,coordinator:()) { view.detach() }
@@ -29,7 +28,7 @@ final class LibraryMenuPulseAnchor:UIView,UIGestureRecognizerDelegate {
         g.delaysTouchesBegan=false;g.delaysTouchesEnded=false
         g.delegate=self
         g.onPress={ [weak self] in
-            guard let self,self.enabled else {return}
+            guard let self,self.enabled,UIApplication.shared.applicationState == .active else {return}
             self.onPulse?()
         }
         return g
@@ -55,7 +54,7 @@ final class LibraryMenuPulseAnchor:UIView,UIGestureRecognizerDelegate {
         installedWindow=nil
     }
     func gestureRecognizer(_ gestureRecognizer:UIGestureRecognizer,shouldReceive touch:UITouch)->Bool {
-        guard enabled,let window,window === installedWindow,
+        guard enabled,UIApplication.shared.applicationState == .active,let window,window === installedWindow,
               touch.type == .direct || touch.type == .indirectPointer,
               bounds.width>0,bounds.height>0,bounds.contains(touch.location(in:self)) else {return false}
         // Ignore retained hidden tab views or hidden/covered presentation surfaces.

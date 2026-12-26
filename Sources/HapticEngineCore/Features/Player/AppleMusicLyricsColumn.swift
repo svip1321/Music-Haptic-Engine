@@ -65,7 +65,6 @@ struct AppleMusicLyricsColumn: View {
     @State private var movement: LyricScrollMovement?
     @State private var seekFeedback: LyricSeekFeedback?
     @State private var suspendedActiveRows: Set<Int>?
-    @State private var foregroundCatchUp: UUID?
     @State private var naturalRewind: UInt?
 
     private var displayedActiveRows: Set<Int> {
@@ -78,7 +77,6 @@ struct AppleMusicLyricsColumn: View {
     }
 
     private func cancelForegroundCatchUp() {
-        foregroundCatchUp = nil
         suspendedActiveRows = nil
     }
 
@@ -246,7 +244,6 @@ struct AppleMusicLyricsColumn: View {
                     seekFeedback = nil
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-                    foregroundCatchUp = nil
                     guard isPresented, !isUserScrolling else {
                         suspendedActiveRows = nil
                         return
@@ -256,26 +253,18 @@ struct AppleMusicLyricsColumn: View {
                     if suspendedActiveRows == nil { suspendedActiveRows = displayedActiveRows }
                     seekFeedback = nil
                 }
-                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                    guard suspendedActiveRows != nil, isPresented, !isUserScrolling else {
-                        cancelForegroundCatchUp()
-                        return
+                .onReceive(NotificationCenter.default.publisher(for:UIApplication.willEnterForegroundNotification)
+                    .merge(with:NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification))) { _ in
+                    guard suspendedActiveRows != nil,isPresented,!isUserScrolling else {
+                        cancelForegroundCatchUp();return
                     }
-                    foregroundCatchUp = UUID()
-                }
-                .task(id: foregroundCatchUp) {
-                    guard let token = foregroundCatchUp else { return }
-                    // The old frame is presented first. Its karaoke glyphs
-                    // then catch up before the one scroll to the latest line.
-                    do { try await Task.sleep(for: .milliseconds(reduceMotion ? 34 : 68)) } catch { return }
-                    guard !Task.isCancelled, foregroundCatchUp == token,
-                          isPresented, !isUserScrolling else { return }
-                    let target = cursor.activeIndex
-                    scrollGeometry.handledRevision = cursor.seekRevision
+                    let target=cursor.activeIndex
+                    scrollGeometry.handledRevision=cursor.seekRevision
                     cancelForegroundCatchUp()
-                    guard target != activeIndex else { return }
-                    follow(target, proxy: proxy, height: viewport.size.height,
-                           animated: !reduceMotion, isBrowsingReturn: true)
+                    guard target != activeIndex else{return}
+                    // No delayed old-row presentation or artificial scroll on
+                    // activation. Align the first live layout to the audio clock.
+                    follow(target,proxy:proxy,height:viewport.size.height,animated:false)
                 }
                 .task(id: naturalRewind) {
                     guard let revision = naturalRewind else { return }

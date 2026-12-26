@@ -159,6 +159,10 @@ final class AppThemeIconSynchronizer {
         if explicit { lastFailure = nil }
         schedule()
     }
+    func resumePending() {
+        if pending != nil {schedule()}
+    }
+
     private func schedule() {
         guard !scheduled, !changing else { return }
         scheduled = true

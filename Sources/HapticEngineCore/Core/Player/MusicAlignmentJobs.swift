@@ -4,6 +4,20 @@ import CryptoKit
 import Foundation
 import UIKit
 
+struct LyricSourceFileStamp: Equatable, Sendable {
+    let modified: Date?
+    let bytes: Int?
+    static let missing = Self(modified: nil, bytes: nil)
+    private init(modified: Date?, bytes: Int?) { self.modified = modified; self.bytes = bytes }
+    init(_ file: URL) {
+        let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey,
+                                                       .isRegularFileKey, .isSymbolicLinkKey])
+        if values?.isRegularFile == true, values?.isSymbolicLink != true {
+            self.init(modified: values?.contentModificationDate, bytes: values?.fileSize)
+        } else { self = .missing }
+    }
+}
+
 struct MusicAlignmentTrackKey: Hashable, Sendable {
     let provider: String
     let trackID: Int
@@ -200,6 +214,29 @@ final class MusicModelAlignmentDisplay: ObservableObject {
             return .aligned
         }
     }
+    /// Independent source coverage. Do not write a fake model-result state
+    /// or history entry just because original lyrics carry their own timings.
+    enum AuthoredCoverage: Equatable { case checking, incomplete, complete }
+    @Published private(set) var authoredCoverage: [MusicAlignmentTrackKey: AuthoredCoverage] = [:]
+
+    func authoredStatus(for key: MusicAlignmentTrackKey) -> AuthoredCoverage {
+        authoredCoverage[key] ?? .checking
+    }
+
+    func setAuthoredStatus(_ value: AuthoredCoverage, for key: MusicAlignmentTrackKey) {
+        guard authoredStatus(for: key) != value else { return }
+        if value == .checking { authoredCoverage[key] = nil }
+        else { authoredCoverage[key] = value }
+    }
+
+    static func badgeState(model: State, authored: AuthoredCoverage) -> State {
+        authored == .complete ? .fullyAligned : model
+    }
+
+    func badgeState(for key: MusicAlignmentTrackKey) -> State {
+        Self.badgeState(model: state(for: key), authored: authoredStatus(for: key))
+    }
+
     @Published private(set) var states: [MusicAlignmentTrackKey: State] = [:]
     @Published private(set) var stemStages: [MusicAlignmentTrackKey: MusicStemDisplayProgress] = [:]
     @Published private(set) var pausedStemStages: [MusicAlignmentTrackKey: MusicStemDisplayProgress] = [:]
@@ -294,7 +331,7 @@ final class MusicAlignmentJobs {
         let completion: (Output) -> Void
     }
 
-    enum Submission { case accepted, duplicate, busy }
+    enum Submission { case accepted, duplicate, busy, authoredComplete, authoredChecking }
     let display = MusicModelAlignmentDisplay()
     private let stemGate = MusicAlignmentForegroundGate()
     private var stemWorker: Task<Void, Never>?
@@ -590,6 +627,7 @@ final class MusicAlignmentJobs {
     }
 
     func continueAlignment(for key: MusicAlignmentTrackKey) {
+        guard display.authoredStatus(for: key) != .complete else { return }
         if let request = active, request.key == key, pauseRequested == request.id, stoppingID != request.id {
             pauseRequested = nil
             display.setManuallyPaused(false, for: key)
@@ -620,7 +658,9 @@ final class MusicAlignmentJobs {
             recordLifecycle(request, outcome: .cancelled, reason: .userStoppedAlignment)
         }
         display.setManuallyPaused(false, for: request.key)
-        display.setStemStage(nil, for: request.key)
+        // A parked alignment and standalone Kim worker may share the key.
+        // Cancelling only the redundant alignment must not erase Kim progress.
+        if stemKey != request.key { display.setStemStage(nil, for: request.key) }
         display.set(request.before, for: request.key)
         request.completion(.failure(CancellationError()))
         startNext()
@@ -662,6 +702,129 @@ final class MusicAlignmentJobs {
         Task {
             await ModelAlignmentDiagnostics.shared.record(run: request.id, model: request.language.diagnostic,
                 stage: .taskLifecycle, outcome: outcome, reason: reason)
+        }
+    }
+
+    private struct AuthoredLocalStamp: Equatable, Sendable {
+        let audio: LyricSourceFileStamp
+        let lrc: LyricSourceFileStamp
+        let json: LyricSourceFileStamp
+    }
+    private struct AuthoredReadCache: Sendable {
+        let local: AuthoredLocalStamp
+        let storageKey: String?
+        let manual: LyricSourceFileStamp
+        let cached: [LyricSourceFileStamp]
+        let complete: Bool
+    }
+    private var authoredCache: [MusicAlignmentTrackKey: AuthoredReadCache] = [:]
+    private var authoredReads: [MusicAlignmentTrackKey: (UUID, Task<Void, Never>)] = [:]
+    private var authoredScan: Task<Void, Never>?
+
+    /// The playback source is authoritative when it actually loads; a
+    /// concurrent library lookup from before a manual replacement must lose.
+    func publishAuthoredTiming(for track: Track, complete: Bool) {
+        let key = MusicAlignmentTrackKey(track)
+        authoredReads.removeValue(forKey: key)?.1.cancel()
+        if authoredCache[key]?.complete != complete { authoredCache[key] = nil }
+        acceptAuthoredTiming(complete, for: key)
+    }
+
+    private func acceptAuthoredTiming(_ complete: Bool, for key: MusicAlignmentTrackKey) {
+        display.setAuthoredStatus(complete ? .complete : .incomplete, for: key)
+        if complete, hasJob(key) { stopAlignment(for: key) }
+    }
+
+    /// Same precedence as playback: manual match, local file/embedded text,
+    /// then automatic cache. No network, writes, or model inference here.
+    private static func readAuthoredTiming(for track: Track, previous: AuthoredReadCache?) async -> AuthoredReadCache? {
+        guard LocalMusicLibrary.isLocal(track),
+              let file = LocalMusicLibrary.shared.fileURL(for: track) else { return nil }
+        let local = await Task.detached(priority: .utility) { () -> AuthoredLocalStamp in
+            let stem = file.deletingPathExtension()
+            return .init(audio: .init(file), lrc: .init(stem.appendingPathExtension("lrc")),
+                         json: .init(stem.appendingPathExtension("json")))
+        }.value
+        guard !Task.isCancelled else { return nil }
+        let storageKey: String?
+        if let previous, previous.local.audio == local.audio { storageKey = previous.storageKey }
+        else { storageKey = await ManualLyricsRequest(track: track).storageKey() }
+        let manual: LyricSourceFileStamp
+        let cached: [LyricSourceFileStamp]
+        if let storageKey {
+            manual = await ManualLyricsStore.shared.authoredSourceStamp(storageKey)
+            cached = await DeviceLyricsFolder.shared.authoredSourceStamps(storageKey)
+        } else { manual = .missing; cached = [] }
+        if let previous, previous.local == local, previous.storageKey == storageKey,
+           previous.manual == manual, previous.cached == cached { return previous }
+        let response: LyricResponse?
+        if let storageKey, let matched = await DeviceLyricsFolder.shared.read(storageKey, manual: true) {
+            response = matched.response
+        } else if let storageKey, let matched = await ManualLyricsStore.shared.read(storageKey) {
+            response = matched.response
+        } else if let local = await LocalMusicLibrary.shared.lyricsResponse(for: track) {
+            response = local
+        } else if let storageKey, let matched = await DeviceLyricsFolder.shared.read(storageKey) {
+            response = matched.response
+        } else { response = nil }
+        guard !Task.isCancelled else { return nil }
+        let complete: Bool
+        if let response {
+            complete = await Task.detached(priority: .utility) {
+                MusicAuthoredLyricCoverage.complete(response: response, track: track)
+            }.value
+        } else { complete = false }
+        return .init(local: local, storageKey: storageKey, manual: manual, cached: cached, complete: complete)
+    }
+
+    func recoverAuthoredTiming(for track: Track, recheck: Bool = false) async {
+        let key = MusicAlignmentTrackKey(track)
+        if let (_, existing) = authoredReads[key] { await existing.value; return }
+        guard recheck || display.authoredStatus(for: key) == .checking else { return }
+        let token = UUID()
+        let previous = authoredCache[key]
+        let task = Task { @MainActor [weak self] in
+            let result = await Self.readAuthoredTiming(for: track, previous: previous)
+            guard let self, !Task.isCancelled,
+                  self.authoredReads[key]?.0 == token else { return }
+            self.authoredReads[key] = nil
+            self.authoredCache[key] = result
+            let player = PlayerService.shared
+            if player.currentTrack.map(MusicAlignmentTrackKey.init) == key, let loaded = player.lyrics {
+                // A deliberately selected playback source can differ from
+                // disk fallback precedence. Do not overwrite its decision.
+                guard !player.lyricsSourceLoading else { return }
+                self.acceptAuthoredTiming(loaded.hasCompleteAuthoredWordTiming, for: key)
+            } else {
+                self.acceptAuthoredTiming(result?.complete == true, for: key)
+            }
+        }
+        authoredReads[key] = (token, task)
+        await task.value
+    }
+
+    /// Called on any actual source replacement for this recording, even if
+    /// it is not currently playing. Do not carry a stale green ring forward.
+    func authoredLyricsChanged(for track: Track) {
+        let key = MusicAlignmentTrackKey(track)
+        authoredReads.removeValue(forKey: key)?.1.cancel()
+        authoredCache[key] = nil
+        display.setAuthoredStatus(.checking, for: key)
+        Task { await recoverAuthoredTiming(for: track, recheck: true) }
+    }
+
+    /// A scanner pass may discover edited sidecars with the same audio
+    /// filename. Inspect all indexed tracks serially; unchanged timestamps
+    /// reuse verified coverage and never re-parse or publish new state.
+    func scanAuthoredTiming(for tracks: [Track]) {
+        authoredScan?.cancel()
+        authoredScan = Task { @MainActor [weak self] in
+            guard let self else { return }
+            for track in tracks {
+                guard !Task.isCancelled else { return }
+                await self.recoverAuthoredTiming(for: track, recheck: true)
+                await Task.yield()
+            }
         }
     }
 
@@ -721,6 +884,8 @@ final class MusicAlignmentJobs {
                  durationMs: Int, language: MusicSOFALanguage, vocalModel: MusicVocalModel, models: URL,
                  intent: MusicAlignmentSidecarStore.Intent = .resume,songTitle:String?=nil,
                  completion: @escaping (Output) -> Void) throws -> Submission {
+        guard display.authoredStatus(for: key) != .complete else { return .authoredComplete }
+        guard display.authoredStatus(for: key) != .checking else { return .authoredChecking }
         guard !hasJob(key) else { return .duplicate }
         guard queued.count < 5 else { return .busy }
         let request = Request(id: UUID(), key: key, capture: try MusicAlignmentCapture(original: original),songTitle:songTitle,

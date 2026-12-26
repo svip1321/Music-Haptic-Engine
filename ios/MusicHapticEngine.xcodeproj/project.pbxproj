@@ -23,6 +23,7 @@
 		D9F91CD66CD84FCA9C9D1BF7 /* ThirdPartyNotices in Resources */ = {isa = PBXBuildFile; fileRef = AC5271E2EF9EB2DAABE700F6 /* ThirdPartyNotices */; };
 		F0DD9710241D4A0C3C2100D9 /* HapticEngineCore in Frameworks */ = {isa = PBXBuildFile; productRef = 132004D72BE5242D792F7076 /* HapticEngineCore */; };
 		F8599876FBD0CC842D0B5E84 /* LocalPlaybackAdmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3392DE1AE24C9863DD9E48 /* LocalPlaybackAdmissionTests.swift */; };
+		9742DD452700000000000001 /* AuthoredLineDurationReconciliationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9742DD452700000000000002 /* AuthoredLineDurationReconciliationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -67,6 +68,7 @@
 		DE922B3FD74800DAA3596CB9 /* Tests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Tests.xcconfig; sourceTree = "<group>"; };
 		E2D57F7E6C3F5136DAF6322F /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		F5E2B88CF2AA16179D9F69E8 /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
+		9742DD452700000000000002 /* AuthoredLineDurationReconciliationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthoredLineDurationReconciliationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				5D3392DE1AE24C9863DD9E48 /* LocalPlaybackAdmissionTests.swift */,
+				9742DD452700000000000002 /* AuthoredLineDurationReconciliationTests.swift */,
 			);
 			path = MusicHapticEngineCoreTests;
 			sourceTree = "<group>";
@@ -383,6 +386,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F8599876FBD0CC842D0B5E84 /* LocalPlaybackAdmissionTests.swift in Sources */,
+				9742DD452700000000000001 /* AuthoredLineDurationReconciliationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

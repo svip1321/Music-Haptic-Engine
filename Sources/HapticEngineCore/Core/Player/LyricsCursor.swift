@@ -58,14 +58,9 @@ final class LyricsCursor: ObservableObject {
 
     var playbackTime: TimeInterval { clock.position(duration: duration) + timeOffset }
 
-    private var heldVisualTime: TimeInterval?
-    var visualPlaybackTime: TimeInterval { heldVisualTime ?? playbackTime }
-
-    func holdVisualTime() {
-        if heldVisualTime == nil { heldVisualTime = playbackTime }
-    }
-
-    func releaseVisualTime() { heldVisualTime = nil }
+    // An inactive display does not need a frozen media clock. The first
+    // live frame always reads the current projected playback time.
+    var visualPlaybackTime: TimeInterval { playbackTime }
 
     func timeUntilFocus(at lyricTime: TimeInterval) -> TimeInterval? {
         guard rate > 0 else { return nil }

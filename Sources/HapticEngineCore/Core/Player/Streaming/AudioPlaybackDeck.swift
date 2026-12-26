@@ -26,6 +26,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private(set) var channelCount: AVAudioChannelCount = 2
     private var multichannelSingingRoute: MusicStereoLayout.FrontRoute?
     private var player: AudioPlayer?
+    private let retirement = PlaybackRetirementFence()
+    private let preparationGate = MiniAudioCommandGate()
     private var loadContinuation: CheckedContinuation<Bool, Never>?
     private var source: URL?
     private var finishedPosition: TimeInterval?
@@ -91,7 +93,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
 
     func load(_ source: URL, identifier: Int? = nil,
               startAt: TimeInterval = 0, autoplay: Bool = false, bufferDuration: TimeInterval = 8) async -> Bool {
-        clear()
+        clear(retireForReplacement:true)
         let id = UUID()
         itemID = id
         itemIdentifier = identifier
@@ -101,35 +103,67 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         isSeeking = true
         transition(to: .loading)
         let format = await AudioPlaybackFormat.load(from: source)
+        // A rapidly replaced recording may still be retiring on its own
+        // serial audio queue. It is muted; do not start overlapping hardware.
+        await retirement.wait()
         guard itemID == id, !Task.isCancelled else { return false }
-        // A route/interruption can have deactivated the session since launch.
-        // Activate again before opening a new hardware output; never alter
-        // the system's volume or mute position.
-        do {try AVAudioSession.sharedInstance().setActive(true)}
-        catch {
+        // Hold the retirement fence throughout preparation, including a
+        // superseded player that must be stopped before the next one opens.
+        // Hardware/session setup and installing the PCM tap can block; none
+        // of them belongs to the main actor driving the cover animation.
+        retirement.begin()
+        let ticket=preparationGate.issue()
+        let gate=preparationGate
+        let route=format.flatMap {
+            MusicStereoLayout.resolve(format:$0,isFLAC:source.isFileURL && source.pathExtension.lowercased()=="flac")?.route
+        }
+        let sink=sampleSink
+        let dataSink=httpDataSink
+        let prepared:Result<AudioPlayer?,Error> = await PlaybackPreparationLane.run {
+            guard gate.contains(ticket) else {return .success(nil)}
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                guard gate.contains(ticket) else {return .success(nil)}
+                let candidate=AudioPlayer(
+                    configuration:AudioPlayerConfiguration(
+                        bufferSizeInSeconds:max(bufferDuration,8),
+                        secondsRequiredToStartPlaying:0.3,gracePeriodAfterSeekInSeconds:0.1),
+                    outputFormat:format,httpDataSink:dataSink)
+                guard candidate.waitForOutputUnitPreparation() else {
+                    return .failure(AudioPlayerError.audioSystemError(.playerNotFound))
+                }
+                candidate.singingMixer.setMultichannelRoute(route)
+                candidate.volume=0
+                if let sink {
+                    candidate.frameFiltering.add(entry:"hapticEngine.spectrum") { buffer,when in sink(buffer,when) }
+                }
+                return .success(candidate)
+            } catch {return .failure(error)}
+        }
+        guard itemID == id, !Task.isCancelled, gate.contains(ticket) else {
+            if case .success(let candidate?) = prepared {
+                let fence=retirement
+                candidate.retireForReplacement {fence.finish()}
+            } else {retirement.finish()}
+            return false
+        }
+        retirement.finish()
+        let player:AudioPlayer
+        switch prepared {
+        case .success(let candidate?): player=candidate
+        case .success(nil): return false
+        case .failure(let error):
             self.error=error
             transition(to:.paused)
             return false
         }
-        let player = AudioPlayer(
-            configuration: AudioPlayerConfiguration(
-                bufferSizeInSeconds: max(bufferDuration, 8),
-                secondsRequiredToStartPlaying: 0.3, gracePeriodAfterSeekInSeconds: 0.1),
-            outputFormat: format, httpDataSink: httpDataSink)
-        self.player = player
-        channelCount = format?.channelCount ?? 2
-        multichannelSingingRoute = format.flatMap {
-            MusicStereoLayout.resolve(format:$0,isFLAC:source.isFileURL && source.pathExtension.lowercased()=="flac")?.route
-        }
-        player.singingMixer.setMultichannelRoute(multichannelSingingRoute)
-        player.volume = 0
-        player.delegate = self
-        if let sampleSink {
-            player.frameFiltering.add(entry: "hapticEngine.spectrum") { buffer, when in sampleSink(buffer, when) }
-        }
+        self.player=player
+        channelCount=format?.channelCount ?? 2
+        multichannelSingingRoute=route
+        player.delegate=self
         return await withCheckedContinuation { continuation in
-            loadContinuation = continuation
-            player.play(url: source)
+            loadContinuation=continuation
+            player.startInitialPlayback(url:source)
         }
     }
 
@@ -142,6 +176,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     func play() {
         cancelMiniTransport()
         wantsPlayback = true
+        guard initialSeek == nil else {return}
         zzTrace("deck.play playerState=\(String(describing: player?.state)) progress=\(String(describing: player?.progress))")
         if player?.state == .stopped { seek(to: 0) }
         player?.resume()
@@ -201,7 +236,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     }
 
     func seek(to seconds: TimeInterval) {
-        guard let player else { initialSeek = max(seconds, 0); return }
+        guard initialSeek == nil,let player else { initialSeek = max(seconds, 0); return }
         isSeeking = true
         finishedPosition = nil
         player.volume = 0
@@ -216,16 +251,25 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         player.resume()
     }
 
-    func clear() {
+    func clear(retireForReplacement:Bool = false) {
+        preparationGate.cancel()
         cancelMiniTransport()
         itemID = nil
         itemIdentifier = nil
         source = nil
         finishedPosition = nil
         currentEntryID = nil
-        player?.delegate = nil
-        player?.stop()
-        player = nil
+        if let old=player {
+            old.delegate=nil
+            player=nil
+            if retireForReplacement {
+                retirement.begin()
+                let fence=retirement
+                old.retireForReplacement { fence.finish() }
+            } else {
+                old.stop()
+            }
+        }
         initialSeek = nil
         isSeeking = false
         wantsPlayback = false
@@ -308,3 +352,34 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
 }
 
 #endif
+
+/// One serial worker for audio-session / manual-engine preparation. Awaiting
+/// its result suspends the caller instead of blocking the UI transaction.
+enum PlaybackPreparationLane {
+    private static let queue=DispatchQueue(label:"music.haptic.audio.prepare",qos:.userInitiated)
+    static func run<T>(_ operation:@escaping () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            queue.async {continuation.resume(returning:operation())}
+        }
+    }
+}
+
+@MainActor
+final class PlaybackRetirementFence {
+    private var pending=0
+    private var waiters:[CheckedContinuation<Void,Never>]=[]
+    var isIdle:Bool { pending == 0 }
+    func begin() { pending += 1 }
+    func finish() {
+        guard pending > 0 else { return }
+        pending -= 1
+        guard pending == 0 else { return }
+        let ready=waiters
+        waiters.removeAll(keepingCapacity:true)
+        for waiter in ready { waiter.resume() }
+    }
+    func wait() async {
+        guard pending > 0 else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+}

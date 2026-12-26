@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UIKit
 
 /// Storage sections shown inline in Settings. Dialogs and lifecycle work are
 /// hosted on the Form by `storageSpaceHost`, since iOS dismisses Section-hosted
@@ -160,6 +161,52 @@ struct StorageSpaceSections: View {
     }
 }
 
+/// Non-publishing owner of refresh admission. No lifecycle change writes
+/// into the enclosing Form's SwiftUI state or cancels its native transition.
+@MainActor
+private final class StorageRefreshCoordinator: ObservableObject {
+    private var gate=ForegroundRefreshGate()
+    private var pending:Task<Void,Never>?
+    private var generation=0
+    private var visible=false
+    func appeared(_ model:StorageSpaceModel) {
+        visible=true
+        schedule(model)
+    }
+    func disappeared() {
+        visible=false
+        gate.invalidated()
+        generation &+= 1
+    }
+    func backgrounded() {
+        gate.backgrounded()
+        generation &+= 1
+    }
+    func invalidated(_ model:StorageSpaceModel) {
+        gate.invalidated()
+        generation &+= 1
+        schedule(model)
+    }
+    func schedule(_ model:StorageSpaceModel) {
+        guard pending == nil,visible,gate.shouldRefresh(active:UIApplication.shared.applicationState == .active) else{return}
+        let ticket=generation
+        let quiet=gate.hasRefreshed || model.snapshot != nil
+        pending=Task { [weak self] in
+            if quiet {try? await Task.sleep(for:.milliseconds(450))}
+            guard let self else{return}
+            defer {
+                self.pending=nil
+                if self.generation != ticket {self.schedule(model)}
+            }
+            guard !Task.isCancelled,self.visible,self.generation == ticket,
+                  UIApplication.shared.applicationState == .active,!model.isClearing else{return}
+            await model.reload(clearMessage:!quiet,quiet:quiet)
+            guard !Task.isCancelled,self.generation==ticket else{return}
+            self.gate.completed()
+        }
+    }
+}
+
 /// Hosts the storage deletion dialog and refresh work on the enclosing Form.
 @MainActor
 private struct StorageSpaceHost: ViewModifier {
@@ -170,9 +217,7 @@ private struct StorageSpaceHost: ViewModifier {
     @Binding var pendingDeletion: StorageItem?
     @Binding var automaticLimitMB: Int?
     @EnvironmentObject private var settings: SettingsManager
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var footprintRevision = 0
-    @State private var foregroundRefresh = ForegroundRefreshGate()
+    @StateObject private var refresh=StorageRefreshCoordinator()
 
     func body(content: Content) -> some View {
         content
@@ -184,25 +229,16 @@ private struct StorageSpaceHost: ViewModifier {
             } message: { item in
                 Text(item.detail)
             }
-            .onChange(of:scenePhase) { phase in
-                if phase == .background {foregroundRefresh.backgrounded()}
+            .onAppear {refresh.appeared(model)}
+            .onDisappear {refresh.disappeared()}
+            .onReceive(NotificationCenter.default.publisher(for:UIApplication.didEnterBackgroundNotification)) { _ in
+                refresh.backgrounded()
             }
-            .task(id: scenePhase) {
-                guard foregroundRefresh.shouldRefresh(active:scenePhase == .active),!model.isClearing else{return}
-                if foregroundRefresh.hasRefreshed {
-                    do {try await Task.sleep(for:.milliseconds(450))} catch {return}
-                }
-                await model.reload()
-                if !Task.isCancelled {foregroundRefresh.completed()}
+            .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
+                refresh.schedule(model)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .hapticEngineStorageFootprintDidChange).receive(on: RunLoop.main)) { _ in
-                if scenePhase == .active { footprintRevision &+= 1 } else {foregroundRefresh.invalidated()}
-            }
-            .task(id: footprintRevision) {
-                guard footprintRevision > 0, scenePhase == .active else { return }
-                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
-                guard scenePhase == .active, !model.isClearing else { return }
-                await model.reload(clearMessage: false)
+            .onReceive(NotificationCenter.default.publisher(for:.hapticEngineStorageFootprintDidChange).receive(on:RunLoop.main)) { _ in
+                refresh.invalidated(model)
             }
     }
 }

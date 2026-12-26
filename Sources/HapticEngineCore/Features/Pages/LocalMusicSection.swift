@@ -30,6 +30,7 @@ final class LocalRecordingMenuRefresh:ObservableObject {
     }
     private struct Alignment:Equatable {
         let phases:[MusicAlignmentTrackKey:Phase]
+        let authored:[MusicAlignmentTrackKey:MusicModelAlignmentDisplay.AuthoredCoverage]
         let stems:Set<MusicAlignmentTrackKey>
         let pausingStems:Set<MusicAlignmentTrackKey>
         let pausedStems:Set<MusicAlignmentTrackKey>
@@ -55,7 +56,7 @@ final class LocalRecordingMenuRefresh:ObservableObject {
     }
     private static func readAlignment()->Alignment {
         let d=MusicAlignmentJobs.shared.display
-        return .init(phases:d.states.mapValues(Phase.init),stems:Set(d.stemStages.keys),pausingStems:d.pausingStemKeys,pausedStems:Set(d.pausedStemStages.keys),paused:d.manuallyPausedKeys,
+        return .init(phases:d.states.mapValues(Phase.init),authored:d.authoredCoverage,stems:Set(d.stemStages.keys),pausingStems:d.pausingStemKeys,pausedStems:Set(d.pausedStemStages.keys),paused:d.manuallyPausedKeys,
                      continuation:d.continuationKeys,cacheRevision:d.singingCacheRevision)
     }
     private func schedule(alignmentChanged:Bool) {
@@ -299,7 +300,11 @@ struct LocalMusicSection: View {
             Button("用 Kim 生成人声与伴奏", systemImage: "waveform") { player.generateKimSingingStems(for: track) }
         case .hidden: EmptyView()
         }
-        if hasAlignmentJob(target) {
+        if alignmentDisplay.authoredStatus(for: MusicAlignmentTrackKey(track)) == .complete {
+            Button("歌词已完整对齐", systemImage: "checkmark.circle") {}.disabled(true)
+        } else if alignmentDisplay.authoredStatus(for: MusicAlignmentTrackKey(track)) == .checking {
+            Button("正在检查歌词", systemImage: "clock") {}.disabled(true)
+        } else if hasAlignmentJob(target) {
             if alignmentDisplay.manuallyPausedKeys.contains(MusicAlignmentTrackKey(track)) {
                 Button("继续对齐") {
                     if hasAlignmentJob(target) { player.resumeAlignment(for: track) }

@@ -104,6 +104,7 @@ enum AlternativeLyricsAPI {
     /// affect ranking, and a missing or broken provider cannot discard good hits.
     static func automatic(track: Track, timeout: TimeInterval = 12, sources: [LyricsSource] = LyricsSource.providers,
                           onUpdate: (@Sendable (LyricsSelection) async -> Void)? = nil,
+                          localTimingPriority: Bool = false,
                           loader: @escaping @Sendable (LyricsSource) async throws -> [LyricsCandidate]) async throws -> LyricsSelection {
         let results = await withTaskGroup(of: [LyricsCandidate].self) { group in
             for source in sources {
@@ -124,7 +125,7 @@ enum AlternativeLyricsAPI {
             var previousSource: LyricsSource?
             for await candidates in group {
                 all.append(contentsOf: candidates)
-                if !Task.isCancelled, let best = LyricsMatching.best(all, for: track), best.source != previousSource {
+                if !Task.isCancelled, let best = LyricsMatching.best(all, for: track, localTimingPriority: localTimingPriority), best.source != previousSource {
                     previousSource = best.source
                     await onUpdate?(best)
                 }
@@ -132,7 +133,7 @@ enum AlternativeLyricsAPI {
             return all
         }
         try Task.checkCancellation()
-        guard let selection = LyricsMatching.best(results, for: track) else { throw Failure.noMatch }
+        guard let selection = LyricsMatching.best(results, for: track, localTimingPriority: localTimingPriority) else { throw Failure.noMatch }
         return selection
     }
 
@@ -180,11 +181,11 @@ enum AlternativeLyricsAPI {
                                loader: @escaping @Sendable (LyricsSource) async throws -> [LyricsCandidate]) async throws -> LyricsSelection {
         // QQ wins only after strict recording validation; no missing or
         // mismatched QQ result may prevent other providers from matching.
-        if let preferred = try? await automatic(track: track, timeout: preferredTimeout, sources: [LyricsSource.localPreferred], loader: { source in
+        if let preferred = try? await automatic(track: track, timeout: preferredTimeout, sources: [LyricsSource.localPreferred], localTimingPriority: true, loader: { source in
             try await loader(source).filter { $0.source == source && strictCandidate($0, track: track) }
         }) { return preferred }
         try Task.checkCancellation()
-        return try await automatic(track: track, timeout: fallbackTimeout, sources: LyricsSource.localFallback) { source in
+        return try await automatic(track: track, timeout: fallbackTimeout, sources: LyricsSource.localFallback, localTimingPriority: true) { source in
             try await loader(source).filter { $0.source == source && strictCandidate($0, track: track) }
         }
     }
@@ -256,6 +257,96 @@ enum AlternativeLyricsAPI {
                   let score = LyricsMatching.metadataScore(title: hit.title, artists: hit.artists, album: hit.album, duration: hit.duration, track: track) else { return nil }
             return (cover, score)
         }.max(by: { $0.1 < $1.1 })?.0
+    }
+
+    /// Automatic cover lookup is independent of lyric selection. Keep the
+    /// existing manual artwork resolver untouched.
+    struct AutomaticArtworkHit: Sendable {
+        let title: String
+        let artists: [String]
+        let album: String
+        let duration: Double
+        let cover: String?
+    }
+
+    struct AutomaticArtworkSelection: Sendable {
+        let source: LyricsSource
+        let jpeg: Data
+    }
+
+    private static func automaticArtworkHits(for track: Track, source: LyricsSource) async -> [AutomaticArtworkHit] {
+        switch source {
+        case .qqMusic:
+            return ((try? await qqMetadata(track)) ?? []).map {
+                .init(title:$0.title, artists:$0.artists, album:$0.album ?? "", duration:$0.duration ?? 0, cover:$0.cover)
+            }
+        case .netease:
+            return ((try? await localNeteaseHits(track)) ?? []).map {
+                .init(title:$0.name, artists:$0.artists.map(\.name), album:$0.album.name, duration:$0.duration, cover:$0.album.picUrl)
+            }
+        case .bodian:
+            let keyword = ([track.name] + track.artists.prefix(1).map(\.name)).joined(separator:" ")
+            return ((try? await PublicBodianLyrics.search(keyword)) ?? []).map {
+                .init(title:$0.title, artists:$0.artists, album:$0.album, duration:$0.duration, cover:$0.cover)
+            }
+        default: return []
+        }
+    }
+
+    static func automaticArtwork(for track: Track, requiringAlbum: Bool) async -> AutomaticArtworkSelection? {
+        await automaticArtwork(for: track, requiringAlbum: requiringAlbum, lookup: { source in
+            await automaticArtworkHits(for: track, source: source)
+        }, download: { address in
+            guard let url = await ManualTrackArtwork.safeURL(address) else { return nil }
+            return await ManualTrackArtwork.jpeg(for: url)
+        })
+    }
+
+    static func automaticArtwork(for track: Track, requiringAlbum: Bool,
+            lookup: @Sendable (LyricsSource) async -> [AutomaticArtworkHit],
+            download: @Sendable (String) async -> Data?) async -> AutomaticArtworkSelection? {
+        guard !track.name.isEmpty, track.artists.first?.name.isEmpty == false, track.duration > 0 else { return nil }
+        let albumKey = LyricsMatching.normalized(track.album.name)
+        let sources: [LyricsSource] = [.qqMusic, .netease, .bodian]
+        var candidatesBySource: [LyricsSource: [AutomaticArtworkHit]] = [:]
+        var attempted = Set<String>()
+        // Prefer the same album when known. If its cover cannot be retrieved,
+        // an exact recording match may supply art from another edition.
+        let passes = requiringAlbum && !albumKey.isEmpty ? [true, false] : [false]
+        for exactAlbum in passes {
+            for source in sources {
+                guard !Task.isCancelled else { return nil }
+                let hits: [AutomaticArtworkHit]
+                if let cached = candidatesBySource[source] { hits = cached }
+                else {
+                    hits = await lookup(source)
+                    candidatesBySource[source] = hits
+                }
+                let ranked = hits.compactMap { hit -> (String, Double)? in
+                    guard !exactAlbum || LyricsMatching.normalized(hit.album) == albumKey,
+                          let cover = hit.cover, let url = URL(string:cover),
+                          url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
+                          LyricsMatching.strictRecording(title:hit.title, artists:hit.artists, duration:hit.duration, track:track),
+                          let score = LyricsMatching.metadataScore(title:hit.title, artists:hit.artists,
+                            album:hit.album,duration:hit.duration,track:track) else { return nil }
+                    return (cover, score)
+                }.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }
+                var tries = 0
+                for (address, _) in ranked {
+                    guard !Task.isCancelled else { return nil }
+                    guard attempted.insert(address).inserted else { continue }
+                    tries += 1
+                    if let data = await download(address), !Task.isCancelled,
+                       !data.isEmpty, data.count <= 512 * 1024,
+                       let image = try? LocalArtworkStorage.load(data),
+                       image.width >= 32, image.height >= 32 {
+                        return .init(source:source, jpeg:data)
+                    }
+                    if tries >= 3 { break }
+                }
+            }
+        }
+        return nil
     }
 
     private static func candidates(track: Track, source: LyricsSource) async throws -> [LyricsCandidate] {

@@ -12,10 +12,12 @@ enum TimedLyricParser {
         translatedLRC: String = "",
         romanizedYRC: String = "",
         romanizedLRC: String = "",
-        duetLRC: String? = nil
+        duetLRC: String? = nil,
+        inspectOriginals: (([TimedLyricLine], [TimedLyricLine]) -> Void)? = nil
     ) -> [TimedLyricLine] {
         let synchronizedLines = parseYRC(yrc)
         let lineSynchronizedLines = parseLRC(lrc)
+        inspectOriginals?(synchronizedLines, lineSynchronizedLines)
         let lines = synchronizedLines.isEmpty ? lineSynchronizedLines : synchronizedLines
         guard !lines.isEmpty else { return [] }
 
@@ -66,7 +68,72 @@ enum TimedLyricParser {
                 return parseYRCSyllableLine(line)
             }
             .sorted { $0.time < $1.time }
-        return assigningStableIDs(to: lines, kind: "yrc")
+        return assigningStableIDs(to: reconcilingWordEnds(in: lines), kind: "yrc")
+    }
+
+    /// An upstream line duration can describe the sum of timed words,
+    /// excluding inter-word gaps, while the words themselves carry absolute
+    /// start and end timestamps. Use those genuine boundaries when a modest
+    /// under-reported duration is corroborated by the next original row.
+    /// Do not move, invent or extend any individual word, and do not let a
+    /// corrupted, duplicate or far-out-of-row timestamp establish coverage.
+    private static func reconcilingWordEnds(in lines: [TimedLyricLine]) -> [TimedLyricLine] {
+        var result = lines
+        var previousStart: Double?
+        var nextDistinctStart: Double?
+        for index in lines.indices.reversed() {
+            let line = lines[index]
+            if let previousStart, previousStart > line.time {
+                nextDistinctStart = previousStart
+            }
+            previousStart = line.time
+            guard let next = nextDistinctStart, next.isFinite, line.time.isFinite, line.time >= 0,
+                  line.timingKind == .precise, let duration = line.duration,
+                  duration.isFinite, duration > 0 else { continue }
+
+            let sung = line.syllables.filter {
+                $0.text.precomposedStringWithCompatibilityMapping.unicodeScalars.contains {
+                    CharacterSet.alphanumerics.contains($0)
+                }
+            }
+            guard !sung.isEmpty else { continue }
+            var latestEnd = -Double.infinity
+            var previousWordStart = -Double.infinity
+            var valid = true
+            for (i, word) in sung.enumerated() {
+                guard word.sourceTimedStart, word.startTime.isFinite, word.endTime.isFinite,
+                      word.startTime >= max(0, line.time - 0.12),
+                      word.startTime > previousWordStart, word.endTime >= word.startTime else {
+                    valid = false; break
+                }
+                if word.endTime == word.startTime {
+                    let key = word.text.precomposedStringWithCompatibilityMapping.unicodeScalars
+                        .filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
+                    guard (key == "っ" || key == "ッ"), i + 1 < sung.count,
+                          sung[i + 1].sourceTimedStart,
+                          sung[i + 1].startTime == word.startTime,
+                          sung[i + 1].endTime > sung[i + 1].startTime else { valid = false; break }
+                    continue
+                }
+                previousWordStart = word.startTime
+                latestEnd = max(latestEnd, word.endTime)
+            }
+            let declaredEnd = line.time + duration
+            let overrun = latestEnd - declaredEnd
+            // Small millisecond rounding is allowed at the next row
+            // boundary. The finite, conservative cap protects against
+            // malformed source times even across a long instrumental gap.
+            guard valid, latestEnd.isFinite, declaredEnd.isFinite,
+                  overrun > 0.0005, overrun <= max(0.75, min(2, duration * 0.5)),
+                  latestEnd <= next + 0.025 else { continue }
+            result[index] = TimedLyricLine(
+                id: line.id, time: line.time, duration: latestEnd - line.time,
+                timingKind: line.timingKind, text: line.text, syllables: line.syllables,
+                romanization: line.romanization, romanizationSyllables: line.romanizationSyllables,
+                translation: line.translation, agent: line.agent, backgroundVocal: line.backgroundVocal
+            )
+        }
+        return result
     }
 
     private static func assigningStableIDs(
@@ -146,8 +213,13 @@ enum TimedLyricParser {
             let upper = matches[index + 1].range.location
             let start = times[index]
             let finish = times[index + 1]
-            guard upper > lower, finish > start else { return nil }
+            guard upper > lower, finish >= start else { return nil }
             let unit = content.substring(with: NSRange(location: lower, length: upper - lower))
+            // Retain genuine zero-width punctuation / Japanese closure
+            // markers. The coverage validator checks the following anchor.
+            if finish == start,
+               unit.unicodeScalars.contains(where: { CharacterSet.alphanumerics.contains($0) }),
+               !MusicAuthoredLyricCoverage.isZeroDurationAttachment(unit) { return nil }
             units.append(.init(text: unit, startTime: start, endTime: finish, sourceTimedStart: true))
         }
         return TimedLyricLine(time: lineTime, duration: end - lineTime, timingKind: .precise,

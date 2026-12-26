@@ -80,6 +80,22 @@ struct StorageUsageSnapshot {
     var unavailableCategories: Set<StorageCategory> = []
     var measuredAt = Date()
     var additionalCacheBytes: Int64 = 0
+
+    /// Timestamp-only changes should not invalidate every visible storage row.
+    func hasSamePresentation(as other:StorageUsageSnapshot) -> Bool {
+        bytes==other.bytes && appData==other.appData && device==other.device &&
+        partial==other.partial && unavailableCategories==other.unavailableCategories &&
+        additionalCacheBytes==other.additionalCacheBytes
+    }
+
+    // Only the app's own bands and data are shown in Settings. Global
+    // device free space may change every activation without a visible change.
+    func hasSameSettingsPresentation(as other:StorageUsageSnapshot) -> Bool {
+        var comparable=other
+        comparable.device=device
+        return hasSamePresentation(as:comparable)
+    }
+
     var localMusicBytes: Int64 { self[.downloads] + self[.importedMusic] }
     var localModelBytes: Int64 { appData[.localModels] ?? 0 }
     var cacheBytes: Int64 {

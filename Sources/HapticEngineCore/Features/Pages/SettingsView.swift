@@ -20,8 +20,10 @@ struct SettingsView: View {
     @State private var automaticCacheLimitMB: Int?
     @State private var showsDisclaimer = false
     @State private var showsThemePalette = false
+    @StateObject private var themePaletteAnchor = ThemePaletteAnchorOwner()
+    @ScaledMetric(relativeTo: .body) private var paletteRowHeight: CGFloat = 44
+    @State private var themePaletteLayout = ThemePalettePopoverLayout.fallback
     @StateObject private var musicBedPreview = MusicHapticBedPreview()
-    @Environment(\.scenePhase) private var hapticPreviewScene
 
     /// iPhone presents settings in a sheet with its own stack; Mac and iPad
     /// show them in the main content column and push shared destinations.
@@ -43,8 +45,8 @@ struct SettingsView: View {
         .onReceive(PlayerService.shared.$isPlaying) { playing in
             if playing { musicBedPreview.stop() }
         }
-        .onChange(of: hapticPreviewScene) { phase in
-            if phase != .active { musicBedPreview.stop() }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.willResignActiveNotification)) { _ in
+            musicBedPreview.stop()
         }
     }
 
@@ -97,7 +99,13 @@ struct SettingsView: View {
         HStack(spacing:12) {
             Text(verbatim:HapticL10n.raw("主题颜色",locale:appLocale)).hapticSettingsInk()
             Spacer(minLength:8)
-            Button { showsThemePalette = true } label: {
+            Button {
+                let rowHeight = max(44, paletteRowHeight)
+                let desiredHeight = rowHeight * CGFloat(AppThemePalette.allCases.count)
+                    + CGFloat(max(0, AppThemePalette.allCases.count - 1)) + 16
+                themePaletteLayout = themePaletteAnchor.placement(desiredHeight: desiredHeight)
+                showsThemePalette = true
+            } label: {
                 selectionValue(HapticL10n.raw(settings.themePalette.title,locale:appLocale),
                                swatch:settings.themePalette.accent)
             }
@@ -106,7 +114,10 @@ struct SettingsView: View {
             .accessibilityIdentifier("haptic-engine-theme-palette")
             .accessibilityLabel(Text(verbatim:HapticL10n.raw("主题颜色",locale:appLocale)))
             .accessibilityValue(Text(verbatim:HapticL10n.raw(settings.themePalette.title,locale:appLocale)))
-            .popover(isPresented:$showsThemePalette,arrowEdge:.top) {
+            // The former fixed .top arrow forced the panel below the source
+            // even when the source was near the bottom of the display.
+            .background(ThemePaletteAnchorProbe(owner:themePaletteAnchor))
+            .popover(isPresented:$showsThemePalette,arrowEdge:themePaletteLayout.arrowEdge) {
                 if #available(iOS 16.4, *) {
                     themePaletteChoices.presentationCompactAdaptation(.popover)
                 } else {
@@ -145,7 +156,8 @@ struct SettingsView: View {
     /// leading edge and the selection checkmark on the trailing edge. The
     /// standard Picker menu otherwise moves icons to a platform-chosen edge.
     private var themePaletteChoices: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        ScrollView(.vertical, showsIndicators:themePaletteLayout.scrolls) {
+          VStack(alignment: .leading, spacing: 0) {
             ForEach(AppThemePalette.allCases) { palette in
                 Button {
                     settings.themePalette = palette
@@ -158,7 +170,7 @@ struct SettingsView: View {
                             .accessibilityHidden(true)
                         Text(verbatim: HapticL10n.raw(palette.title,locale:appLocale))
                             .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false,vertical: true)
+                            .lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 12)
                         if settings.themePalette == palette {
                             Image(systemName: "checkmark")
@@ -167,7 +179,7 @@ struct SettingsView: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .frame(minHeight:44)
+                    .frame(minHeight:max(44,paletteRowHeight))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -176,10 +188,12 @@ struct SettingsView: View {
                 if palette != AppThemePalette.allCases.last { Divider() }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+          .padding(.horizontal, 16)
+          .padding(.vertical, 8)
+        }
         .frame(idealWidth: 252, maxWidth: 300)
-        .fixedSize(horizontal: false,vertical: true)
+        .frame(height: themePaletteLayout.height)
+        .accessibilityIdentifier("haptic-engine-theme-options")
     }
 
     /// A native system URL action opens HTTPS links in the configured browser.
@@ -352,6 +366,7 @@ struct MusicTechnologyCreditsPage: View {
         ]),
         .init(title: "自研技术 · 音乐触感反馈", entries: [
             .init(title: "人声触觉", detail: "根据歌词、实际发音起点、音高与节奏生成点触感，随演唱变化调整力度及锐度。", original: true),
+            .init(title: "独立人声轨触感分析", detail: "有歌词时以原始字词/发音数量为约束，以已校验的人声轨定位真实起音；可靠逐词或模型时间点优先。无歌词时仅跟随独立发声起点，连续拖音、颤音和转音不重复触感。静音不强制补震。信号分析与调度为本项目新增实现，Kim 模型仍依上游许可。", original: true),
             .init(title: "伴奏触觉", detail: "分析伴奏中的节奏和瞬态变化，支持独立触感或与人声触感同时使用。", original: true),
             .init(title: "律动触感", detail: "以音频能量与旋律变化形成连续底层震动；支持弱、中、强三档，可与点触感叠加。", original: true),
             .init(title: "歌词起音校准", detail: "使用完整本地音频校准触感触发点，保持歌词原文与显示逻辑。", original: true),
@@ -361,6 +376,7 @@ struct MusicTechnologyCreditsPage: View {
         ]),
         .init(title: "自研技术 · 模型集成与歌词对齐", entries: [
             .init(title: "人声分离与轨道复用", detail: "在设备端分离人声及伴奏，复用同一歌曲已存在的人声轨道，避免重复推理。", original: true),
+            .init(title: "歌词源时间戳预检", detail: "检查原始歌词是否具有完整、有效的逐字或逐词时间戳。已有可靠时间戳时不重复执行歌词对齐模型，并独立保留人声分离功能；缺少或仅有逐行估算时仍允许对齐。", original: true),
             .init(title: "时频转换与音源分离", detail: "针对所选模型适配短时傅里叶变换、窗函数、频谱推理、逆变换与重叠合成，新增设备端处理代码。MDX-Net 权重与通用算法另行署名。", original: true),
             .init(title: "发音映射和语言自适应", detail: "中文拼音、日语音拍、韩语音节、英语音素词典及混合语言分段路由。新增适配代码由粗糙的鹿包开发，原词典及模型另行署名。", original: true),
             .init(title: "多语言歌词精细对齐", detail: "支持中文、日语、韩语、英语及混合语言。按音素顺序、声学概率及起音概率进行动态规划，修正逐字、逐词时间。基础解码参考 SOFA（MIT），扩展校验为二次开发。", original: true),
@@ -505,4 +521,67 @@ struct MusicTechnologyCreditsPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
+}
+
+// MARK: - Native theme palette placement
+
+/// Pure placement policy. Window coordinates are sampled only when the button
+/// is pressed, so scrolling the form does not continuously update SwiftUI state.
+/// Keep the full menu if either side fits; otherwise expose a scrollable viewport.
+struct ThemePalettePopoverLayout: Equatable {
+    enum Placement: Equatable { case above, below, automatic }
+    let placement: Placement
+    let height: CGFloat
+    let scrolls: Bool
+    var arrowEdge: Edge? {
+        switch placement {
+        case .above: return .bottom
+        case .below: return .top
+        case .automatic: return nil
+        }
+    }
+    static let fallback = Self(placement:.automatic,height:240,scrolls:false)
+    static func resolve(anchor:CGRect, visible:CGRect, desiredHeight:CGFloat, clearance:CGFloat = 24) -> Self {
+        let wanted = max(44, desiredHeight)
+        guard anchor.width > 0, anchor.height > 0, visible.height > 0,
+              anchor.minY.isFinite, anchor.maxY.isFinite, visible.minY.isFinite, visible.maxY.isFinite,
+              wanted.isFinite else {
+            return Self(placement:.automatic,height:240,scrolls:true)
+        }
+        let above = max(0, min(anchor.minY,visible.maxY)-visible.minY-clearance)
+        let below = max(0, visible.maxY-max(anchor.maxY,visible.minY)-clearance)
+        let placement: Placement = below >= wanted ? .below : above >= wanted ? .above : above >= below ? .above : .below
+        let available = placement == .above ? above : below
+        return Self(placement:placement,height:max(44,min(wanted,available)),scrolls:available<wanted)
+    }
+}
+
+@MainActor
+private final class ThemePaletteAnchorOwner:ObservableObject {
+    weak var view:UIView?
+    func placement(desiredHeight:CGFloat) -> ThemePalettePopoverLayout {
+        guard let view, let window=view.window, !view.bounds.isEmpty else {
+            return ThemePalettePopoverLayout(placement:.automatic,height:min(desiredHeight,240),scrolls:desiredHeight>240)
+        }
+        let source=view.convert(view.bounds,to:window)
+        var visible=window.safeAreaLayoutGuide.layoutFrame
+        // Reserve the compact bottom playback/navigation region where present.
+        // This is deliberately conservative near the bottom of the Settings form.
+        if window.traitCollection.userInterfaceIdiom == .phone {
+            visible.size.height=max(1,visible.height-min(104,visible.height*0.18))
+        }
+        return ThemePalettePopoverLayout.resolve(anchor:source,visible:visible,desiredHeight:desiredHeight)
+    }
+}
+
+private struct ThemePaletteAnchorProbe:UIViewRepresentable {
+    let owner:ThemePaletteAnchorOwner
+    func makeUIView(context:Context)->UIView {
+        let view=UIView(frame:.zero)
+        view.isUserInteractionEnabled=false
+        view.accessibilityElementsHidden=true
+        owner.view=view
+        return view
+    }
+    func updateUIView(_ view:UIView,context:Context) { owner.view=view }
 }

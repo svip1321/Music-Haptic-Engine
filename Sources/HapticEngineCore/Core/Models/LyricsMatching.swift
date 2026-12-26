@@ -195,15 +195,37 @@ enum LyricsMatching {
     /// final word. Otherwise matched candidates vote: instrumental only when
     /// none of them has real lyrics, since an instrumental flag on a
     /// mismatched recording (an accompaniment upload) is the likelier error.
-    static func best(_ candidates: [LyricsCandidate], for track: Track) -> LyricsSelection? {
-        let scored = candidates.compactMap { candidate -> (candidate: LyricsCandidate, score: Double, instrumental: Bool)? in
+    static func best(_ candidates: [LyricsCandidate], for track: Track,
+                     localTimingPriority: Bool = false) -> LyricsSelection? {
+        let scored = candidates.compactMap { candidate -> (candidate: LyricsCandidate, score: Double, instrumental: Bool, timingTier: Int)? in
             guard let score = score(candidate, for: track) else { return nil }
-            return (candidate, score, isInstrumental(candidate))
+            var tier = 0
+            if localTimingPriority {
+                let parsed = LyricsParser.parse(candidate.response, track: track)
+                if parsed.hasCompleteAuthoredWordTiming { tier = 2 }
+                else if parsed.timeline?.contains(where: { line in
+                    line.syllables.filter { unit in unit.sourceTimedStart && unit.endTime > unit.startTime &&
+                        unit.text.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) } }.count > 1 &&
+                    MusicAuthoredLyricCoverage.fullyTimed(line)
+                }) == true { tier = 1 }
+            }
+            return (candidate, score, isInstrumental(candidate), tier)
         }
         if let native = scored.first(where: { $0.candidate.matchedByID && $0.instrumental }) {
             return LyricsSelection(source: native.candidate.source, response: native.candidate.response)
         }
         let ranked = scored.sorted { lhs, rhs in
+            if localTimingPriority {
+                // The local automatic resolver already exhausted QQ first.
+                // Genuine source timing outranks inferred display estimates;
+                // Netease is the preferred last-resort line-only source.
+                if lhs.timingTier != rhs.timingTier { return lhs.timingTier > rhs.timingTier }
+                if lhs.timingTier == 0 {
+                    let neteaseL = lhs.candidate.source == .netease
+                    let neteaseR = rhs.candidate.source == .netease
+                    if neteaseL != neteaseR { return neteaseL }
+                }
+            }
             if lhs.score != rhs.score { return lhs.score > rhs.score }
             let order = LyricsSource.providers
             let left = order.firstIndex(of: lhs.candidate.source) ?? order.count

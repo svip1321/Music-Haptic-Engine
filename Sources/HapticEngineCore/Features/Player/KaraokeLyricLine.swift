@@ -165,7 +165,9 @@ final class KaraokeLineView: UIView {
         NotificationCenter.default.addObserver(self, selector: #selector(suspendRendering),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeRendering),
-            name: UIApplication.didBecomeActiveNotification, object: nil)
+            name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(resumeRendering),
+            name:UIApplication.didBecomeActiveNotification,object:nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

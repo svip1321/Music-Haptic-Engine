@@ -4,9 +4,15 @@
 
 > Que la música no solo se oiga, sino que también se sienta.
 >
-> Versión: 1.0.29 (Build 29) | Créditos de publicación: 粗糙的鹿包 (Clumsy Fawn) y ChatGPT (colaboración de IA en el desarrollo y la documentación)
+> Versión: 1.0.42 (Build 42) | Créditos de publicación: 粗糙的鹿包 (Clumsy Fawn) y ChatGPT (colaboración de IA en el desarrollo y la documentación)
+
+> En el arranque en frío, se indexan las canciones locales y se decodifican las portadas guardadas de la primera pantalla antes de mostrar las tarjetas; solo las canciones sin portada usan un marcador de color. Si la siguiente línea lo confirma, se corrige una duración de línea insuficiente sin cambiar las marcas temporales originales de las palabras. En las letras a pantalla completa queda únicamente el bloqueo fijo a la derecha; se elimina el botón Más y su menú. Se conservan la coincidencia automática, la recuperación de red y la coincidencia manual.
+
+> La coincidencia automática continúa pista por pista sin esperar las transiciones visuales. Solo la portada activa muestra un anillo nativo del color del tema que comparte su transformación con aparición y desaparición suaves. Sin actualizaciones de SwiftUI por fotograma ni frecuencia fija; se conservan los toques y las pulsaciones largas.
+
+> La coincidencia automática prioriza QQ Music; si no coincide, prefiere las marcas temporales originales de palabras o grupos de otras fuentes y después la letra por líneas de NetEase. Las portadas se verifican de forma independiente en QQ, NetEase y alternativas fiables; la coincidencia manual no cambia. Los cierres japoneses de duración cero y los grupos con tiempos válidos no se clasifican erróneamente y las vibraciones siguen los ataques vocales observados.
 >
-> Proyecto independiente de demostración de tecnología háptica para música local (nombre visible en iOS: 触感引擎). No incluye canciones comerciales, letras, portadas ni pesos de modelos. Este paquete de código fuente está destinado a su descarga, revisión y desarrollo.
+> Music Haptic Engine (nombre visible en iOS: 触感引擎) es una demostración técnica de la implementación de la háptica musical, la experiencia táctil y sus controles interactivos. La interfaz gráfica usa audio local como medio para experimentar y verificar la háptica. No incluye canciones comerciales, letras, carátulas ni pesos de modelos. El código fuente está destinado a revisión y desarrollo.
 
 
 En **Ajustes → Pantalla e idioma → Color del tema**, elige Morado ahumado (predeterminado `#907DB6`), Rojo (`#EC4949`), Verde jade, Azul bruma o Rosa empolvado. Cada nombre tiene una muestra de color delante y la opción seleccionada muestra una marca a la derecha. La elección se guarda independientemente del modo claro/oscuro y actualiza los controles del tema y las bandas de almacenamiento sin reiniciar la reproducción. Los fondos fluidos de las carátulas y los colores de estado siguen siendo independientes.
@@ -16,7 +22,7 @@ El icono de inicio sigue el tema mediante iconos alternativos de Icon Composer, 
 
 ## Capturas de la aplicación
 
-| Inicio: biblioteca musical local y minirreproductor Liquid Glass | Ajustes: pantalla e idioma, respuesta háptica (interfaz en japonés) |
+| Inicio: audio local y controles interactivos hápticos | Ajustes: pantalla e idioma, respuesta háptica (interfaz en japonés) |
 | --- | --- |
 | <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="300" alt="Inicio"></a> | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="300" alt="Ajustes"></a> |
 
@@ -55,7 +61,7 @@ Se recalcularon en el equipo de desarrollo los SHA-256 de los dos archivos origi
 
 | Archivo | Bytes exactos | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
+| Music-Haptic-Engine-Demo-1.0.42.ipa | 36,277,399 | 0e6d9d951144fd68d1cfe10cc2782f5bf7d66e910e7dec407a4467a429b41f5d |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 Los dos nombres del archivo de modelos representan exactamente el mismo contenido. Si descargas HapticEngine-Models.zip con el nombre ASCII, sustituye el nombre chino original por este en los comandos de abajo. Ambos comparten el SHA-256. Esta comprobación verifica únicamente el contenido de los archivos; la disponibilidad de los archivos de lanzamiento depende de los elementos que figuren realmente en la página Releases.
@@ -63,19 +69,19 @@ Los dos nombres del archivo de modelos representan exactamente el mismo contenid
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+shasum -a 256 "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+sha256sum "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "Music-Haptic-Engine-Demo-1.0.42.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. Archivos, rutas de ejecución y normas de importación
@@ -196,7 +202,7 @@ Abre Ajustes → Gestión de modelos → Comprobar archivos locales y ejecuta po
              Reloj multimedia real del reproductor, sincronización de pausa/reproducción/búsqueda/interrupción
 
 Las tres expresiones independientes de Music Haptic Engine:
-- Respuesta háptica de voz: genera pulsos hápticos transitorios a partir de la pronunciación real de la letra y las marcas de alineación fiables, complementando la calibración de los inicios de sonido mediante el análisis local del audio. Las marcas futuras confirmadas por el modelo tienen prioridad; los caracteres no confirmados no se consideran directamente evidencia acústica.
+- Respuesta háptica de voz: genera pulsos hápticos transitorios a partir de la pronunciación real de la letra y las marcas de alineación fiables, complementando la calibración de los inicios de sonido mediante el análisis local del audio. Las marcas futuras confirmadas por el modelo tienen prioridad; los caracteres no confirmados no se consideran directamente evidencia acústica. Una pista vocal aislada y verificada puede generar pulsos sin alinear con SOFA. Se conservan las marcas de tiempo fiables y completas por palabra sin repetir la alineación. Si no existen tiempos válidos ni una pista aislada, la estimación de la mezcla es una alternativa, no equivalente a la separación vocal. Con letra, limita los pulsos al número de unidades de pronunciación de cada línea original y localiza los inicios mediante evidencia acústica vocal. Las notas sostenidas, el vibrato y los cambios de tono no añaden pulsos. Sin letra, sigue los inicios vocales independientes. No inventa pulsos en silencio ni afirma que las estimaciones inciertas sean tiempos verificados por el modelo.
 - Respuesta háptica de acompañamiento: cuando hay señal de audio, analiza las notas, variaciones y capas rítmicas para generar pulsos hápticos relacionados con el acompañamiento y las notas; la música instrumental no depende de letras inventadas.
 - Respuesta háptica de ritmo: respuesta continua y sutil, ajustada a los cambios de energía, ritmo y espectro de la música. Los tres niveles bajo/medio/alto equivalen a 0.40, 0.65 y 1.00, respectivamente; se controlan independientemente de la voz y el acompañamiento y no se limitan a vibraciones repetidas con un BPM fijo.
 

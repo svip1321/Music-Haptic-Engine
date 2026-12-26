@@ -48,23 +48,21 @@ enum NowPlayingPresentationMetrics {
     }
 }
 
-/// One local clock for the lock glyph, its slot and the top pill.
+/// The dismiss handle retains its original lock/unlock motion. Header
+/// actions no longer use this pose or move their allocated hit rectangles.
 private struct NowPlayingLockPose {
-    var openness: CGFloat = 1
-    var collapse: CGFloat = 0
     var width: CGFloat = 1
     var height: CGFloat = 1
     var rise: CGFloat = 0
     var alpha: Double = 1
 
     static func rest(locked: Bool) -> Self {
-        locked ? Self(openness: 0, collapse: 1, width: 0.18, height: 0.47, rise: 31.0 / 134, alpha: 0) : Self()
+        locked ? Self(width: 0.18, height: 0.47, rise: 31.0 / 134, alpha: 0) : Self()
     }
 
     func mixed(to other: Self, by progress: CGFloat) -> Self {
         func lerp(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * progress }
-        return Self(openness: lerp(openness, other.openness), collapse: lerp(collapse, other.collapse),
-                    width: lerp(width, other.width), height: lerp(height, other.height),
+        return Self(width: lerp(width, other.width), height: lerp(height, other.height),
                     rise: lerp(rise, other.rise), alpha: alpha + (other.alpha - alpha) * Double(progress))
     }
 }
@@ -73,7 +71,8 @@ private struct NowPlayingLockMotion {
     let started: Date
     let locking: Bool
     let from: NowPlayingLockPose
-    var duration: TimeInterval { locking ? 0.34 : 0.38 }
+    static func duration(locking: Bool) -> TimeInterval { locking ? 0.34 : 0.38 }
+    var duration: TimeInterval { Self.duration(locking: locking) }
 
     func pose(at date: Date) -> NowPlayingLockPose {
         let t = CGFloat(min(1, max(0, date.timeIntervalSince(started) / duration)))
@@ -93,17 +92,6 @@ private struct NowPlayingLockMotion {
             result.rise += 0.33 * spring * max(0.15, 1 - CGFloat(from.alpha))
         }
         return result
-    }
-}
-
-private struct NowPlayingLockMotionKey: EnvironmentKey {
-    static var defaultValue: NowPlayingLockMotion? { nil }
-}
-
-private extension EnvironmentValues {
-    var nowPlayingLockMotion: NowPlayingLockMotion? {
-        get { self[NowPlayingLockMotionKey.self] }
-        set { self[NowPlayingLockMotionKey.self] = newValue }
     }
 }
 
@@ -167,7 +155,6 @@ struct IOSNowPlayingPresentation<Content: View>: View {
             ZStack(alignment: .top) {
                 content()
                     .environment(\.nowPlayingLyricsTouchLock, animatedLyricsLock)
-                    .environment(\.nowPlayingLockMotion, lockMotion)
                     .environment(\.nowPlayingFluidPresented, isPresented && !isDismissing)
                     .environment(\.dismissNowPlayingAction) { dismiss() }
                     .environment(\.dismissNowPlayingThenAction, NowPlayingDismissThenAction { completion in
@@ -266,55 +253,35 @@ private struct NowPlayingLockHandle: View {
     }
 }
 
-/// Keep lock and more slots stable; only the live glyphs translate.
-struct LyricsTouchLockActions<More: View>: View {
+/// The lyric header has only a fixed trailing lock; its shackle animates
+/// without moving the button or introducing a per-frame header layout.
+struct LyricsTouchLockActions: View {
     @Binding var isLocked: Bool
-    @ViewBuilder var more: () -> More
-    @Environment(\.nowPlayingLockMotion) private var motion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let side: CGFloat = 44
-    private var step: CGFloat { side + Theme.Spacing.small }
 
     var body: some View {
-        let showsActions = !isLocked && motion == nil
-        ZStack(alignment: .trailing) {
-            // Keep native Menu and like-button state outside the frame clock.
-            more()
-                .opacity(showsActions ? 1 : 0)
-                .allowsHitTesting(showsActions)
-                .accessibilityHidden(!showsActions)
-
-            TimelineView(.animation(minimumInterval: AppDisplayMotion.timelineInterval, paused: motion == nil)) { context in
-                let pose = motion?.pose(at: context.date) ?? .rest(locked: isLocked)
-                let collapse = pose.collapse
-                ZStack(alignment: .trailing) {
-                    if motion != nil {
-                        LibraryShortcutAnimatedGlyph(kind: .more, pulse: nil)
-                            .foregroundStyle(.white)
-                            .frame(width: side, height: side)
-                            .scaleEffect(1 - 0.32 * collapse)
-                            .opacity(1 - collapse)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                    Button { isLocked.toggle() } label: {
-                        LyricsTouchLockGlyph(openness: pose.openness)
-                            .stroke(.white, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
-                            .frame(width: 24, height: 24)
-                            .scaleEffect(1 - 0.02 * pose.openness)
-                            .frame(width: side, height: side)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                    .offset(x: -step * (1 - collapse))
-                    .accessibilityLabel(isLocked ? "解锁歌词触摸" : "锁定歌词触摸")
-                    .accessibilityValue(isLocked ? "已锁定" : "未锁定")
-                    .accessibilityIdentifier("lyricsTouchLock")
-                }
-                .frame(width: side + step, height: side, alignment: .trailing)
-            }
+        Button { isLocked.toggle() } label: {
+            let openness: CGFloat = isLocked ? 0 : 1
+            LyricsTouchLockGlyph(openness: openness)
+                .stroke(.white, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
+                .frame(width: 24, height: 24)
+                .scaleEffect(1 - 0.02 * openness)
+                // Bezier x(t) = t and y(t) = smoothstep(t), matching
+                // the original lock-shackle ease without a TimelineView.
+                .animation(reduceMotion ? nil : .timingCurve(
+                    1.0 / 3.0, 0, 2.0 / 3.0, 1,
+                    duration: NowPlayingLockMotion.duration(locking: isLocked)
+                ), value: isLocked)
+                .frame(width: side, height: side)
+                .contentShape(Rectangle())
         }
-        .frame(width: side + step, height: side, alignment: .trailing)
+        .buttonStyle(.pressable)
+        .accessibilityLabel(isLocked ? "解锁歌词触摸" : "锁定歌词触摸")
+        .accessibilityValue(isLocked ? "已锁定" : "未锁定")
+        .accessibilityIdentifier("lyricsTouchLock")
+        .frame(width: side, height: side, alignment: .trailing)
     }
 }
 

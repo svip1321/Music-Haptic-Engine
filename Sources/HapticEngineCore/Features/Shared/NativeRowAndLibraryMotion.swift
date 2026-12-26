@@ -547,3 +547,195 @@ final class NativeAlignmentProgressHost:UIView {
         CATransaction.commit()
     }
 }
+
+
+/// The home badge shares a fixed slot regardless of the job state. The
+/// authored page pulse targets the parent content layer, never its breathing,
+/// sparkle or progress sublayers; neither operation changes the row layout.
+enum NativeAlignmentSlotKind: Equatable {case hidden,queued,progress,singing,breathing}
+
+@available(iOS 17,*)
+@MainActor
+final class NativeAlignmentSlotRelay {
+    weak var host:NativeAlignmentSlotHost?
+    func pulse(_ cue:AppPageElementCue,uptime:Double,offset:Double) {
+        host?.pulse(cue,uptime:uptime,offset:offset)
+    }
+}
+
+@available(iOS 17,*)
+struct NativeAlignmentLinkedSlotSurface:UIViewRepresentable {
+    let kind:NativeAlignmentSlotKind
+    let color:UIColor
+    let progress:MusicAlignmentProgressMotion
+    let active:Bool
+    let phase:Double
+    let relay:NativeAlignmentSlotRelay
+    func makeUIView(context:Context)->NativeAlignmentSlotHost {
+        let v=NativeAlignmentSlotHost()
+        relay.host=v
+        return v
+    }
+    func updateUIView(_ view:NativeAlignmentSlotHost,context:Context) {
+        relay.host=view
+        view.update(kind:kind,color:color,progress:progress,active:active,phase:phase)
+    }
+    static func dismantleUIView(_ view:NativeAlignmentSlotHost,coordinator:()) {
+        view.stopLinked()
+        view.stopPayload()
+    }
+}
+
+@available(iOS 17,*)
+@MainActor
+final class NativeAlignmentSlotHost:UIView {
+    let contentHost=UIView()
+    private(set) var payload:UIView?
+    private(set) var kind:NativeAlignmentSlotKind = .hidden
+    private var currentRun:AppPageRenderRun?
+    private var lastDate:Date?
+    var linkedLayer:CALayer {contentHost.layer}
+    override init(frame:CGRect) {
+        super.init(frame:frame)
+        clipsToBounds=false
+        isUserInteractionEnabled=false
+        accessibilityElementsHidden=true
+        contentHost.isUserInteractionEnabled=false
+        contentHost.clipsToBounds=false
+        addSubview(contentHost)
+        NotificationCenter.default.addObserver(self,selector:#selector(resumeVisual),
+            name:UIApplication.willEnterForegroundNotification,object:nil)
+    }
+    required init?(coder:NSCoder){nil}
+    deinit{NotificationCenter.default.removeObserver(self)}
+    override func layoutSubviews(){
+        super.layoutSubviews()
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        // Never change UIView.frame on the actively transformed layer.
+        linkedLayer.bounds=CGRect(origin:.zero,size:bounds.size)
+        linkedLayer.position=CGPoint(x:bounds.midX,y:bounds.midY)
+        positionPayload()
+        CATransaction.commit()
+    }
+    private func positionPayload() {
+        let width:CGFloat = kind == .singing ? 17:20
+        let frame=CGRect(x:contentHost.bounds.midX-width/2,y:contentHost.bounds.midY-10,width:width,height:20)
+        if payload?.frame != frame {payload?.frame=frame}
+    }
+    override func didMoveToWindow(){
+        super.didMoveToWindow()
+        if window == nil {stopLinked()}
+        else {resumeVisual()}
+    }
+    func update(kind:NativeAlignmentSlotKind,color:UIColor,progress:MusicAlignmentProgressMotion,
+                active:Bool,phase:Double) {
+        if self.kind != kind {
+            let previous=payload
+            self.kind=kind
+            // State changes replace only the payload, not the pulse layer or
+            // the fixed 20-point slot. Preserve the old native inner tracks.
+            switch kind {
+            case .hidden: payload=nil
+            case .queued: payload=NativeAlignmentQueuedHost()
+            case .progress: payload=NativeAlignmentProgressHost()
+            case .singing: payload=NativeAlignmentSingingHost()
+            case .breathing: payload=NativeAlignmentRingHost()
+            }
+            CATransaction.begin();CATransaction.setDisableActions(true)
+            if let payload {
+                contentHost.addSubview(payload)
+                positionPayload()
+                if previous != nil && active && window != nil {
+                    // Native payload-only reveal for a state change. The
+                    // outer linked motion remains untouched.
+                    let fade=CABasicAnimation(keyPath:"opacity")
+                    fade.fromValue=0.0;fade.toValue=1.0;fade.duration=0.19
+                    payload.layer.add(fade,forKey:"badge.stateReveal")
+                }
+            }
+            previous?.removeFromSuperview()
+            CATransaction.commit()
+            if kind == .hidden {stopLinked()}
+        }
+        switch payload {
+        case let v as NativeAlignmentQueuedHost:v.update(color:color)
+        case let v as NativeAlignmentProgressHost:v.update(color:color,motion:progress,active:active)
+        case let v as NativeAlignmentSingingHost:v.update(color:color,active:active,phase:phase)
+        case let v as NativeAlignmentRingHost:v.update(color:color,active:active,phase:phase)
+        default:break
+        }
+    }
+    func pulse(_ cue:AppPageElementCue,uptime:Double,offset:Double) {
+        guard kind != .hidden,let window,bounds.width>1,bounds.height>1,
+              lastDate.map({cue.date>$0}) ?? true else{return}
+        let rect=convert(bounds,to:window)
+        let age=cue.batchAge ?? max(0,Date().timeIntervalSince(cue.date))
+        guard let timing=AppTabMotionTiming.elementWindow(age:age,
+            nominalDelay:AppPageElementKind.button.delay(frame:rect,viewport:cue.viewport)+offset) else{return}
+        let plan=AppPageElementRun(date:cue.date,delay:timing.delay,remaining:timing.remaining,
+            entering:cue.entering && age<0.14)
+        let current=linkedLayer.presentation().map{ $0.affineTransform().mapBadgePose } ?? .init()
+        let curve=AppPageCompiledCurve(kind:.button,run:plan,from:current)
+        let run=AppPageRenderRun(date:cue.date,startedAt:uptime,origin:0,
+            trajectory:.init(duration:plan.remaining,value:{curve.value($0)},nativeCaptionCurve:curve))
+        lastDate=cue.date;currentRun=run
+        let elapsed=max(0,ProcessInfo.processInfo.systemUptime-uptime)
+        guard elapsed<run.duration else{stopLinked();return}
+        AppPageNativeLayerAnimation.apply(run:run,curve:curve,to:linkedLayer,
+            age:elapsed,media:CACurrentMediaTime(),rotates:false)
+    }
+    @objc private func resumeVisual() {
+        guard let run=currentRun,let curve=run.trajectory.nativeCaptionCurve else{return}
+        let elapsed=max(0,ProcessInfo.processInfo.systemUptime-run.startedAt)
+        if elapsed>=run.duration {stopLinked()}
+        else {AppPageNativeLayerAnimation.apply(run:run,curve:curve,to:linkedLayer,
+            age:elapsed,media:CACurrentMediaTime(),rotates:false)}
+    }
+    func stopLinked() {
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        linkedLayer.removeAnimation(forKey:"music.caption")
+        linkedLayer.transform=CATransform3DIdentity
+        CATransaction.commit()
+        currentRun=nil
+    }
+    func stopPayload() {
+        switch payload {
+        case let v as NativeAlignmentProgressHost:v.stop()
+        case let v as NativeAlignmentSingingHost:v.stop()
+        case let v as NativeAlignmentRingHost:v.stop()
+        default:break
+        }
+    }
+}
+
+@available(iOS 17,*)
+private extension CGAffineTransform {
+    var mapBadgePose:AppPageElementPose {.init(scale:Double(a),y:Double(ty))}
+}
+
+@available(iOS 17,*)
+@MainActor
+final class NativeAlignmentQueuedHost:UIView {
+    private let ring=NativeLayerCurve.shape()
+    private var ink:UIColor?
+    override init(frame:CGRect) {
+        super.init(frame:frame)
+        isUserInteractionEnabled=false
+        accessibilityElementsHidden=true
+        ring.frame=CGRect(x:0,y:0,width:20,height:20)
+        ring.path=CGPath(ellipseIn:CGRect(x:1,y:1,width:18,height:18),transform:nil)
+        ring.lineWidth=2
+        ring.lineDashPattern=[2,3]
+        ring.lineCap = .butt
+        layer.addSublayer(ring)
+    }
+    required init?(coder:NSCoder){nil}
+    func update(color:UIColor) {
+        let tint=color.withAlphaComponent(0.42)
+        guard ink != tint else{return}
+        ink=tint
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        ring.strokeColor=tint.cgColor
+        CATransaction.commit()
+    }
+}

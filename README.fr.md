@@ -4,9 +4,15 @@
 
 > Pour que la musique ne soit pas seulement entendue, mais aussi ressentie.
 >
-> Version : 1.0.29 (Build 29) | Crédits de publication : 粗糙的鹿包 (Clumsy Fawn) et ChatGPT (collaboration par IA au développement et à la documentation)
+> Version : 1.0.42 (Build 42) | Crédits de publication : 粗糙的鹿包 (Clumsy Fawn) et ChatGPT (collaboration par IA au développement et à la documentation)
+
+> Au démarrage à froid, les titres locaux sont indexés et les pochettes enregistrées du premier écran décodées avant l'affichage des cartes ; seuls les titres sans pochette utilisent un espace coloré. La durée de ligne sous-estimée est corrigée lorsque la ligne suivante la confirme, sans modifier aucun horodatage de mot original. Les paroles en plein écran conservent uniquement le verrou fixe à droite ; le bouton Plus et son menu sont supprimés. La correspondance automatique, la reprise réseau et la correspondance manuelle restent inchangées.
+
+> La correspondance automatique se poursuit titre par titre sans attendre les transitions visuelles. Seule la pochette en cours affiche un anneau natif de la couleur du thème, solidaire de son mouvement, avec apparition et disparition fluides. Aucun rafraîchissement SwiftUI par image ni fréquence fixe ; les appuis courts et longs restent inchangés.
+
+> La correspondance automatique privilégie QQ Music, puis les repères temporels originaux de mots ou groupes d’autres sources correspondantes, puis les paroles synchronisées par ligne de NetEase. Les pochettes sont vérifiées indépendamment chez QQ, NetEase et des sources de secours fiables ; la correspondance manuelle reste inchangée. Les fermetures japonaises de durée nulle et les groupes horodatés valides ne sont plus rejetés à tort ; les impulsions suivent les attaques vocales observées.
 >
-> Ce projet est une application indépendante de démonstration des technologies haptiques appliquées à la musique locale (nom affiché sous iOS : 触感引擎). Elle n'inclut ni morceaux commerciaux, ni paroles, ni pochettes, ni poids de modèles. Cette archive des sources est destinée au téléchargement, à la consultation et au développement.
+> Music Haptic Engine (nom affiché sous iOS : 触感引擎) est une démonstration technique de l’implémentation haptique musicale, de l’expérience tactile et de ses commandes interactives. L’interface graphique utilise l’audio local pour expérimenter et vérifier l’haptique. Elle n’inclut ni morceaux commerciaux, ni paroles, ni pochettes, ni poids de modèles. Ces sources sont destinées à la consultation et au développement.
 
 
 Dans **Réglages → Affichage et langue → Couleur du thème**, choisissez Violet fumé (par défaut `#907DB6`), Rouge (`#EC4949`), Vert jade, Bleu brume ou Rose poudré. Un échantillon de couleur précède chaque nom et une coche apparaît à droite de l'option sélectionnée. Le choix est conservé indépendamment du mode clair/sombre et actualise les commandes et bandes de stockage sans redémarrer la lecture. Les arrière-plans fluides des pochettes et les couleurs d’état restent indépendants.
@@ -16,7 +22,7 @@ L’icône de l’écran d’accueil suit le thème grâce aux icônes alternati
 
 ## Captures d’écran de l’application
 
-| Accueil : bibliothèque musicale locale et mini-lecteur Liquid Glass | Réglages : affichage et langue, retour haptique (interface en japonais) |
+| Accueil : audio local et commandes interactives haptiques | Réglages : affichage et langue, retour haptique (interface en japonais) |
 | --- | --- |
 | <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="300" alt="Accueil"></a> | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="300" alt="Réglages"></a> |
 
@@ -55,7 +61,7 @@ Les SHA-256 des deux fichiers de téléchargement originaux ci-dessous ont été
 
 | Fichier | Nombre exact d’octets | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
+| Music-Haptic-Engine-Demo-1.0.42.ipa | 36,277,399 | 0e6d9d951144fd68d1cfe10cc2782f5bf7d66e910e7dec407a4467a429b41f5d |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 Les deux noms de l’archive de modèles désignent un contenu strictement identique. Si vous téléchargez HapticEngine-Models.zip sous son nom ASCII, remplacez le nom chinois original par celui-ci dans les commandes ci-dessous. Les deux partagent le même SHA-256. Cette vérification porte uniquement sur le contenu des fichiers ; leur disponibilité dépend des fichiers effectivement répertoriés sur la page Releases.
@@ -63,19 +69,19 @@ Les deux noms de l’archive de modèles désignent un contenu strictement ident
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+shasum -a 256 "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+sha256sum "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "Music-Haptic-Engine-Demo-1.0.42.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. Fichiers, chemins d'exécution et règles d'importation
@@ -196,7 +202,7 @@ Accédez à Réglages → Gestion des modèles → Vérifier les fichiers locaux
              Horloge multimédia réelle du lecteur, synchronisation uniforme pause/lecture/déplacement/interruption
 
 Les trois modes d'expression indépendants de Music Haptic Engine :
-- Retour haptique vocal : génère des impulsions haptiques transitoires à partir de la prononciation réelle des paroles et de repères d'alignement fiables. L'analyse audio locale complète la calibration des débuts de prononciation. Les repères futurs validés par le modèle sont prioritaires ; les caractères non confirmés ne sont pas directement considérés comme des preuves acoustiques.
+- Retour haptique vocal : génère des impulsions haptiques transitoires à partir de la prononciation réelle des paroles et de repères d'alignement fiables. L'analyse audio locale complète la calibration des débuts de prononciation. Les repères futurs validés par le modèle sont prioritaires ; les caractères non confirmés ne sont pas directement considérés comme des preuves acoustiques. Une piste vocale isolée vérifiée permet de produire des impulsions sans alignement SOFA. Les repères fiables et complets par mot des paroles d’origine sont conservés sans relancer l’alignement. En l’absence de repères valides et de piste isolée, l’estimation du signal mélangé reste une solution de repli, distincte de la séparation vocale. Avec des paroles, limite les impulsions au nombre d’unités de prononciation de chaque ligne d’origine et localise les débuts par indices acoustiques vocaux. Les notes tenues, le vibrato et les variations de hauteur n’ajoutent pas d’impulsions. Sans paroles, suit les départs vocaux distincts. N’invente pas d’impulsion dans le silence et ne présente pas les estimations incertaines comme des repères validés par le modèle.
 - Retour haptique de l'accompagnement : lorsqu'un signal audio est disponible, analyse les notes, les variations et les différents niveaux rythmiques pour produire des impulsions haptiques liées à l'accompagnement et aux notes. Les morceaux instrumentaux ne dépendent pas de paroles inventées.
 - Retour haptique rythmique : effets continus et subtils qui s'adaptent à l'énergie, au rythme et aux variations du spectre musical. Les trois intensités faible, moyenne et forte correspondent respectivement à 0.40, 0.65 et 1.00 ; cette commande est indépendante des commandes voix et accompagnement et ne consiste pas en une simple répétition de vibrations à BPM fixe.
 

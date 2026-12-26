@@ -1,6 +1,19 @@
 import SwiftUI
 import Combine
 
+/// One scene-level invalidation timestamp, deliberately not observable.
+/// A system overlay/background change must not mutate @State in dozens
+/// of retained leaf animations just to reject an old cue.
+@MainActor
+final class AppPageMotionLifecycleGate {
+    static let shared=AppPageMotionLifecycleGate()
+    private var blockedThrough:Date?
+    func block(at date:Date) {
+        if blockedThrough.map({date>$0}) ?? true {blockedThrough=date}
+    }
+    func accepts(_ date:Date)->Bool {blockedThrough.map{date>$0} ?? true}
+}
+
 /// The bottom tab's approved physical curve defines the shared deadline.
 /// Convert each element's stagger into a remaining animation rather than
 /// adding its full original duration after the delay.
@@ -1131,9 +1144,9 @@ private final class AppPageNativeCardInkHost:UIView {
 
 /// Core Animation consumes the same authored polynomial paths. The model
 /// layer is always the resting pose; replacement/expiry are system-owned.
-@available(iOS 18,*)
+@available(iOS 17,*)
 @MainActor
-private enum AppPageNativeLayerAnimation {
+enum AppPageNativeLayerAnimation {
     static func apply(run:AppPageRenderRun,curve:AppPageCompiledCurve,to target:CALayer,
                       age:Double,media:Double,rotates:Bool) {
         func animation(_ key:String,_ track:AppPageCaptionLayerTrack)->CAKeyframeAnimation {
@@ -1163,6 +1176,485 @@ private enum AppPageNativeLayerAnimation {
         target.transform=CATransform3DIdentity
         target.add(group,forKey:"music.caption")
         CATransaction.commit()
+    }
+}
+
+/// A real active-request indicator, not a fabricated percent or a SwiftUI
+/// frame clock. The eight rounded spokes pulse continuously in native CA
+/// layers. The indicator is a child of the moving cover, never a second
+/// independently animated photo overlay.
+@MainActor
+final class NativeAutomaticPairingRing {
+    static let pulseKey = "automaticPairing.spokePulse"
+    static let visibilityKey = "automaticPairing.visibility"
+    static let pulsePeriod:Double = 0.96
+    private final class Payload {
+        let root = CALayer()
+        let spinner = CALayer()
+        let spokes = (0..<8).map { _ in CAShapeLayer() }
+        var diameter: CGFloat = 0
+        var tint: UIColor?
+        var pulseEpoch:CFTimeInterval?
+        init() {
+            root.opacity = 0
+            root.isHidden = true
+            root.transform = CATransform3DMakeScale(0.88,0.88,1)
+            root.addSublayer(spinner)
+            for (index,shape) in spokes.enumerated() {
+                shape.fillColor=nil
+                shape.lineCap = .round
+                shape.lineJoin = .round
+                shape.opacity=Float(max(0.20,1.0-Double(index)*0.11))
+                spinner.addSublayer(shape)
+            }
+        }
+    }
+
+    /// A task can begin and finish before Core Animation presents even one
+    /// frame. If no presentation layer exists yet, evaluate the prior
+    /// visibility run at the same compositor time instead of reading its
+    /// already-final model opacity (which would flash a full-strength ring).
+    private struct VisibilityRun {
+        let began:CFTimeInterval
+        let duration:CFTimeInterval
+        let fromOpacity:Double
+        let toOpacity:Double
+        let fromScale:Double
+        let toScale:Double
+        func pose(at time:CFTimeInterval)->(opacity:Double,scale:Double) {
+            let t=max(0,min(1,(time-began)/duration))
+            let f=NativeAutomaticPairingRing.visibilityFraction(t)
+            return (fromOpacity+(toOpacity-fromOpacity)*f,fromScale+(toScale-fromScale)*f)
+        }
+    }
+
+    nonisolated static func visibilityFraction(_ t:Double)->Double {
+        if t<=0 {return 0}
+        if t>=1 {return 1}
+        func cubic(_ u:Double,_ a:Double,_ b:Double)->Double {
+            let v=1-u
+            return 3*v*v*u*a+3*v*u*u*b+u*u*u
+        }
+        var low=0.0,high=1.0
+        for _ in 0..<16 {
+            let mid=(low+high)/2
+            if cubic(mid,0.25,0.28)<t {low=mid}else{high=mid}
+        }
+        return cubic((low+high)/2,0.72,1)
+    }
+
+    private var payload: Payload?
+    private var visibilityRun:VisibilityRun?
+    private var visibleTarget = false
+    private var transitionGeneration: UInt = 0
+    private var cleanup:Task<Void,Never>?
+    var rootLayer: CALayer? { payload?.root }
+    var spinningLayer: CALayer? { payload?.spinner }
+    var spokeLayers: [CAShapeLayer] { payload?.spokes ?? [] }
+
+    func update(active: Bool, tint: UIColor, reduceMotion: Bool, parent: CALayer,
+                bounds: CGRect, attached: Bool) {
+        guard attached, bounds.width > 2, bounds.height > 2 else { stop(); return }
+        guard active || payload != nil else { return }
+        let node: Payload
+        if let payload { node=payload }
+        else {
+            node=Payload()
+            payload=node
+        }
+        if !active && !visibleTarget && node.root.isHidden {return}
+        if node.root.superlayer !== parent {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            parent.addSublayer(node.root)
+            CATransaction.commit()
+        }
+        if active && node.root.isHidden {
+            CATransaction.begin();CATransaction.setDisableActions(true)
+            node.root.isHidden=false
+            CATransaction.commit()
+        }
+        layout(in:bounds)
+        updateTint(tint,node:node)
+        if active || visibleTarget {
+            if reduceMotion {
+                CATransaction.begin();CATransaction.setDisableActions(true)
+                node.pulseEpoch=nil
+                for (index,spoke) in node.spokes.enumerated() {
+                    spoke.removeAnimation(forKey:Self.pulseKey)
+                    spoke.opacity=Float(max(0.20,1.0-Double(index)*0.11))
+                }
+                CATransaction.commit()
+            } else {
+                ensurePulses(node)
+            }
+        }
+        if visibleTarget != active {
+            setVisible(active,node:node,reduceMotion:reduceMotion)
+        }
+    }
+
+    func layout(in bounds: CGRect) {
+        guard let node=payload, bounds.width>2,bounds.height>2 else {return}
+        let diameter=min(38,max(24,min(bounds.width,bounds.height)*0.20))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        node.root.position=CGPoint(x:bounds.midX,y:bounds.midY)
+        if node.diameter != diameter {
+            node.diameter=diameter
+            let square=CGRect(x:0,y:0,width:diameter,height:diameter)
+            node.root.bounds=square
+            node.spinner.bounds=square
+            node.spinner.position=CGPoint(x:square.midX,y:square.midY)
+            // System-style activity indicator: eight equal rounded rays,
+            // without a dark backing disc or circular track.
+            let center=CGPoint(x:square.midX,y:square.midY)
+            let inner=diameter*0.20, outer=diameter*0.42
+            for (index,shape) in node.spokes.enumerated() {
+                let angle = CGFloat(index)*2*CGFloat.pi/CGFloat(node.spokes.count)-CGFloat.pi/2
+                let path=UIBezierPath()
+                path.move(to:CGPoint(x:center.x+inner*cos(angle),y:center.y+inner*sin(angle)))
+                path.addLine(to:CGPoint(x:center.x+outer*cos(angle),y:center.y+outer*sin(angle)))
+                shape.bounds=square
+                shape.position=center
+                shape.path=path.cgPath
+                shape.lineWidth=max(2.5,diameter*0.095)
+            }
+        }
+        CATransaction.commit()
+    }
+
+    private func updateTint(_ tint:UIColor,node:Payload) {
+        guard node.tint != tint else {return}
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        node.tint=tint
+        for spoke in node.spokes {
+            let old=spoke.presentation()?.strokeColor ?? spoke.strokeColor
+            spoke.strokeColor=tint.cgColor
+            if visibleTarget,let old {
+                let change=CABasicAnimation(keyPath:"strokeColor")
+                change.fromValue=old;change.toValue=tint.cgColor
+                change.duration=0.18
+                change.timingFunction=CAMediaTimingFunction(name:.easeInEaseOut)
+                spoke.add(change,forKey:"automaticPairing.tint")
+            }
+        }
+        CATransaction.commit()
+    }
+
+    private func ensurePulses(_ node:Payload) {
+        // A single shared compositor clock, with each ray time-shifted by
+        // one eighth of a cycle. Cubic interpolation has equal endpoints:
+        // no snapped rotation step, CPU frame loop or fixed screen rate.
+        let now=node.pulseEpoch ?? CACurrentMediaTime()
+        node.pulseEpoch=now
+        for (index,spoke) in node.spokes.enumerated() {
+            guard spoke.animation(forKey:Self.pulseKey)==nil else{continue}
+            let pulse=CAKeyframeAnimation(keyPath:"opacity")
+            pulse.values=[1.0,0.84,0.49,0.20,0.20,0.46,1.0]
+            pulse.keyTimes=[0,0.10,0.25,0.48,0.68,0.85,1]
+            pulse.timingFunctions=(0..<6).map{_ in CAMediaTimingFunction(name:.easeInEaseOut)}
+            pulse.duration=Self.pulsePeriod;pulse.repeatCount = .infinity
+            pulse.beginTime=spoke.convertTime(now,from:nil)-Self.pulsePeriod*Double(index)/Double(node.spokes.count)
+            spoke.add(pulse,forKey:Self.pulseKey)
+        }
+    }
+
+    private func setVisible(_ value:Bool,node:Payload,reduceMotion:Bool) {
+        transitionGeneration &+= 1
+        let generation=transitionGeneration
+        cleanup?.cancel();cleanup=nil
+        visibleTarget=value
+        let now=node.root.convertTime(CACurrentMediaTime(),from:nil)
+        let current=node.root.presentation()
+        let prior=visibilityRun?.pose(at:now)
+        let opacity=current.map{Double($0.opacity)} ?? prior?.opacity ?? Double(node.root.opacity)
+        let currentScale=current.map{Double($0.transform.m11)} ?? prior?.scale ?? Double(node.root.transform.m11)
+        let scale=value || reduceMotion ? 1.0:0.88
+        let duration=value ? 0.23:0.20
+        visibilityRun = .init(began:now,duration:duration,fromOpacity:opacity,
+            toOpacity:value ? 1:0,fromScale:currentScale,toScale:scale)
+        let fade=CABasicAnimation(keyPath:"opacity")
+        fade.fromValue=opacity;fade.toValue=value ? 1.0:0.0
+        fade.duration=duration
+        var animations:[CAAnimation]=[fade]
+        if !reduceMotion {
+            let zoom=CABasicAnimation(keyPath:"transform.scale")
+            zoom.fromValue=currentScale;zoom.toValue=scale;zoom.duration=duration
+            animations.append(zoom)
+        }
+        let reveal=CAAnimationGroup()
+        reveal.animations=animations;reveal.duration=duration
+        reveal.beginTime=now
+        reveal.timingFunction=CAMediaTimingFunction(controlPoints:0.25,0.72,0.28,1)
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        node.root.opacity=value ? 1:0
+        node.root.transform=CATransform3DMakeScale(scale,scale,1)
+        // A rapid reactivation retargets from the presentation pose. An
+        // old fade-out completion can never remove the newer active ring.
+        node.root.add(reveal,forKey:Self.visibilityKey)
+        CATransaction.commit()
+        if !value {
+            // CA transaction completion can be withheld by a concurrently
+            // repeating descendant animation. The compositor still owns the
+            // whole fade; a single cancellable cleanup after its end releases
+            // the now-invisible spinner. This is not a frame timer and the
+            // matching queue never waits for it.
+            cleanup=Task { @MainActor [weak self] in
+                do {try await Task.sleep(for:.milliseconds(250))} catch {return}
+                guard let self,self.transitionGeneration==generation,!self.visibleTarget else{return}
+                self.stop()
+            }
+        }
+    }
+
+    func stop() {
+        transitionGeneration &+= 1
+        cleanup?.cancel();cleanup=nil
+        visibleTarget=false
+        visibilityRun=nil
+        guard let node=payload else{return}
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        node.root.removeAllAnimations()
+        node.spinner.removeAllAnimations()
+        node.pulseEpoch=nil
+        for spoke in node.spokes {spoke.removeAllAnimations()}
+        // Keep one inactive, hidden payload per cover that has actually been
+        // matched. Core Animation can retain a removed sublayer until a
+        // later render commit; reusing this exact payload prevents invisible
+        // layers accumulating on rapid repeated matching. Hidden stationary
+        // layers do not render or run an animation.
+        node.root.opacity=0
+        node.root.transform=CATransform3DMakeScale(0.88,0.88,1)
+        node.root.isHidden=true
+        CATransaction.commit()
+    }
+
+    func detach() {
+        stop()
+        guard let node=payload else{return}
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        node.root.removeFromSuperlayer()
+        CATransaction.commit()
+        payload=nil
+    }
+}
+
+/// The same native ring can also live inside the fallback SwiftUI cover;
+/// the outer cover transform still owns both the image and the ring.
+@MainActor
+struct AutomaticPairingRingSurface:UIViewRepresentable {
+    let active:Bool
+    let tint:UIColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeUIView(context:Context)->AutomaticPairingRingHost { .init() }
+    func updateUIView(_ view:AutomaticPairingRingHost,context:Context) {
+        view.configure(active:active,tint:tint,reduceMotion:reduceMotion)
+    }
+    static func dismantleUIView(_ view:AutomaticPairingRingHost,coordinator:()) {view.ring.detach()}
+}
+
+@MainActor
+final class AutomaticPairingRingHost:UIView {
+    let ring=NativeAutomaticPairingRing()
+    private var active=false
+    private var tint=UIColor.clear
+    private var reduceMotion=false
+    override init(frame:CGRect) {
+        super.init(frame:frame)
+        isUserInteractionEnabled=false
+        accessibilityElementsHidden=true
+        backgroundColor = .clear
+    }
+    required init?(coder:NSCoder){nil}
+    func configure(active:Bool,tint:UIColor,reduceMotion:Bool) {
+        self.active=active;self.tint=tint;self.reduceMotion=reduceMotion
+        sync()
+    }
+    override func layoutSubviews(){super.layoutSubviews();sync()}
+    override func didMoveToWindow(){super.didMoveToWindow();sync()}
+    private func sync() {
+        ring.update(active:active,tint:tint,reduceMotion:reduceMotion,parent:layer,
+                    bounds:bounds,attached:window != nil)
+    }
+}
+
+/// Home card photo, placeholder and hairline are one native compositor
+/// surface. No SwiftUI geometry animation, bitmap snapshot or per-frame
+/// callback. The CALayer model always owns the resting pose.
+@available(iOS 18,*)
+@MainActor
+struct AppPageNativeAlbumCover: View {
+    let url:URL?
+    let fallback:Color
+    let border:Color?
+    let cornerRadius:CGFloat
+    var showsNote=true
+    var pairingActive=false
+    var pairingColor:Color = .clear
+    var preparedImage:UIImage? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var controller=AppPageAlbumCoverController()
+    @State private var imageState=CachedImageState()
+
+    var body:some View {
+        let image=preparedImage ?? imageState.image(for:url) ?? url.flatMap{ImageCache.shared.cachedImage(for:$0)}
+        AppPageAlbumCoverSurface(image:image,background:UIColor(fallback),
+            border:border.map{UIColor($0)},cornerRadius:cornerRadius,showsNote:showsNote,
+            pairingActive:pairingActive,pairingColor:UIColor(pairingColor),reduceMotion:reduceMotion,controller:controller)
+            .aspectRatio(1,contentMode:.fit)
+            .appPageLinkedNativeCue {cue,uptime in controller.pulse(cue,uptime:uptime)}
+            .task(id:url) {
+                guard let url else {
+                    if imageState.url != nil {imageState=CachedImageState()}
+                    return
+                }
+                let hit=ImageCache.shared.cachedImage(for:url)
+                if imageState.url != url {imageState=CachedImageState(url:url,image:hit)}
+                else if let hit,imageState.image(for:url) !== hit {imageState.finish(hit,for:url)}
+                guard hit == nil else{return}
+                let cached=await ImageCache.shared.image(for:url) { preview in
+                    guard !Task.isCancelled,imageState.url==url else{return}
+                    if imageState.image(for:url) !== preview {imageState.finish(preview,for:url)}
+                }
+                guard !Task.isCancelled,imageState.url==url,let cached else{return}
+                if imageState.image(for:url) !== cached {imageState.finish(cached,for:url)}
+            }
+    }
+}
+
+@available(iOS 18,*)
+@MainActor
+private final class AppPageAlbumCoverController {
+    weak var host:AppPageAlbumCoverHost?
+    func pulse(_ cue:AppPageElementCue,uptime:Double){host?.pulse(cue,uptime:uptime)}
+}
+
+@available(iOS 18,*)
+private struct AppPageAlbumCoverSurface:UIViewRepresentable {
+    let image:UIImage?
+    let background:UIColor
+    let border:UIColor?
+    let cornerRadius:CGFloat
+    let showsNote:Bool
+    let pairingActive:Bool
+    let pairingColor:UIColor
+    let reduceMotion:Bool
+    let controller:AppPageAlbumCoverController
+    func makeUIView(context:Context)->AppPageAlbumCoverHost {
+        let v=AppPageAlbumCoverHost()
+        controller.host=v
+        return v
+    }
+    func updateUIView(_ view:AppPageAlbumCoverHost,context:Context) {
+        controller.host=view
+        view.configure(image:image,background:background,border:border,cornerRadius:cornerRadius,showsNote:showsNote,
+                       pairingActive:pairingActive,pairingColor:pairingColor,reduceMotion:reduceMotion)
+    }
+    static func dismantleUIView(_ uiView:AppPageAlbumCoverHost,coordinator:()) {uiView.stop();uiView.stopPairing()}
+}
+
+@available(iOS 18,*)
+@MainActor
+final class AppPageAlbumCoverHost:UIView {
+    private let surface=UIView()
+    private let photo=UIImageView()
+    private let note=UIImageView(image:UIImage(systemName:"music.note",
+        withConfiguration:UIImage.SymbolConfiguration(pointSize:42,weight:.light)))
+    private var currentRun:AppPageRenderRun?
+    private var lastDate:Date?
+    private let pairingRing=NativeAutomaticPairingRing()
+    private var pairingActive=false
+    private var pairingColor=UIColor.clear
+    private var pairingReduceMotion=false
+    var nativeCoverLayer:CALayer {surface.layer}
+    var nativePairingLayer:CALayer? {pairingRing.rootLayer}
+    var nativePairingSpinner:CALayer? {pairingRing.spinningLayer}
+    override init(frame:CGRect) {
+        super.init(frame:frame)
+        isUserInteractionEnabled=false
+        accessibilityElementsHidden=true
+        clipsToBounds=false
+        surface.isUserInteractionEnabled=false
+        surface.layer.cornerCurve = .continuous
+        surface.layer.masksToBounds=true
+        photo.contentMode = .scaleAspectFill
+        note.contentMode = .center
+        note.tintColor=UIColor.white.withAlphaComponent(0.8)
+        note.image=note.image?.withRenderingMode(.alwaysTemplate)
+        surface.addSubview(photo);surface.addSubview(note);addSubview(surface)
+        NotificationCenter.default.addObserver(self,selector:#selector(resumeVisual),
+            name:UIApplication.willEnterForegroundNotification,object:nil)
+    }
+    required init?(coder:NSCoder){nil}
+    deinit{NotificationCenter.default.removeObserver(self)}
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        // Do not write UIView.frame when its presentation transform is active.
+        // The identity model layer determines geometry and all children stay
+        // attached to that same rounded surface.
+        surface.layer.bounds=CGRect(origin:.zero,size:bounds.size)
+        surface.layer.position=CGPoint(x:bounds.midX,y:bounds.midY)
+        photo.frame=surface.bounds;note.frame=surface.bounds
+        CATransaction.commit()
+        syncPairingRing()
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncPairingRing()
+    }
+    private func syncPairingRing() {
+        pairingRing.update(active:pairingActive,tint:pairingColor,reduceMotion:pairingReduceMotion,
+            parent:surface.layer,bounds:surface.bounds,attached:window != nil)
+    }
+    func stopPairing() {pairingRing.detach()}
+    func configure(image:UIImage?,background:UIColor,border:UIColor?,cornerRadius:CGFloat,showsNote:Bool,
+                   pairingActive:Bool,pairingColor:UIColor,reduceMotion:Bool) {
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        if photo.image !== image {photo.image=image}
+        if surface.backgroundColor != background {surface.backgroundColor=background}
+        surface.layer.cornerRadius=cornerRadius
+        surface.layer.borderWidth=border == nil ? 0:0.8
+        surface.layer.borderColor=border?.cgColor
+        photo.isHidden=image == nil
+        note.isHidden=image != nil || !showsNote
+        CATransaction.commit()
+        self.pairingActive=pairingActive;self.pairingColor=pairingColor;pairingReduceMotion=reduceMotion
+        syncPairingRing()
+    }
+    func pulse(_ cue:AppPageElementCue,uptime:Double) {
+        guard let window,bounds.width>1,bounds.height>1,lastDate.map({cue.date>$0}) ?? true else{return}
+        let frame=convert(bounds,to:window)
+        let age=cue.batchAge ?? max(0,Date().timeIntervalSince(cue.date))
+        guard let timing=AppTabMotionTiming.elementWindow(age:age,
+            nominalDelay:AppPageElementKind.card.delay(frame:frame,viewport:cue.viewport)) else{return}
+        let plan=AppPageElementRun(date:cue.date,delay:timing.delay,remaining:timing.remaining,
+            entering:cue.entering && age<0.14)
+        let presentation=surface.layer.presentation()?.affineTransform()
+        let current=presentation.map{AppPageElementPose(scale:Double($0.a),y:Double($0.ty))} ?? .init()
+        let curve=AppPageCompiledCurve(kind:.card,run:plan,from:current)
+        let run=AppPageRenderRun(date:cue.date,startedAt:uptime,origin:0,
+            trajectory:.init(duration:plan.remaining,value:{curve.value($0)},nativeCaptionCurve:curve))
+        lastDate=cue.date;currentRun=run
+        let elapsed=max(0,ProcessInfo.processInfo.systemUptime-uptime)
+        guard elapsed<run.duration else{stop();return}
+        AppPageNativeLayerAnimation.apply(run:run,curve:curve,to:surface.layer,
+            age:elapsed,media:CACurrentMediaTime(),rotates:false)
+    }
+    @objc private func resumeVisual() {
+        guard let run=currentRun,let curve=run.trajectory.nativeCaptionCurve else{return}
+        let elapsed=max(0,ProcessInfo.processInfo.systemUptime-run.startedAt)
+        if elapsed>=run.duration {stop()}
+        else {
+            AppPageNativeLayerAnimation.apply(run:run,curve:curve,to:surface.layer,
+                age:elapsed,media:CACurrentMediaTime(),rotates:false)
+        }
+    }
+    func stop() {
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        surface.layer.removeAnimation(forKey:"music.caption")
+        surface.layer.transform=CATransform3DIdentity
+        CATransaction.commit()
+        currentRun=nil
     }
 }
 
@@ -1520,6 +2012,8 @@ private struct AppPageVisualGeometry:Equatable {
 @available(iOS 17, *)
 private final class AppPageGeometryCache {
     var current:AppPageVisualGeometry?
+    var lastDisappearance:Date?
+    var lastAdmittedDate:Date?
 }
 
 /// One scoped listener for a native visual group, no old transform or
@@ -1533,12 +2027,9 @@ private struct AppPageLinkedNativeCue:ViewModifier {
     @Environment(\.appPageSettingsRowsStatic) private var settingsRowsStatic
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.scenePhase) private var phase
     @State private var geometryCache=AppPageGeometryCache()
-    @State private var lastDate:Date?
-    @State private var blockedThrough:Date?
     private var active:Bool {
-        !settingsRowsStatic && !reduced && phase == .active &&
+        !settingsRowsStatic && !reduced &&
         UIDevice.current.userInterfaceIdiom == .phone
     }
     private struct Probe:Equatable {
@@ -1548,10 +2039,7 @@ private struct AppPageLinkedNativeCue:ViewModifier {
     func body(content:Content)->some View {
         let cue=active && pageCue?.scope.matches(destination?.hashValue)==true ? pageCue:nil
         return content
-            .onChange(of:phase) { phase in
-                if phase != .active {blockedThrough=Date()}
-            }
-            .onDisappear {blockedThrough=Date()}
+            .onDisappear {geometryCache.lastDisappearance=Date()}
             .background {
                 GeometryReader { proxy in
                     let geometry=cue.map{_ in AppPageVisualGeometry.capture(proxy)}
@@ -1566,7 +2054,7 @@ private struct AppPageLinkedNativeCue:ViewModifier {
                             guard let cue=next.cue,eligible(cue) else{return}
                             guard AppPageElementAdmission.accepts(entering:cue.entering,priorDate:prior.cue?.date,date:cue.date,
                                     priorVisible:prior.visible,visible:next.visible) else {
-                                lastDate=cue.date;return
+                                geometryCache.lastAdmittedDate=cue.date;return
                             }
                             if let channel,cue.scope != .all,!channel.alreadyDelivered(cue) {
                                 channel.send(cue)
@@ -1584,13 +2072,15 @@ private struct AppPageLinkedNativeCue:ViewModifier {
     }
     private func eligible(_ cue:AppPageElementCue)->Bool {
         let age=Date().timeIntervalSince(cue.date)
-        return active && cue.scope.matches(destination?.hashValue) &&
+        return active && UIApplication.shared.applicationState == .active && cue.scope.matches(destination?.hashValue) &&
             (verticalSizeClass != .compact || cue.songTap) && age>=0 && age<0.32 &&
-            (lastDate.map{cue.date>$0} ?? true) && (blockedThrough.map{cue.date>$0} ?? true)
+            (geometryCache.lastAdmittedDate.map{cue.date>$0} ?? true) &&
+            (geometryCache.lastDisappearance.map{cue.date>$0} ?? true) &&
+            AppPageMotionLifecycleGate.shared.accepts(cue.date)
     }
     private func admit(_ cue:AppPageElementCue,visible:Bool) {
         guard eligible(cue) else{return}
-        lastDate=cue.date
+        geometryCache.lastAdmittedDate=cue.date
         guard visible else{return}
         var transaction=Transaction(animation:nil)
         transaction.disablesAnimations=true
@@ -1615,20 +2105,18 @@ private struct AppPageElementMotion: ViewModifier {
     @Environment(\.pushedDestination) private var destination
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.scenePhase) private var scenePhase
     @State private var run: AppPageRenderRun?
     @State private var secondaryRun: AppPageRenderRun?
     @State private var tertiaryRun: AppPageRenderRun?
     @State private var geometryCache=AppPageGeometryCache()
 
-    @State private var blockedThrough:Date?
     // Deactivation blocks new admission, not the existing visual pose.
     private var renderEnabled: Bool {
         allowed && !settingsRowsStatic && !reduceMotion &&
         UIDevice.current.userInterfaceIdiom == .phone &&
         (verticalSizeClass != .compact || pageCue?.songTap == true)
     }
-    private var enabled: Bool { renderEnabled && scenePhase == .active }
+    private var enabled: Bool { renderEnabled && UIApplication.shared.applicationState == .active }
 
     private struct Probe: Equatable {
         let cue: AppPageElementCue?
@@ -1636,14 +2124,11 @@ private struct AppPageElementMotion: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let cue = enabled && pageCue?.scope.matches(destination?.hashValue) == true ? pageCue : nil
+        let cue = renderEnabled && pageCue?.scope.matches(destination?.hashValue) == true ? pageCue : nil
         // A native outgoing page can still be visible during transition.
         // Let an already-running pulse settle rather than jumping to rest.
         let leading = kind == .row || kind == .rowText || kind == .section
         return rendered(content, leading: leading)
-        .onChange(of:scenePhase) { phase in
-            if phase != .active { blockedThrough=Date() }
-        }
         .background {
             if renderEnabled {
                 GeometryReader { proxy in
@@ -1662,8 +2147,8 @@ private struct AppPageElementMotion: ViewModifier {
                         AppPageVisualGeometry.capture(proxy)
                     } action: { geometryCache.current=$0 }
                     .onChange(of: Probe(cue: cue, visible: visible), initial: true) { prior, probe in
-                        guard let cue = probe.cue, cue.date != run?.date,
-                              blockedThrough.map({cue.date>$0}) ?? true,
+                        guard enabled, let cue = probe.cue, cue.date != run?.date,
+                              AppPageMotionLifecycleGate.shared.accepts(cue.date),
                               AppPageElementAdmission.accepts(entering: cue.entering, priorDate: prior.cue?.date,
                                                               date: cue.date, priorVisible: prior.visible,
                                                               visible: probe.visible) else { return }
@@ -1680,7 +2165,7 @@ private struct AppPageElementMotion: ViewModifier {
                         // screens. Query visible geometry once for this actual tap;
                         // no inherited page cue write or animated layout probe.
                         guard enabled, cue.scope.matches(destination?.hashValue),
-                              blockedThrough.map({cue.date>$0}) ?? true,
+                              AppPageMotionLifecycleGate.shared.accepts(cue.date),
                               run.map({cue.date > $0.date}) ?? true else { return }
                         let geometry=geometryCache.current ?? AppPageVisualGeometry.capture(proxy)
                         guard geometry.frame.width > 1, geometry.frame.height > 1,
@@ -1709,7 +2194,7 @@ private struct AppPageElementMotion: ViewModifier {
     }
 
     private func start(_ cue: AppPageElementCue, rect: CGRect) {
-        guard run.map({ cue.date > $0.date }) ?? true else { return }
+        guard enabled, AppPageMotionLifecycleGate.shared.accepts(cue.date), run.map({ cue.date > $0.date }) ?? true else { return }
         let age = cue.batchAge ?? max(0, Date().timeIntervalSince(cue.date))
         guard let timing = AppTabMotionTiming.elementWindow(
             age: age, nominalDelay: kind.delay(frame: rect, viewport: cue.viewport) + phaseOffset) else { return }

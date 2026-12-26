@@ -315,20 +315,18 @@ private struct AppPageTitleMotion: ViewModifier {
     @Environment(\.appPageRootOwnsCue) private var rootOwnsCue
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     @State private var titleVisible=true
     @State private var ownEntry: Date?
     @State private var run: AppPageRenderRun?
 
-    @State private var blockedThrough:Date?
     private var renderEnabled: Bool {
         UIDevice.current.userInterfaceIdiom == .phone &&
         (verticalSizeClass != .compact || pageEntry?.songTap == true) &&
         !reduceMotion
     }
-    private var enabled: Bool {renderEnabled && scenePhase == .active}
+    private var enabled: Bool {renderEnabled && UIApplication.shared.applicationState == .active}
     private var cue: Date? {
-        guard enabled else { return nil }
+        guard renderEnabled else { return nil }
         if onOwnEntry {
             let routed = pageEntry.flatMap { $0.scope.matches(destination?.hashValue) ? $0.date : nil }
             return [ownEntry, routed].compactMap { $0 }.max()
@@ -348,9 +346,6 @@ private struct AppPageTitleMotion: ViewModifier {
         .onAppear {
             if onOwnEntry, enabled, !rootOwnsCue, pageEntry == nil, ownEntry == nil { ownEntry = Date() }
             request(cue)
-        }
-        .onChange(of: scenePhase) { phase in
-            if phase != .active { blockedThrough=Date() }
         }
         .onChange(of: cue) { request($0) }
         .onChange(of: titleVisible) { visible in
@@ -376,7 +371,7 @@ private struct AppPageTitleMotion: ViewModifier {
     }
 
     private func request(_ date:Date?) {
-        guard enabled,titleVisible,let date,blockedThrough.map({date>$0}) ?? true,run.map({date>$0.date}) ?? true,
+        guard enabled,titleVisible,let date,AppPageMotionLifecycleGate.shared.accepts(date),run.map({date>$0.date}) ?? true,
               Date().timeIntervalSince(date)<0.32 else{return}
         // A hidden root title must not animate on its pushed page's cue.
         if !onOwnEntry,let pageEntry,pageEntry.date==date,
@@ -389,7 +384,7 @@ private struct AppPageTitleMotion: ViewModifier {
     }
 
     private func start(_ cue: Date?,batchAge:Double?=nil,batchUptime:Double?=nil) {
-        guard enabled,titleVisible,let cue,blockedThrough.map({cue>$0}) ?? true, run.map({ cue > $0.date }) ?? true else { return }
+        guard enabled,titleVisible,let cue,AppPageMotionLifecycleGate.shared.accepts(cue), run.map({ cue > $0.date }) ?? true else { return }
         let age = batchAge ?? max(0, Date().timeIntervalSince(cue))
         guard let timing = AppTabMotionTiming.window(age: age, nominalDelay: 0) else { return }
         let next = AppPageRenderRun.next(date: cue, previous: run,

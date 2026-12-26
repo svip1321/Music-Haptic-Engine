@@ -41,11 +41,21 @@ private struct HapticSettingsFormStyle: FormStyle {
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 if rootTitle { AppTabRootTitleHeader(pageGapBelow: Theme.Spacing.section) }
-                LazyVStack(alignment: .leading, spacing: 26) {
-                    ForEach(sections: configuration.content) { section in
-                        HapticSettingsSection(section: section)
+                // Settings' fixed set of sections is small. An eager root
+                // gives the system snapshot and first foreground frame exactly
+                // the same measured heights, without LazyVStack estimation.
+                Group {
+                    if rootTitle {
+                        VStack(alignment:.leading,spacing:26) {
+                            ForEach(sections:configuration.content) {section in HapticSettingsSection(section:section,eager:true)}
+                            PlayerClearanceSpacer()
+                        }
+                    } else {
+                        LazyVStack(alignment:.leading,spacing:26) {
+                            ForEach(sections:configuration.content) {section in HapticSettingsSection(section:section,eager:false)}
+                            PlayerClearanceSpacer()
+                        }
                     }
-                    PlayerClearanceSpacer()
                 }
                 .padding(.horizontal, bodyInset)
                 .padding(.top, rootTitle ? 0 : 12)
@@ -73,6 +83,7 @@ private struct HapticRootLift: ViewModifier {
 @available(iOS 18, *)
 private struct HapticSettingsSection: View {
     let section: SectionConfiguration
+    let eager:Bool
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -85,18 +96,11 @@ private struct HapticSettingsSection: View {
                     .zIndex(1)
             }
             if !section.content.isEmpty {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(section.content) { row in
-                        row
-                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                            // Clip only the padded row bounds, never its inner glyphs.
-                            // This leaves room for each independent leaf to rebound.
-                            .clipped()
-                        if row.id != section.content.last?.id {
-                            Divider().padding(.leading, 20).padding(.trailing, 20)
-                        }
+                Group {
+                    if eager {
+                        VStack(alignment:.leading,spacing:0) {rows}
+                    } else {
+                        LazyVStack(alignment:.leading,spacing:0) {rows}
                     }
                 }
                 .background {
@@ -117,6 +121,21 @@ private struct HapticSettingsSection: View {
             }
         }
     }
+    @ViewBuilder private var rows:some View {
+                    ForEach(section.content) { row in
+                        row
+                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            // Clip only the padded row bounds, never its inner glyphs.
+                            // This leaves room for each independent leaf to rebound.
+                            .clipped()
+                        if row.id != section.content.last?.id {
+                            Divider().padding(.leading, 20).padding(.trailing, 20)
+                        }
+                    }
+    }
+
 }
 
 @available(iOS 18, *)

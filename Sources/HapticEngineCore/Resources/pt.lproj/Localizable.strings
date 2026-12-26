@@ -992,3 +992,12 @@
 "外观" = "Aparência";
 "红色" = "Vermelho";
 "豆沙粉" = "Rosa antigo";
+
+"歌词已完整对齐" = "Letra já totalmente sincronizada";
+"正在检查歌词" = "Verificando a letra";
+
+"独立人声轨触感分析" = "Análise háptica da voz isolada";
+"有歌词时以原始字词/发音数量为约束，以已校验的人声轨定位真实起音；可靠逐词或模型时间点优先。无歌词时仅跟随独立发声起点，连续拖音、颤音和转音不重复触感。静音不强制补震。信号分析与调度为本项目新增实现，Kim 模型仍依上游许可。" = "Com letra, limita os pulsos ao número de unidades de pronúncia originais e localiza os inícios na faixa vocal verificada; prioriza tempos confiáveis por palavra ou do modelo. Sem letra, acompanha apenas inícios vocais independentes. Notas sustentadas, vibrato e alterações de altura não causam pulsos extras; não inventa pulsos no silêncio. A análise e o agendamento são contribuições do projeto; o modelo Kim mantém sua licença original.";
+"歌词源时间戳预检" = "Verificação prévia dos tempos da letra";
+"检查原始歌词是否具有完整、有效的逐字或逐词时间戳。已有可靠时间戳时不重复执行歌词对齐模型，并独立保留人声分离功能；缺少或仅有逐行估算时仍允许对齐。" = "Verifica se a letra original possui marcas temporais completas e válidas por caractere ou palavra. Com tempos confiáveis, evita realinhamento por modelo e mantém a separação vocal independente; permite alinhamento se faltarem tempos ou houver apenas estimativas por linha.";
+"正在自动匹配" = "Correspondência automática em andamento";

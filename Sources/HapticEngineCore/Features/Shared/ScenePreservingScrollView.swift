@@ -358,6 +358,14 @@ private enum SceneScrollRestoreEdge {
     }
 }
 
+/// A transient shade keeps native scroll ownership. A true background
+/// transition may change even a retained UIScrollView on modern iOS.
+enum SceneScrollResumePolicy {
+    static func requiresRestore(replaced:Bool,backgrounded:Bool,positionDiffers:Bool)->Bool {
+        replaced || (backgrounded && positionDiffers)
+    }
+}
+
 private final class SceneScrollPosition: NSObject, ObservableObject {
     private let label: String
     private let vertical: Bool
@@ -380,6 +388,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
     private var replacedWhileSuspended=false
     private var actuallyBackgrounded=false
     private var restoring = false
+    private var restoringRetained=false
     private var applying = false
     private var restoreScheduled = false
     private var settleWork: DispatchWorkItem?
@@ -394,6 +403,8 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
                                                name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(markBackgrounded),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(prepareForeground),
+                                               name: UIApplication.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resume),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
     }
@@ -448,9 +459,31 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
         replacedWhileSuspended=false
         actuallyBackgrounded=false
         restoring = false
+        restoringRetained=false
     }
 
     @objc private func markBackgrounded() { actuallyBackgrounded=true }
+
+    @objc private func prepareForeground() {
+        // Restore a changed position before the live screen is revealed.
+        // Never force a layout pass or restart scrolling during the system
+        // animation. The saved checkpoint stays intact until settling.
+        guard suspended,actuallyBackgrounded,!replacedWhileSuspended,
+              let scroll=scrollView,scroll.window != nil else{return}
+        if #available(iOS 17,*) { restoreRetainedOffset(in:scroll) }
+    }
+
+    private func restoreRetainedOffset(in scroll:UIScrollView) {
+        guard !scroll.isTracking,!scroll.isDragging,!scroll.isDecelerating else{return}
+        let refresh=vertical ? scroll.refreshControl:nil
+        guard let target=SceneScrollRestoreEdge.offset(targetOffset(in:scroll),
+            adjustedTop:scroll.adjustedContentInset.top,hasVerticalRefresh:refresh != nil,
+            isRefreshing:refresh?.isRefreshing == true,isTracking:false),
+              Self.positionDiffers(scroll.contentOffset,target) else{return}
+        applying=true
+        UIView.performWithoutAnimation { scroll.setContentOffset(target,animated:false) }
+        applying=false
+    }
 
     @objc private func resume() {
         guard suspended else { return }
@@ -460,10 +493,18 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
         replacedWhileSuspended=false
         actuallyBackgrounded=false
         guard let scroll=scrollView else{return}
-        let target=targetOffset(in:scroll)
-        if !replaced && (!backgrounded || !Self.positionDiffers(scroll.contentOffset,target)) {
-            // A transient system shade leaves the same live scroll view in
-            // place. No layoutIfNeeded or offset write is warranted.
+        if !replaced && backgrounded, #available(iOS 17,*) {
+            // A live scroll view can still have a layout pass queued after
+            // willEnterForeground. Protect the saved offset through that
+            // native pass, without layoutIfNeeded or repeated no-op writes.
+            restoringRetained=true
+            restoring=true
+            restoreRetainedOffset(in:scroll)
+            scheduleRestore()
+            return
+        }
+        if !SceneScrollResumePolicy.requiresRestore(replaced:replaced,backgrounded:backgrounded,
+                  positionDiffers:Self.positionDiffers(scroll.contentOffset,targetOffset(in:scroll))) {
             leadingInset=scroll.adjustedContentInset.left
             startsAtTop=false
             offset=recorded(scroll)
@@ -485,6 +526,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
               scroll.panGestureRecognizer.state == .began || scroll.panGestureRecognizer.state == .changed else { return }
         settleWork?.cancel()
         restoring = false
+        restoringRetained=false
         startsAtTop = false
         offset = recorded(scroll)
     }
@@ -519,6 +561,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
     }
 
     private func beginRestoring() {
+        restoringRetained=false
         restoring = true
         scheduleRestore()
     }
@@ -534,7 +577,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
             self.applying = true
             // The native push or return may already have the exact position.
             // Only force a layout when there is an actual restoration gap.
-            if Self.positionDiffers(scroll.contentOffset,self.targetOffset(in:scroll)) {
+            if !self.restoringRetained && Self.positionDiffers(scroll.contentOffset,self.targetOffset(in:scroll)) {
                 scroll.layoutIfNeeded()
             }
             self.leadingInset = scroll.adjustedContentInset.left
@@ -564,6 +607,7 @@ private final class SceneScrollPosition: NSObject, ObservableObject {
                 self.startsAtTop = false
                 self.offset = self.recorded(scroll)
                 self.restoring = false
+                self.restoringRetained=false
             }
             self.settleWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)

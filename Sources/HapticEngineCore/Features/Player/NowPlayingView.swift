@@ -7,7 +7,7 @@ import QuartzCore
 // Motion adapted from youshen2/MeloX at 09713edb847a0f0a3515a34f779cc630d4fe5985:
 // NowPlayingMotionSpec.swift and the shared overlay in NowPlayingView.swift.
 // See ThirdPartyNotices/MeloX.md for iOS 16 and renderer adaptations.
-private struct PortraitLyricsUtilitySlots: Equatable {
+struct PortraitLyricsUtilitySlots: Equatable {
     static let target: CGFloat = 44
     // The selected Lyrics tile is 38 points inside its 44-point hit target.
     static let lyricsTileHalf: CGFloat = 19
@@ -51,15 +51,8 @@ private struct PortraitLyricsUtilitySlots: Equatable {
 
 private struct PortraitLyricsUtilityLayout: Layout {
     let gap: CGFloat
-    let hasOptionalItem: Bool
-    var pairProgress: CGFloat
-
-    // A Boolean layout change snaps its calculated frames on newer iOS.
-    // Give the layout a real interpolation value for a late verified mic.
-    var animatableData: CGFloat {
-        get { pairProgress }
-        set { pairProgress = newValue }
-    }
+    let hasTrack:Bool
+    let hasAnnotation:Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         CGSize(width: proposal.width ?? 320, height: proposal.height ?? PortraitLyricsUtilitySlots.target)
@@ -67,23 +60,18 @@ private struct PortraitLyricsUtilityLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 4 else { return }
-        let target = PortraitLyricsUtilitySlots.target
-        let pair = PortraitLyricsUtilitySlots(width: bounds.width, gap: gap, hasMicSlot: true, hasAnnotationSlot: true)
-        let single = PortraitLyricsUtilitySlots(width: bounds.width, gap: gap,
-                                                 hasMicSlot: hasOptionalItem, hasAnnotationSlot: false)
-        let progress = min(1, max(0, pairProgress))
-        func blend(_ start: CGFloat, _ end: CGFloat) -> CGFloat { start + (end - start) * progress }
-        let limit = blend(single.deviceMaxWidth, pair.deviceMaxWidth)
-        let device = subviews[0].sizeThatFits(.init(width: limit, height: target))
-        let actualWidth = min(limit, device.width)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-                          proposal: .init(width: actualWidth, height: target))
-        let middle = single.singleX(deviceWidth: actualWidth)
-        let positions = [blend(middle, pair.micX(deviceWidth: actualWidth)),
-                         blend(middle, pair.annotationX(deviceWidth: actualWidth)), pair.lyricsX]
-        for (index, x) in positions.enumerated() {
-            subviews[index + 1].place(at: CGPoint(x: bounds.minX + x, y: bounds.midY), anchor: .center,
-                                     proposal: .init(width: target, height: target))
+        let target=PortraitLyricsUtilitySlots.target
+        let slots=PortraitLyricsUtilitySlots(width:bounds.width,gap:gap,hasMicSlot:hasTrack,
+                                             hasAnnotationSlot:hasTrack || hasAnnotation)
+        let limit=slots.deviceMaxWidth
+        let device=subviews[0].sizeThatFits(.init(width:limit,height:target))
+        let actualWidth=min(limit,device.width)
+        subviews[0].place(at:CGPoint(x:bounds.minX,y:bounds.midY),anchor:.leading,
+                          proposal:.init(width:actualWidth,height:target))
+        let positions=[slots.micX(deviceWidth:actualWidth),slots.annotationX(deviceWidth:actualWidth),slots.lyricsX]
+        for (index,x) in positions.enumerated() {
+            subviews[index+1].place(at:CGPoint(x:bounds.minX+x,y:bounds.midY),anchor:.center,
+                                    proposal:.init(width:target,height:target))
         }
     }
 }
@@ -132,7 +120,7 @@ struct NowPlayingView: View {
     // A (original foreign-language track) is the new initial preference.
     // This dedicated key adopts that default once on upgrade, then keeps the user's manual choices.
     @AppStorage("player.lyricsLanguageMode.v2") private var preferredLyricsLanguageMode = LyricsLanguageMode.foreign
-    @State private var lyricsLanguages = LyricsLanguageDisplayPlan(lines: [])
+    private var lyricsLanguages:LyricsLanguageDisplayPlan {player.lyricsLanguagePlan}
 
     @ScaledMetric(relativeTo: .title3) private var iPadMetadataHeight: CGFloat = 56
     // Restore the last explicit lyric/artwork choice across presentations and launches.
@@ -147,7 +135,6 @@ struct NowPlayingView: View {
     }
     @State private var deferredArtwork: DeferredArtwork?
     @State private var artworkCommitFrozen = false
-    @State private var artworkResumeID: UUID?
     @State private var portraitLyricsEntrancePresented = true
     @State private var portraitLyricsEntranceStartedAt: ContinuousClock.Instant?
     @State private var portraitLyricsExitStartedAt: ContinuousClock.Instant?
@@ -204,21 +191,14 @@ struct NowPlayingView: View {
         // window/presentation theme from the player or its menu.
         .environment(\.colorScheme, .dark)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-            artworkResumeID = nil
             artworkCommitFrozen = true
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            if artworkCommitFrozen {artworkResumeID = UUID()}
-        }
-        .task(id: artworkResumeID) {
-            guard let token = artworkResumeID else { return }
-            do { try await Task.sleep(for: .milliseconds(45)) } catch { return }
-            guard !Task.isCancelled, artworkResumeID == token,
-                  UIApplication.shared.applicationState == .active else { return }
-            artworkCommitFrozen = false
-            if let deferred = deferredArtwork {
-                deferredArtwork = nil
-                if deferred.url == currentArtworkURL { commitArtwork(deferred) }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.willEnterForegroundNotification)
+            .merge(with:NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification))) { _ in
+            artworkCommitFrozen=false
+            if let deferred=deferredArtwork {
+                deferredArtwork=nil
+                if deferred.url==currentArtworkURL {commitArtwork(deferred,animate:false)}
             }
         }
         .task(id: currentArtworkURL) {
@@ -227,8 +207,6 @@ struct NowPlayingView: View {
         .task(id: player.currentTrack?.id) {
             await player.loadCurrentLyricsIfNeeded()
         }
-        .onAppear { refreshLyricsLanguages() }
-        .onChange(of: player.lyrics) { _ in refreshLyricsLanguages() }
     }
 
     private var hasLyricsColumn: Bool {
@@ -311,7 +289,7 @@ struct NowPlayingView: View {
     }
 
     private func queueArtwork(_ update: DeferredArtwork) {
-        if artworkCommitFrozen || UIApplication.shared.applicationState != .active {
+        if artworkCommitFrozen || UIApplication.shared.applicationState == .background {
             deferredArtwork = update
         } else {
             deferredArtwork = nil
@@ -319,18 +297,18 @@ struct NowPlayingView: View {
         }
     }
 
-    private func commitArtwork(_ update: DeferredArtwork) {
+    private func commitArtwork(_ update:DeferredArtwork,animate:Bool = true) {
         if let image = update.image, let url = update.url, let key = update.key {
             guard artworkImage !== image || loadedArtwork.url != url else { return }
             let palette = ArtworkPalette.extract(from: image, cacheKey: key)
-            withAnimation(reducePlayerMotion ? nil : .easeInOut(duration: 0.23)) {
+            withAnimation(reducePlayerMotion || !animate ? nil : .easeInOut(duration:0.23)) {
                 loadedArtwork = CachedImageState(url: url, image: image)
                 loadedArtworkKey = key
                 loadedArtworkColors = palette
             }
         } else {
             guard loadedArtwork.url != nil else { return }
-            withAnimation(reducePlayerMotion ? nil : .easeInOut(duration: 0.23)) {
+            withAnimation(reducePlayerMotion || !animate ? nil : .easeInOut(duration:0.23)) {
                 loadedArtwork = CachedImageState()
                 loadedArtworkKey = nil
                 loadedArtworkColors = .fallback
@@ -433,7 +411,7 @@ struct NowPlayingView: View {
                 usesPortraitHeaderSizing: true,
                 movesMoreToDeviceRow: true,
                 showsMoreBesideFavorite: true,
-                metadataWidth: max(0, width - 72 - 12 - (player.currentTrack == nil ? 0 : 88 + 2 * Theme.Spacing.small))
+                metadataWidth: max(0, width - 72 - 12 - (player.currentTrack == nil ? 0 : (phoneLyricsHeaderLock != nil ? 44 + Theme.Spacing.small : 88 + 2 * Theme.Spacing.small)))
             )
             .environment(\.nowPlayingLyricsTouchLock, phoneLyricsHeaderLock)
             .frame(maxWidth: .infinity)
@@ -617,8 +595,8 @@ struct NowPlayingView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(reducePlayerMotion || portraitControlsCollapsed ? nil : .easeOut(duration: 0.20),
-                               value: player.singingControlReady)
+                    // Readiness is a visual/interaction change inside the fixed
+                    // microphone control, not an animation on its geometry host.
                 }
                 .allowsHitTesting(player.singingControlReady && !portraitControlsCollapsed && !lyricsTouchLocked)
                 .accessibilityHidden(player.currentTrack == nil || portraitControlsCollapsed || lyricsTouchLocked)
@@ -911,11 +889,11 @@ struct NowPlayingView: View {
         // only its enabled state, never the neighbouring button positions.
         let hasMic = player.currentTrack != nil
         let hasAnnotation = lyricsLanguages.modes.count > 1
-        let paired = hasMic && hasAnnotation
-        let reflow: Animation? = portraitControlsCollapsed || reducePlayerMotion
-            || portraitSingInteractionActive ? nil : .easeInOut(duration: 0.24)
-        return PortraitLyricsUtilityLayout(gap: Theme.Spacing.small, hasOptionalItem: hasMic || hasAnnotation,
-                                           pairProgress: paired ? 1 : 0) {
+        // Reserve the language slot from the first frame, even while the
+        // lyric source is still loading. A late language result only reveals
+        // a glyph in place. Device names and singing readiness cannot reflow
+        // the right three hit targets.
+        return PortraitLyricsUtilityLayout(gap:Theme.Spacing.small,hasTrack:hasMic,hasAnnotation:hasAnnotation) {
             portraitUtilityItem(animated: ownsMotion) {
                 CurrentPlaybackDeviceButton(usesPlaybackPageDeviceIcons: true)
             }
@@ -933,7 +911,6 @@ struct NowPlayingView: View {
                 portraitLyricsToggle(allowsArtwork: allowsArtwork)
             }
         }
-        .animation(reflow, value: paired)
     }
 
     private func portraitLyricsToggle(allowsArtwork: Bool) -> some View {
@@ -1173,10 +1150,6 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("splitLyricsAnnotationControls")
     }
 
-
-    private func refreshLyricsLanguages() {
-        lyricsLanguages = LyricsLanguageDisplayPlan(lines: player.lyrics?.lines ?? [])
-    }
 
     private var lyricsLanguage: LyricsLanguageMode {
         lyricsLanguages.effective(preferredLyricsLanguageMode)
@@ -1684,10 +1657,9 @@ private struct NativeUtilityFooterSurface:UIViewRepresentable {
     let tapDate:Date?
     let selected:Bool
     let linked:Bool
-    @Environment(\.scenePhase) private var phase
     func makeUIView(context:Context)->NativeUtilityFooterHost { .init(kind:kind) }
     func updateUIView(_ view:NativeUtilityFooterHost,context:Context) {
-        view.update(tapDate:phase != .background ? tapDate:nil,selected:selected,linked:linked)
+        view.update(tapDate:tapDate,selected:selected,linked:linked)
     }
     static func dismantleUIView(_ view:NativeUtilityFooterHost,coordinator:()) {view.stop()}
 }
@@ -1985,10 +1957,8 @@ private struct NowPlayingTrackInfoRow: View {
 
     @ViewBuilder
     private var headerActions: some View {
-        if let lyricsTouchLock, let track = headerTrack.currentTrack {
-            LyricsTouchLockActions(isLocked: lyricsTouchLock) {
-                NowPlayingTrackMoreMenu(track: track, onOpenDestination: onOpenDestination, animatesLyricsHeaderDots: true)
-            }
+        if let lyricsTouchLock, headerTrack.currentTrack != nil {
+            LyricsTouchLockActions(isLocked: lyricsTouchLock)
         } else {
             regularHeaderActions
         }
@@ -2042,9 +2012,6 @@ struct NowPlayingTrackMoreMenu: View {
     var usesPortraitStyle = true
 
     var onOpenDestination: ((Destination) -> Void)? = nil
-    var animatesLyricsHeaderDots = false
-
-    @State private var lyricsDotsPulse: Date?
 
 
     var body: some View {
@@ -2055,60 +2022,23 @@ struct NowPlayingTrackMoreMenu: View {
         }
     }
 
-    @ViewBuilder
     private var menu: some View {
-        if animatesLyricsHeaderDots {
-            // Keep the actual native Menu and its actions intact. UIKit can
-            // snapshot the label on opening; the live dots must be a sibling.
-            ZStack {
-                moreButtonLabel
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                Menu { menuContents } label: {
-                    Color.clear
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .menuOrder(.fixed)
-                .tint(.white)
-                .buttonStyle(.pressable)
-                .accessibilityLabel("更多操作")
-                .accessibilityIdentifier(accessibilityID)
-            }
-            .frame(width:44,height:44)
-            .background {
-                LibraryMenuPulseWitness(enabled:true) { lyricsDotsPulse = Date() }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        } else {
-            Menu { menuContents } label: { moreButtonLabel }
-                .menuOrder(.fixed)
-                .tint(.white)
-                .buttonStyle(.pressable)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-                .accessibilityLabel("更多操作")
-                .accessibilityIdentifier(accessibilityID)
-        }
+        Menu { menuContents } label: { moreButtonLabel }
+            .menuOrder(.fixed)
+            .tint(.white)
+            .buttonStyle(.pressable)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel("更多操作")
+            .accessibilityIdentifier(accessibilityID)
     }
 
     private var moreButtonLabel: some View {
-        Group {
-            if animatesLyricsHeaderDots {
-                LibraryShortcutAnimatedGlyph(kind: .more, pulse: lyricsDotsPulse)
-            } else {
-                staticMoreGlyph
-            }
-        }
+        Image(systemName: "ellipsis")
+            .font(usesPortraitStyle ? .title3.weight(.semibold) : .system(size: 22, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: usesPortraitStyle ? 40 : 44, height: usesPortraitStyle ? 40 : 44)
             .contentShape(Circle())
-    }
-
-    private var staticMoreGlyph: some View {
-        Image(systemName: "ellipsis")
-            .font(usesPortraitStyle ? .title3.weight(.semibold) : .system(size: 22, weight: .medium))
     }
 
     @ViewBuilder

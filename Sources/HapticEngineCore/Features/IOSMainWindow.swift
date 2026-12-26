@@ -952,8 +952,9 @@ public struct IOSMainWindow: View {
                 startInitialRootMotion()
             }
             .onChange(of: scenePhase) { phase in
+                if phase != .active {AppPageMotionLifecycleGate.shared.block(at:Date())}
                 if phase == .background { foregroundLibraryRefresh.backgrounded() }
-                if phase == .active { AppThemeIconSynchronizer.shared.request(settings.themePalette) }
+                if phase == .active { AppThemeIconSynchronizer.shared.resumePending() }
                 startInitialRootMotion()
             }
             .onChange(of: selectedTab) { tab in
@@ -1868,7 +1869,7 @@ private struct ScreenAwake: ViewModifier {
     }
 
     private func apply(_ awake: Bool) {
-        UIApplication.shared.isIdleTimerDisabled = awake
+        if UIApplication.shared.isIdleTimerDisabled != awake {UIApplication.shared.isIdleTimerDisabled=awake}
     }
 }
 

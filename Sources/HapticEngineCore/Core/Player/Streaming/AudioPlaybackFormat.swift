@@ -7,8 +7,12 @@ enum AudioPlaybackFormat {
     static func load(from url: URL) async -> AVAudioFormat? {
         let format: AVAudioFormat
         if url.isFileURL {
-            guard let file = try? AVAudioFile(forReading: url) else { return nil }
-            format = file.processingFormat
+            let localFormat = await Task.detached(priority:.userInitiated) { () -> AVAudioFormat? in
+                guard let file = try? AVAudioFile(forReading:url) else { return nil }
+                return file.processingFormat
+            }.value
+            guard let localFormat else { return nil }
+            format = localFormat
         } else {
             let asset = AVURLAsset(url: url)
             guard let track = try? await asset.loadTracks(withMediaType: .audio).first,

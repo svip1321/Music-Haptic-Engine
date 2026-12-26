@@ -341,7 +341,8 @@ enum MusicPitchEstimate {
     }
 }
 
-/// Tracks voiced audio in the rendered mix, not a separate vocal stem.
+/// Tracks voiced audio in the selected signal, whether it is the rendered
+/// mix or the validated isolated-vocal stem.
 /// A real lead-envelope dip/rise can distinguish repeated syllables at the
 /// same pitch. Pitch confirmation cannot fill rests or make extra taps.
 struct MusicNoteRhythm {
@@ -365,7 +366,8 @@ struct MusicNoteRhythm {
     private var articulationRearmed = true
 
     mutating func advance(level: Float, bass: Float, pitch: Float?, now: TimeInterval,
-                          melodyLevel: Float? = nil, favorsHeldContour: Bool = false) -> Float? {
+                          melodyLevel: Float? = nil, favorsHeldContour: Bool = false,
+                          recordsDetectedOnset: Bool = false) -> Float? {
         contourOnsetStamp = nil
         articulationOnsetStamp = nil
         let lead = melodyLevel ?? level
@@ -460,7 +462,7 @@ struct MusicNoteRhythm {
             return nil
         }
         lastHit = now
-        if favorsHeldContour, articulation, let onset = pendingAttack {
+        if (favorsHeldContour || recordsDetectedOnset), articulation, let onset = pendingAttack {
             // A provider word may contain several audible attacks. Keep the
             // first envelope rise when pitch confirms it a frame or two later;
             // do not synthesize phonetic timing or split by written letters.
@@ -468,8 +470,8 @@ struct MusicNoteRhythm {
         }
         pendingAttack = nil
         if articulation { lastAttack = now }
-        else if favorsHeldContour && pitchChange {
-            lastContour = now
+        else if (favorsHeldContour || recordsDetectedOnset) && pitchChange {
+            if favorsHeldContour { lastContour = now }
             // Confirmation needs several observations; retain the first
             // matching PCM pitch for musical spacing and overlap dedup.
             contourOnsetStamp = max(now - 0.036, pitchProposedAt)
@@ -653,6 +655,7 @@ struct MusicHapticTimeline {
 struct MusicHapticLayerScheduler {
     private var vocal = MusicHapticTimeline()
     private var accompaniment = MusicHapticTimeline()
+    mutating func resetVocal() { vocal = MusicHapticTimeline() }
     mutating func schedule(_ notes: [MusicHapticTimeline.Note], now: TimeInterval,
                            lyricDoubleTap: Bool) -> [MusicHapticTimeline.Scheduled] {
         let voices = vocal.schedule(notes.filter(\.authored), now: now, lyricDoubleTap: lyricDoubleTap)
@@ -726,15 +729,20 @@ struct MusicLyricHapticMark: Equatable, Sendable {
     let interiorOnsets: [TimeInterval]
     let articulationGains: [TimeInterval: Float]
     let modelAligned: Bool
+    /// A word/syllable onset precedes optional interior acoustic cues in
+    /// the line quota, so early ornamentation cannot consume later words.
+    let primaryAnchor: Bool
 
     init(start: TimeInterval, end: TimeInterval, authoredStart: TimeInterval? = nil,
-         interiorOnsets: [TimeInterval] = [], articulationGains: [TimeInterval: Float] = [:], modelAligned: Bool = false) {
+         interiorOnsets: [TimeInterval] = [], articulationGains: [TimeInterval: Float] = [:], modelAligned: Bool = false,
+         primaryAnchor: Bool = true) {
         self.start = start
         self.end = end
         self.authoredStart = authoredStart ?? start
         self.interiorOnsets = interiorOnsets
         self.articulationGains = articulationGains
         self.modelAligned = modelAligned
+        self.primaryAnchor = primaryAnchor
     }
 
     static func authored(in lines: [TimedLyricLine]) -> [Self] {
@@ -971,6 +979,299 @@ enum MusicLyricOnsetCalibration {
     }
 }
 
+/// The signal used for a vocal point changes independently of the other
+/// haptic layers. A valid stem waiting for its analysis must NOT be mistaken
+/// for a track without a stem (the latter may still use the mix estimator).
+enum MusicVocalPointSource: Equatable {
+    case authored, isolated, waitingForIsolated, mixed
+
+    static func resolve(timedClock: Bool, hasIsolatedStem: Bool, analysisReady: Bool) -> Self {
+        if timedClock { return .authored }
+        if hasIsolatedStem { return analysisReady ? .isolated : .waitingForIsolated }
+        return .mixed
+    }
+}
+
+/// Acoustic-only articulation detector for the separated vocal track.
+/// Pitch confirms a voiced attack and supplies touch intensity; it never
+/// opens the gate. A held vowel may glide across notes or vibrato without
+/// generating additional dots. Only a sufficiently deep, sustained energy
+/// valley followed by a real attack (or an actual quiet restart) rearms
+/// another pronunciation. This deliberately favors not inventing syllables
+/// when the acoustic evidence is ambiguous and no lyrics are available.
+struct MusicIsolatedVocalArticulation {
+    struct Hit {
+        let onset: TimeInterval
+        let strength: Float
+    }
+
+    private var armed = true
+    private var restartFromSilence = true
+    private var peak: Float = 0
+    private var previousLevel: Float = 0
+    private var valleyStart: TimeInterval?
+    private var valleyMinimum: Float = 0
+    private var pendingOnset: TimeInterval?
+    private var lastHit: TimeInterval = -.infinity
+    private var lastStamp: TimeInterval?
+
+    mutating func advance(level: Float, melody: Float, pitch: Float?, stamp: TimeInterval) -> Hit? {
+        guard level.isFinite, level >= 0, melody.isFinite, melody >= 0, stamp.isFinite else { return nil }
+        if let previous = lastStamp, stamp <= previous || stamp - previous > 0.15 {
+            self = Self()
+        }
+        lastStamp = stamp
+        let rise = level - previousLevel
+        defer { previousLevel = level }
+        let quiet: Float = 0.0035
+        let gate: Float = 0.004
+        peak = max(level, peak * 0.996)
+
+        if !armed {
+            // Absolute full-band energy, unlike pitch-band energy, changes
+            // little when a sustained vowel shifts musical note.
+            let isValley = level <= max(quiet, peak * 0.36)
+            if isValley {
+                if valleyStart == nil { valleyStart = stamp; valleyMinimum = level }
+                valleyMinimum = min(valleyMinimum, level)
+                // A single quiet window or ordinary envelope ripples are
+                // insufficient. Require an independent articulation valley.
+                if let start = valleyStart, stamp - start >= 0.022 {
+                    armed = true
+                    restartFromSilence = level <= quiet
+                    pendingOnset = nil
+                }
+            } else {
+                valleyStart = nil
+            }
+            return nil
+        }
+
+        if level <= quiet {
+            restartFromSilence = true
+            valleyMinimum = level
+            pendingOnset = nil
+            return nil
+        }
+        if pendingOnset == nil {
+            let genuineRise = level >= valleyMinimum + max(0.003, peak * 0.10)
+                && rise >= max(0.0018, peak * 0.04)
+            guard level > gate,
+                  (restartFromSilence && rise > 0) || genuineRise else { return nil }
+            pendingOnset = stamp
+        }
+        guard let onset = pendingOnset else { return nil }
+        if stamp - onset > 0.095 {
+            // Unpitched attacks without an ensuing vowel are not counted.
+            // Do not let a later pitch change in the same held sound retry.
+            pendingOnset = nil
+            armed = false
+            valleyStart = nil
+            return nil
+        }
+        guard let pitch, pitch.isFinite, (78...850).contains(pitch),
+              level > gate, melody > 0.0026, stamp - lastHit >= 0.046 else { return nil }
+        armed = false
+        restartFromSilence = false
+        pendingOnset = nil
+        valleyStart = nil
+        peak = level
+        lastHit = stamp
+        return .init(onset: onset, strength: MusicNoteRhythm.strength(pitch: pitch))
+    }
+}
+
+/// The complete, validated Kim vocal CAF is sampled once on a cancellable
+/// utility worker. Neither the audio callback nor a UI frame opens the file,
+/// runs inference or calculates a pitch for this analysis. Media times here
+/// are recording times, not lyric timestamps; silence produces no dots.
+struct MusicIsolatedVocalAnalysis: Sendable {
+    struct Feature: Sendable {
+        let pitch: Float?
+        let level: Float
+        let bass: Float
+        let melody: Float
+        static let silent = Self(pitch: nil, level: 0, bass: 0, melody: 0)
+    }
+    struct Point: Sendable {
+        let time: TimeInterval
+        let strength: Float
+        let gain: Float
+    }
+
+    let features: [Feature]
+    let points: [Point]
+    let interval: TimeInterval
+    let duration: TimeInterval
+
+    static func analyze(_ pcm: MusicSingingPCM) -> Self? {
+        var result: Self?
+        pcm.withVocalSamples { samples in
+            result = analyzeInterleavedStereo(samples, frames: pcm.frames, rate: MusicSingingPCM.rate)
+        }
+        return result
+    }
+
+    static func analyzeInterleavedStereo(_ samples: UnsafePointer<Float>, frames: Int, rate: Double) -> Self? {
+        guard frames > 0, rate.isFinite, (8_000...192_000).contains(rate),
+              Double(frames) / rate <= 7200 else { return nil }
+        let stride = max(1, Int(rate / 3_000))
+        let decimatedRate = rate / Double(stride)
+        let hop = max(1, Int((decimatedRate * MusicHapticWindowQueue.interval).rounded()))
+        let interval = Double(hop * stride) / rate
+        let highAlpha = Float(1 - exp(-2 * .pi * 870 / decimatedRate))
+        let lowAlpha = Float(1 - exp(-2 * .pi * 115 / decimatedRate))
+        let count = MusicPitchEstimate.window
+        var history = [Float](repeating: 0, count: count)
+        var linear = history
+        var index = 0, validCount = 0, measured = 0
+        var spectral: Float = 0, low: Float = 0
+        var energy: Float = 0, lowEnergy: Float = 0, leadEnergy: Float = 0
+        var peak: Float = 0
+        var detector = MusicIsolatedVocalArticulation()
+        var features: [Feature] = []
+        var points: [Point] = []
+        features.reserveCapacity(min(600_000, frames / (hop * stride) + 1))
+
+        var frame = 0
+        while frame < frames {
+            if measured == 0, Task.isCancelled { return nil }
+            // Average the decimation interval before pitch analysis. For
+            // ordinary stereo voices retain both channels rather than using
+            // only one side of the isolated signal.
+            let end = min(frames, frame + stride)
+            var center: Float = 0, absoluteLevel: Float = 0
+            for i in frame..<end {
+                let a = samples[i * 2], b = samples[i * 2 + 1]
+                let l = a.isFinite ? a : 0, r = b.isFinite ? b : 0
+                center += l * 0.60 + r * 0.40
+                absoluteLevel += (abs(l) + abs(r)) * 0.5
+            }
+            let inverse = 1 / Float(end - frame)
+            spectral += (center * inverse - spectral) * highAlpha
+            low += (spectral - low) * lowAlpha
+            let lead = spectral - low * 0.74
+            history[index] = lead
+            index = (index + 1) % count
+            validCount = min(validCount + 1, count)
+            energy += absoluteLevel * inverse
+            lowEnergy += abs(low)
+            leadEnergy += abs(lead)
+            measured += 1
+            frame = end
+
+            guard measured == hop || frame == frames else { continue }
+            let scale = 1 / Float(measured)
+            let level = energy * scale, bass = lowEnergy * scale, melody = leadEnergy * scale
+            let stamp = Double(frame) / rate
+            let pitch: Float?
+            if level > 0.004, melody > 0.0026, validCount >= MusicPitchEstimate.articulationWindow {
+                for i in 0..<count { linear[i] = history[(index + i) % count] }
+                pitch = MusicPitchEstimate.voicedFrequency(linear, rate: decimatedRate, validCount: validCount)
+            } else { pitch = nil }
+            features.append(.init(pitch: pitch, level: level, bass: bass, melody: melody))
+            // Pitch is an intensity input, not a pronunciation boundary.
+            // The vocal-only envelope/restart gate supplies the taps;
+            // relative envelope gain preserves weak/strong articulation.
+            peak = max(level, peak * 0.996)
+            if let hit = detector.advance(level: level, melody: melody, pitch: pitch, stamp: stamp) {
+                let gain = 0.90 + 0.10 * min(1, level / max(0.004, peak))
+                // Backdating uses the detector's actual observed onset,
+                // never an invented interval or earlier pre-attack sample.
+                let time = max((points.last?.time ?? -.infinity) + 0.000001, hit.onset)
+                points.append(.init(time: time, strength: hit.strength, gain: gain))
+            }
+            energy = 0; lowEnergy = 0; leadEnergy = 0; measured = 0
+        }
+        guard !Task.isCancelled else { return nil }
+        return .init(features: features, points: points, interval: interval, duration: Double(frames) / rate)
+    }
+
+    func feature(at mediaTime: TimeInterval) -> Feature {
+        guard mediaTime.isFinite, mediaTime >= 0, mediaTime <= duration, !features.isEmpty else { return .silent }
+        // Each feature summarizes the preceding hop, ending at its index's
+        // timestamp. Use the containing hop, not an adjacent mix buffer.
+        let i = min(features.count - 1, max(0, Int(mediaTime / interval)))
+        return features[i]
+    }
+}
+
+/// Project the isolated events onto fresh rendered PCM using the same deck
+/// clock as lyrics. Never use lyric offset, never double a timed lyric, never
+/// emit a model-alignment badge, and never replay skipped positions.
+struct MusicIsolatedVocalPointCursor {
+    private var next: Int?
+    private var previous: (media: MusicLyricHapticCursor.Media, stamp: TimeInterval)?
+
+    mutating func reset() { next = nil; previous = nil }
+
+    mutating func advance(_ analysis: MusicIsolatedVocalAnalysis, media: MusicLyricHapticCursor.Media?,
+                          stamp: TimeInterval, now: TimeInterval,
+                          notBefore: TimeInterval = -.infinity) -> MusicHapticTimeline.Note? {
+        guard let media, media.time.isFinite, media.time >= 0, media.rate.isFinite,
+              (0.25...4).contains(media.rate), stamp.isFinite, now.isFinite else { reset(); return nil }
+        if let old = previous {
+            let elapsed = stamp - old.stamp
+            if elapsed < 0 || elapsed > 0.15 || media.rate != old.media.rate ||
+                abs(media.time - (old.media.time + elapsed * old.media.rate)) > 0.12 { reset() }
+        }
+        previous = (media, stamp)
+        let points = analysis.points
+        if next == nil {
+            let earliest = media.time - 0.014 * media.rate
+            var lo = 0, hi = points.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if points[mid].time < earliest { lo = mid + 1 } else { hi = mid }
+            }
+            next = lo
+        }
+        guard var i = next else { return nil }
+        while i < points.count {
+            let point = points[i]
+            let age = (media.time - point.time) / media.rate
+            if age < -0.024 { break }
+            i += 1
+            next = i
+            let target = stamp - age
+            guard age <= 0.055, now - target <= 0.095, target >= notBefore else { continue }
+            return .init(stamp: target, strength: point.strength, authored: true,
+                         allowsLyricDouble: false, accentGain: point.gain, modelAligned: false)
+        }
+        next = i
+        return nil
+    }
+}
+
+/// A fallback without a separated stem may spend only the remaining lyric
+/// units of the active line. Seeking never replays the leading units.
+struct MusicLyricFallbackQuota {
+    private var index: Int?
+    private var used = 0
+    private var lastMedia: Double?
+    mutating func reset() { self = .init() }
+    mutating func claim(row: Int, start: Double, end: Double, quota: Int,
+                        reserved: Int, media: Double) -> Bool {
+        guard media.isFinite, end > start, start <= media, media < end else { return false }
+        let available = max(0, quota - reserved)
+        guard available > 0 else { return false }
+        let backwards = lastMedia.map({ media < $0 - 0.05 }) == true
+        if index != row || backwards {
+            // A normal next-row transition gets the full budget even when
+            // the singer enters late. Only a discontinuity conservatively
+            // reserves the part of the row preceding the new position.
+            let enteringMidRow = index == nil || backwards
+            index = row
+            let fraction = enteringMidRow ? max(0, min(1, (media - start) / (end - start))) : 0
+            used = min(available, Int(Double(available) * fraction))
+        }
+        lastMedia = media
+        guard used < available else { return false }
+        used += 1
+        return true
+    }
+}
+
 /// Bridges the deck's current rendered-frame media clock to PCM host time.
 /// It can absorb a small mixer-buffer sampling discrepancy, but never walks
 /// through a seek as if the skipped lyric units had actually played.
@@ -997,6 +1298,14 @@ struct MusicLyricHapticCursor {
     private var lastRawProgress: (time: TimeInterval, firstStamp: TimeInterval)?
     var clockAvailable: Bool { anchor != nil }
     private var lastAccepted = -Double.infinity
+
+    /// Recording clock without user lyric offset. Only available when the
+    /// real playback projection passed the freshness and seek checks.
+    func recordingMedia(at stamp: TimeInterval) -> Media? {
+        guard let anchor, stamp.isFinite else { return nil }
+        return .init(time: anchor.media.time + (stamp - anchor.stamp) * anchor.media.rate,
+                     rate: anchor.media.rate)
+    }
 
     @discardableResult
     mutating func replace(_ value: [MusicLyricHapticMark], offset: TimeInterval) -> Bool {
@@ -1044,6 +1353,42 @@ struct MusicLyricHapticCursor {
         let boundary = max(cutoff, lastConsumedMedia)
         let prior = marks.filter { $0.start <= boundary }
         let future = value.filter { $0.start > boundary }
+        marks = prior + future
+        let hadCursor = next != nil
+        rebuildPoints()
+        if hadCursor { next = lowerBound(lastConsumedMedia + 0.000001) }
+    }
+
+    /// Never spend more than the line quota across a late source/analysis
+    /// handoff. Consumed/near-future points are immutable; only the remaining
+    /// budget can be replaced. The clock itself does not reset.
+    mutating func replaceFutureConstrainedMarks(_ value: [MusicLyricHapticMark],
+                                                rows: [MusicLyricVocalPlan.Row], after cutoff: TimeInterval) {
+        guard cutoff.isFinite else { return }
+        let boundary = max(cutoff, lastConsumedMedia)
+        let prior = marks.filter { $0.start <= boundary }
+        var used = Array(repeating: 0, count: rows.count)
+        func rowIndex(_ time: Double) -> Int? {
+            var low = 0, high = rows.count
+            while low < high {
+                let mid = (low + high) / 2
+                if rows[mid].start <= time { low = mid + 1 } else { high = mid }
+            }
+            let previous=low-1
+            if previous >= 0, time < rows[previous].end { return previous }
+            if low < rows.count, rows[low].start-time <= 0.35 { return low }
+            if previous >= 0, time-rows[previous].end <= 0.15 { return previous }
+            return nil
+        }
+        for mark in prior {
+            if let i = rowIndex(mark.authoredStart) { used[i] += 1 }
+        }
+        var future: [MusicLyricHapticMark] = []
+        for mark in value where mark.start > boundary {
+            guard let i = rowIndex(mark.authoredStart), used[i] < rows[i].quota else { continue }
+            used[i] += 1
+            future.append(mark)
+        }
         marks = prior + future
         let hadCursor = next != nil
         rebuildPoints()
@@ -1669,6 +2014,7 @@ final class MusicReactiveHaptics {
     private var consumer: MusicHapticPCM?
     private var engine: CHHapticEngine?
     private var engineID = UUID()
+    private var preparingEngineID:UUID?
     private var engineReady = false
     private var startDeadline: TimeInterval?
     private var foregroundRecovery = MusicHapticForegroundRecovery()
@@ -1701,6 +2047,129 @@ final class MusicReactiveHaptics {
     private var noteSource = MusicHapticSourceArbiter()
     private var mediaClock: (() -> MusicLyricHapticCursor.Media?)?
     private var lastSample: TimeInterval = 0
+    private var isolatedVocalPCM: MusicSingingPCM?
+    private var isolatedVocalAnalysis: MusicIsolatedVocalAnalysis?
+    private var isolatedVocalJob: Task<Void, Never>?
+    private var isolatedVocalGeneration = UUID()
+    private var isolatedVocalAnalysisStarted = false
+    private var isolatedVocalReadyAfter: TimeInterval = -.infinity
+    private var isolatedVocalCursor = MusicIsolatedVocalPointCursor()
+    // Lyric text owns the count; PCM is acoustic positioning evidence only.
+    private var vocalLyricLines: [TimedLyricLine] = []
+    private var vocalLyricDuration: Double = 0
+    private var vocalDictionaryURL: URL?
+    private var lyricSourceMarks: [MusicLyricHapticMark] = []
+    private var vocalLyricOffset: Double = 0
+    private var vocalLyricRows: [MusicLyricVocalPlan.Row] = []
+    private var vocalLyricRowsUseOriginalGroups = true
+    private var vocalLyricReserved: [Int] = []
+    private var vocalLyricJob: Task<Void, Never>?
+    private var vocalLyricGeneration = UUID()
+    private var mixedVocalQuota = MusicLyricFallbackQuota()
+    private var mixedVocalArticulation = MusicIsolatedVocalArticulation()
+
+    private var hasVocalLyrics: Bool { !vocalLyricLines.isEmpty }
+
+    private func rowIndex(at time: Double, tolerant: Bool = false) -> Int? {
+        guard time.isFinite else { return nil }
+        var low = 0, high = vocalLyricRows.count
+        while low < high {
+            let mid = (low + high) / 2
+            if vocalLyricRows[mid].start <= time { low = mid + 1 } else { high = mid }
+        }
+        let previous=low-1
+        if previous>=0,time<vocalLyricRows[previous].end { return previous }
+        if tolerant, low<vocalLyricRows.count, vocalLyricRows[low].start-time<=0.35 { return low }
+        if tolerant, previous>=0,time-vocalLyricRows[previous].end<=0.15 { return previous }
+        return nil
+    }
+
+    private func retireVocalPoints() {
+        for voice in voices where voice.authored { try? voice.player.stop(atTime: CHHapticTimeImmediate) }
+        voices.removeAll { $0.authored }
+        waitingForEngine.keepLayers(vocal: false, accompaniment: true)
+        timeline.resetVocal()
+        isolatedVocalCursor.reset()
+        mixedVocalQuota.reset()
+        mixedVocalArticulation = MusicIsolatedVocalArticulation()
+        noteSource = MusicHapticSourceArbiter()
+    }
+
+    /// Called only when the recording/lyrics are published, never per frame.
+    /// Until a new plan arrives, a lyric-bearing recording cannot enter the
+    /// unconstrained no-lyrics isolated/mixed point path.
+    func setVocalLyricLines(_ lines: [TimedLyricLine], duration: Double, dictionaryURL: URL?) {
+        let body = lines.filter { line in
+            !LyricsParser.isCredit(line.text) &&
+            line.text.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
+        }
+        let span = duration.isFinite && duration > 0 ? duration : 7200
+        guard body != vocalLyricLines || span != vocalLyricDuration || dictionaryURL != vocalDictionaryURL else { return }
+        vocalLyricJob?.cancel()
+        vocalLyricJob = nil
+        vocalLyricGeneration = UUID()
+        vocalLyricLines = body
+        vocalLyricDuration = span
+        vocalDictionaryURL = dictionaryURL
+        lyricSourceMarks = []
+        vocalLyricRows = []
+        vocalLyricReserved = []
+        _ = lyricCursor.replace([], offset: vocalLyricOffset)
+        retireVocalPoints()
+        rebuildVocalLyricPlan()
+    }
+
+    private func rebuildVocalLyricPlan(after cutoff: Double? = nil) {
+        vocalLyricJob?.cancel()
+        vocalLyricJob = nil
+        let token = UUID()
+        vocalLyricGeneration = token
+        guard hasVocalLyrics, !instrumentalTrack else { return }
+        let lines = vocalLyricLines, duration = vocalLyricDuration
+        let raw = lyricSourceMarks, analysis = isolatedVocalAnalysis
+        // Model-produced observed voice times remain authoritative when
+        // present. Original group subdivision is only for provider timing.
+        let useOriginalGroups = !raw.contains { $0.modelAligned }
+        let cached = useOriginalGroups == vocalLyricRowsUseOriginalGroups ? vocalLyricRows : []
+        let file = vocalDictionaryURL
+        let worker = Task.detached(priority: .utility) { () -> ([MusicLyricVocalPlan.Row], [MusicLyricHapticMark])? in
+            let rows: [MusicLyricVocalPlan.Row]
+            if !cached.isEmpty { rows = cached }
+            else {
+                var dictionary: [String: [String]] = [:]
+                // Dictionary is optional. It is checked only on the worker,
+                // never on the main actor or the audio callback.
+                if let file, lines.contains(where: { $0.text.unicodeScalars.contains { (65...90).contains($0.value) || (97...122).contains($0.value) } }),
+                   (try? MusicModelAssets.verify(url: file, bytes: MusicEnglishPronunciation.expectedBytes,
+                                                sha: MusicEnglishPronunciation.expectedSHA)) == true,
+                   let text = try? String(contentsOf: file, encoding: .utf8), !Task.isCancelled {
+                    dictionary = MusicEnglishPronunciation.parseDictionary(text)
+                }
+                rows = MusicLyricVocalPlan.rows(lines: lines, duration: duration, dictionary: dictionary,
+                                                allowOriginalGroups: useOriginalGroups)
+            }
+            guard !Task.isCancelled else { return nil }
+            let marks = MusicLyricVocalPlan.constrain(rows: rows, trusted: raw, analysis: analysis)
+            return Task.isCancelled ? nil : (rows, marks)
+        }
+        vocalLyricJob = Task { @MainActor [weak self] in
+            let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard let self, !Task.isCancelled, self.vocalLyricGeneration == token, let (rows, marks) = result else { return }
+            self.vocalLyricJob = nil
+            self.vocalLyricRows = rows
+            self.vocalLyricRowsUseOriginalGroups = useOriginalGroups
+            if self.playing, let media = self.mediaClock?() {
+                let boundary = max(cutoff ?? -.infinity, media.time + self.vocalLyricOffset + 0.035)
+                self.lyricCursor.replaceFutureConstrainedMarks(marks, rows: rows, after: boundary)
+            } else {
+                _ = self.lyricCursor.replace(marks, offset: self.vocalLyricOffset)
+            }
+            self.vocalLyricReserved = Array(repeating: 0, count: rows.count)
+            for mark in self.lyricCursor.marks {
+                if let i = self.rowIndex(at: mark.authoredStart,tolerant:true) { self.vocalLyricReserved[i] += 1 }
+            }
+        }
+    }
 
     func makeSampleSink(mediaClock: @escaping () -> MusicLyricHapticCursor.Media?)
         -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
@@ -1717,24 +2186,105 @@ final class MusicReactiveHaptics {
         consumer?.setEnabled(false)
         consumer = nil
         mediaClock = nil
+        setIsolatedVocalPCM(nil)
+    }
+
+    /// PlayerService installs only the same Kim pair that passed recording
+    /// fingerprint, model identity, file layout and duration checks. The
+    /// analysis is independent of singing-slider gain and persists through
+    /// pauses/seeks; another deck cancels it and cannot receive stale notes.
+    func setIsolatedVocalPCM(_ next: MusicSingingPCM?) {
+        guard isolatedVocalPCM !== next else { return }
+        isolatedVocalJob?.cancel()
+        isolatedVocalJob = nil
+        isolatedVocalGeneration = UUID()
+        isolatedVocalPCM = next
+        isolatedVocalAnalysis = nil
+        isolatedVocalAnalysisStarted = false
+        isolatedVocalReadyAfter = -.infinity
+        isolatedVocalCursor.reset()
+        // If precise timings are active, the same lyric timestamps continue
+        // unchanged. Otherwise retire pending mixer-inferred vocal points
+        // without touching accompaniment, rhythm-bed or the audio session.
+        if lyricCursor.marks.isEmpty || !lyricCursor.clockAvailable {
+            for voice in voices where voice.authored { try? voice.player.stop(atTime: CHHapticTimeImmediate) }
+            voices.removeAll { $0.authored }
+            waitingForEngine.keepLayers(vocal: false, accompaniment: true)
+            timeline.resetVocal()
+            noteSource = MusicHapticSourceArbiter()
+        }
+        // While the verified stem is pending, retain only already verified
+        // lyric anchors; never use the mix as a substitute for isolated voice.
+        rebuildVocalLyricPlan()
+        ensureIsolatedVocalAnalysis()
+    }
+
+    private func ensureIsolatedVocalAnalysis() {
+        guard supported, enabled, hapticMode.mode.vocalPoints, let pcm = isolatedVocalPCM,
+              !isolatedVocalAnalysisStarted else { return }
+        isolatedVocalAnalysisStarted = true
+        let generation = isolatedVocalGeneration
+        let worker = Task.detached(priority: .utility) { MusicIsolatedVocalAnalysis.analyze(pcm) }
+        isolatedVocalJob = Task { @MainActor [weak self] in
+            let result = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard let self, !Task.isCancelled, self.isolatedVocalGeneration == generation,
+                  self.isolatedVocalPCM === pcm else { return }
+            self.isolatedVocalJob = nil
+            self.isolatedVocalAnalysis = result
+            self.isolatedVocalReadyAfter = ProcessInfo.processInfo.systemUptime
+            self.isolatedVocalCursor.reset()
+            self.rebuildVocalLyricPlan()
+        }
     }
 
     func setCalibratedLyricMarks(_ marks: [MusicLyricHapticMark], after cutoff: TimeInterval) {
         guard !instrumentalTrack else { return }
-        lyricCursor.replaceFutureStarts(marks, after: cutoff)
+        if hasVocalLyrics {
+            guard lyricSourceMarks != marks else { return }
+            lyricSourceMarks = marks
+            rebuildVocalLyricPlan(after: cutoff)
+        } else { lyricCursor.replaceFutureStarts(marks, after: cutoff) }
     }
 
     var onVerifiedModelPointScheduled: (() -> Void)?
 
     func setModelLyricMarks(_ marks: [MusicLyricHapticMark], offset: TimeInterval, after cutoff: TimeInterval?) {
         guard !instrumentalTrack else { return }
-        if let cutoff { lyricCursor.replaceFutureModelMarks(marks, after: cutoff) }
+        if hasVocalLyrics {
+            let changed = lyricSourceMarks != marks
+            lyricSourceMarks = marks
+            if vocalLyricOffset != offset {
+                vocalLyricOffset = offset
+                _ = lyricCursor.replace(lyricCursor.marks, offset: offset)
+                retireVocalPoints()
+            }
+            if changed { rebuildVocalLyricPlan(after: cutoff) }
+        } else if let cutoff { lyricCursor.replaceFutureModelMarks(marks, after: cutoff) }
         else { _ = lyricCursor.replace(marks, offset: offset) }
     }
 
     func setLyricMarks(_ marks: [MusicLyricHapticMark], offset: TimeInterval, instrumental: Bool) {
         let policyChanged = instrumentalTrack != instrumental
         instrumentalTrack = instrumental
+        if hasVocalLyrics && !instrumental {
+            let changed = lyricSourceMarks != marks
+            lyricSourceMarks = marks
+            let offsetChanged = vocalLyricOffset != offset
+            if offsetChanged {
+                vocalLyricOffset = offset
+                _ = lyricCursor.replace(lyricCursor.marks, offset: offset)
+                retireVocalPoints()
+            }
+            if changed || policyChanged || (vocalLyricRows.isEmpty && vocalLyricJob == nil) {
+                rebuildVocalLyricPlan()
+            }
+            return
+        }
+        vocalLyricOffset = offset
         let marksChanged = lyricCursor.replace(instrumental ? [] : marks, offset: offset)
         guard policyChanged || marksChanged else { return }
         stopHapticNote()
@@ -1744,6 +2294,7 @@ final class MusicReactiveHaptics {
     func setEnabled(_ value: Bool) {
         guard enabled != value else { return }
         enabled = value
+        if value { ensureIsolatedVocalAnalysis() }
         if !value { cancelForegroundManualResume() }
         refresh()
     }
@@ -1773,6 +2324,11 @@ final class MusicReactiveHaptics {
         for voice in voices where !keep(voice) { try? voice.player.stop(atTime: CHHapticTimeImmediate) }
         voices.removeAll { !keep($0) }
         waitingForEngine.keepLayers(vocal: value.vocalPoints, accompaniment: value.accompanimentPoints)
+        if old.vocalPoints != value.vocalPoints {
+            isolatedVocalCursor.reset()
+            mixedVocalArticulation = MusicIsolatedVocalArticulation()
+        }
+        if value.vocalPoints { ensureIsolatedVocalAnalysis() }
         if old.accompanimentPoints != value.accompanimentPoints {
             accompanimentRhythm = MusicAccompanimentRhythm()
         }
@@ -1842,9 +2398,14 @@ final class MusicReactiveHaptics {
         refresh()
     }
 
-    func foregroundDidResume(audioPlaying: Bool) {
+    func foregroundDidResume(audioPlaying:Bool,returnedFromBackground:Bool) {
         backgroundRecovery.foreground()
-        foregroundRecovery.enteredForeground()
+        // A Control Center/Notification Center cover does not invalidate a
+        // healthy engine. Restart only after a real background or fault.
+        if returnedFromBackground || waitForForeground || routeRecoveryPending ||
+            interrupted || (engine == nil && preparingEngineID == nil) {
+            foregroundRecovery.enteredForeground()
+        }
         setPlaying(audioPlaying)
     }
 
@@ -1874,17 +2435,38 @@ final class MusicReactiveHaptics {
     }
 
     private func startEngineIfPossible(now: TimeInterval) {
-        guard eligible, engine == nil, now >= retryAfter else { return }
-        do {
-            // Follow the existing audio session's lifecycle without activating,
-            // reconfiguring it, or creating a second playback session.
-            let engine = try CHHapticEngine(audioSession: AVAudioSession.sharedInstance())
-            engine.playsHapticsOnly = true
-            engine.isAutoShutdownEnabled = true
-            let id = UUID()
-            engineID = id
-            self.engine = engine
-            startDeadline = now + 2
+        guard eligible,engine == nil,preparingEngineID == nil,now >= retryAfter else {return}
+        let id=UUID()
+        preparingEngineID=id
+        Task { @MainActor [weak self] in
+            // Creating a Core Haptics engine can involve synchronous hardware
+            // work. Prepare it on the same isolated hardware lane as audio,
+            // keeping system transition and page rendering free to proceed.
+            let result:Result<CHHapticEngine,Error> = await PlaybackPreparationLane.run {
+                do {
+                    let engine=try CHHapticEngine(audioSession:AVAudioSession.sharedInstance())
+                    engine.playsHapticsOnly=true
+                    engine.isAutoShutdownEnabled=true
+                    return .success(engine)
+                } catch {return .failure(error)}
+            }
+            guard let self,self.preparingEngineID == id else {
+                if case .success(let stale)=result {stale.stop(completionHandler:nil)}
+                return
+            }
+            self.preparingEngineID=nil
+            guard self.eligible else {return}
+            switch result {
+            case .failure: self.registerStop(.transient)
+            case .success(let engine): self.installPreparedEngine(engine,id:id)
+            }
+        }
+    }
+
+    private func installPreparedEngine(_ engine:CHHapticEngine,id:UUID) {
+            engineID=id
+            self.engine=engine
+            startDeadline=ProcessInfo.processInfo.systemUptime+2
             engine.stoppedHandler = { [weak self] reason in
                 let stop: MusicHapticBackgroundRecovery.Stop =
                     reason == .idleTimeout ? .idle : reason == .applicationSuspended ? .suspended : .transient
@@ -1919,9 +2501,6 @@ final class MusicReactiveHaptics {
                     }
                 }
             }
-        } catch {
-            registerStop(.transient)
-        }
     }
 
     private func engineWasStopped(id: UUID, reason: MusicHapticBackgroundRecovery.Stop = .transient) {
@@ -1944,6 +2523,7 @@ final class MusicReactiveHaptics {
     }
 
     private func discardEngine() {
+        preparingEngineID=nil
         stopHapticNote()
         let previous = engine
         engine = nil
@@ -1963,6 +2543,9 @@ final class MusicReactiveHaptics {
         timeline = MusicHapticLayerScheduler()
         accompanimentRhythm = MusicAccompanimentRhythm()
         lyricCursor.reset()
+        isolatedVocalCursor.reset()
+        mixedVocalQuota.reset()
+        mixedVocalArticulation = MusicIsolatedVocalArticulation()
         noteSource = MusicHapticSourceArbiter()
     }
 
@@ -2073,7 +2656,8 @@ final class MusicReactiveHaptics {
             return
         }
         guard let latestWindow = windows.last?.window else { return }
-        let usesLyrics = !instrumentalTrack && !lyricCursor.marks.isEmpty
+        let usesLyrics = !instrumentalTrack && (hasVocalLyrics || !lyricCursor.marks.isEmpty)
+        let usesIsolatedClock = !instrumentalTrack && isolatedVocalPCM != nil
         let mode = MusicInstrumentalHapticPolicy.effectiveMode(hapticMode.mode, instrumental: instrumentalTrack)
         // Keep only the newest contiguous render segment for timed lyrics.
         // Fresh state after a gap may never spend old lyric pulses.
@@ -2085,6 +2669,22 @@ final class MusicReactiveHaptics {
                 stopHapticNote()
                 rhythm = MusicNoteRhythm()
                 lastSample = 0
+            }
+            lyricCursor.align(mediaClock?(), newestPCM: latestWindow.stamp, now: now)
+        } else if usesIsolatedClock {
+            let firstFreshStamp = windows[lastBreak].window.stamp
+            if lastBreak > 0 || (lastSample > 0 &&
+                (firstFreshStamp - lastSample > 0.15 || firstFreshStamp < lastSample)) {
+                // Same contiguous-segment rule as timed lyrics, but do not
+                // change the mixed companion/bed windows. Only reset the
+                // independent voice projection before aligning to the
+                // newest actual PCM segment.
+                lyricCursor.reset()
+                isolatedVocalCursor.reset()
+                for voice in voices where voice.authored { try? voice.player.stop(atTime: CHHapticTimeImmediate) }
+                voices.removeAll { $0.authored }
+                waitingForEngine.keepLayers(vocal: false, accompaniment: true)
+                timeline.resetVocal()
             }
             lyricCursor.align(mediaClock?(), newestPCM: latestWindow.stamp, now: now)
         }
@@ -2103,6 +2703,9 @@ final class MusicReactiveHaptics {
             if lastSample > 0 && (window.stamp < lastSample || window.stamp - lastSample > 0.16) {
                 stopHapticNote()
                 rhythm = MusicNoteRhythm()
+                if !usesLyrics && usesIsolatedClock {
+                    lyricCursor.align(mediaClock?(), newestPCM: latestWindow.stamp, now: now)
+                }
             }
             lastSample = window.stamp
             let pitch = window.melodyLevel <= 0.0026 || snapshot.samples.isEmpty ? nil
@@ -2112,7 +2715,7 @@ final class MusicReactiveHaptics {
                 bedTexture = bed.update(level: window.level, bass: window.bass, lead: window.melodyLevel,
                                         strength: bedStrength, enabled: true, pitch: pitch, stamp: window.stamp)
             }
-            let tracked = usesLyrics && lyricCursor.clockAvailable
+            let tracked = usesLyrics && !lyricCursor.marks.isEmpty && lyricCursor.clockAvailable
             let voicedLead = MusicHapticMode.vocal.acceptsAudioDetail(pitch: pitch, level: window.level,
                                                                      bass: window.bass, lead: window.melodyLevel)
             let nearVoice = !instrumentalTrack && (tracked ? lyricCursor.hasTimedVocal(at: window.stamp) : voicedLead)
@@ -2120,20 +2723,78 @@ final class MusicReactiveHaptics {
             let leadNote = freshForMode ? rhythm.advance(level: window.level, bass: window.bass, pitch: pitch,
                 now: window.stamp, melodyLevel: window.melodyLevel, favorsHeldContour: heldContour) : nil
             let leadStamp = rhythm.articulationOnsetStamp ?? rhythm.contourOnsetStamp ?? window.stamp
-            if tracked {
-                while let candidate = lyricCursor.advance(stamp: window.stamp, pitch: pitch, level: window.level,
-                                                           bass: window.bass, melody: window.melodyLevel, now: now) {
+            let vocalSource = MusicVocalPointSource.resolve(timedClock: tracked,
+                hasIsolatedStem: isolatedVocalPCM != nil, analysisReady: isolatedVocalAnalysis != nil)
+            switch vocalSource {
+            case .authored:
+                isolatedVocalCursor.reset()
+                // Authored/SOFA timing remains authoritative. If the stem
+                // exists, pitch/energy come only from that recording's vocal
+                // signal (neutral strength while its worker is pending).
+                let feature: MusicIsolatedVocalAnalysis.Feature
+                if isolatedVocalPCM != nil {
+                    feature = lyricCursor.recordingMedia(at: window.stamp)
+                        .flatMap { isolatedVocalAnalysis?.feature(at: $0.time) } ?? .silent
+                } else {
+                    feature = .init(pitch: pitch, level: window.level, bass: window.bass, melody: window.melodyLevel)
+                }
+                while let candidate = lyricCursor.advance(stamp: window.stamp, pitch: feature.pitch, level: feature.level,
+                                                           bass: feature.bass, melody: feature.melody, now: now) {
                     // Advance the cursor even when muted, so enabling vocals
                     // never replays an early, already-passed lyric point.
                     guard mode.vocalPoints, freshForMode else { continue }
-                    if candidate.allowsLyricDouble {
+                    if hasVocalLyrics {
+                        // The constrained plan emits exactly one tap per
+                        // accepted pronunciation, not an additional double tap.
+                        var single = candidate
+                        single.allowsLyricDouble = false
+                        notes.append(single)
+                    } else if candidate.allowsLyricDouble {
                         appendNote(noteSource.select(authored: candidate, audio: nil, clockAvailable: true,
                                                      nearAuthored: false, now: now, hapticMode: mode))
                     } else { notes.append(candidate) }
                 }
-            } else if mode.vocalPoints && !instrumentalTrack && voicedLead, let leadNote,
-                      hapticMode.accepts(stamp: leadStamp) {
-                notes.append(.init(stamp: leadStamp, strength: leadNote, authored: true, allowsLyricDouble: false))
+            case .isolated:
+                if !hasVocalLyrics, !instrumentalTrack, window.stamp >= windows[lastBreak].window.stamp,
+                   let analysis = isolatedVocalAnalysis {
+                    while let candidate = isolatedVocalCursor.advance(analysis,
+                        media: lyricCursor.recordingMedia(at: window.stamp), stamp: window.stamp,
+                        now: now, notBefore: isolatedVocalReadyAfter) {
+                        guard mode.vocalPoints, freshForMode, hapticMode.accepts(stamp: candidate.stamp) else { continue }
+                        notes.append(candidate)
+                    }
+                }
+            case .waitingForIsolated:
+                // A known good vocal track has no inferred points until its
+                // own worker is ready. Silence must not trigger the mix fallback.
+                break
+            case .mixed:
+                // No separated track: still use only an articulated onset,
+                // not an arbitrary pitch change in the mixed signal.
+                if !hasVocalLyrics, mode.vocalPoints, !instrumentalTrack, freshForMode,
+                   let hit = mixedVocalArticulation.advance(level: window.level, melody: window.melodyLevel,
+                       pitch: voicedLead ? pitch : nil, stamp: window.stamp),
+                   hapticMode.accepts(stamp: hit.onset) {
+                    notes.append(.init(stamp: hit.onset, strength: hit.strength, authored: true, allowsLyricDouble: false))
+                }
+            }
+            // Before a Kim stem exists, a lyric-bearing recording can still
+            // use a conservative mix-based fallback, but only in the active
+            // lyric row and only for units not reserved by reliable times.
+            if hasVocalLyrics, isolatedVocalPCM == nil, !instrumentalTrack, mode.vocalPoints, freshForMode {
+                if let hit = mixedVocalArticulation.advance(level: window.level, melody: window.melodyLevel,
+                    pitch: voicedLead ? pitch : nil, stamp: window.stamp),
+                   hapticMode.accepts(stamp: hit.onset),
+                   let media = lyricCursor.recordingMedia(at: hit.onset),
+                   let i = rowIndex(at: media.time + vocalLyricOffset),
+                   vocalLyricReserved.indices.contains(i),
+                   !lyricCursor.conflictsWithAuthoredMark(at: hit.onset),
+                   (!lyricCursor.hasTimedVocal(at: hit.onset) ||
+                       vocalLyricRows[i].allowsInteriorFallback(at: media.time + vocalLyricOffset)),
+                   mixedVocalQuota.claim(row: i, start: vocalLyricRows[i].start, end: vocalLyricRows[i].end,
+                     quota: vocalLyricRows[i].quota, reserved: vocalLyricReserved[i], media: media.time + vocalLyricOffset) {
+                    notes.append(.init(stamp: hit.onset, strength: hit.strength, authored: true, allowsLyricDouble: false))
+                }
             }
             if mode.accompanimentPoints {
                 let beat = accompanimentRhythm.advance(window)
@@ -2159,7 +2820,7 @@ final class MusicReactiveHaptics {
             return
         }
         notes = waitingForEngine.drain(adding: notes, at: now)
-        let moments = timeline.schedule(notes, now: now, lyricDoubleTap: lyricDoubleTap)
+        let moments = timeline.schedule(notes, now: now, lyricDoubleTap: lyricDoubleTap && !hasVocalLyrics)
         let activeEngineID = engineID
         if let bedTexture { outputBed(bedTexture, now: now, engine: engine) }
         guard engineReady, engineID == activeEngineID, intensity > 0, !moments.isEmpty else { return }

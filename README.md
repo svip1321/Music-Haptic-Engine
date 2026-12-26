@@ -4,9 +4,15 @@
 
 > Let music be felt, not just heard.
 >
-> Version: 1.0.29 (Build 29) | Publisher credits: 粗糙的鹿包 (Clumsy Fawn) and ChatGPT (AI development and documentation collaboration)
+> Version: 1.0.42 (Build 42) | Publisher credits: 粗糙的鹿包 (Clumsy Fawn) and ChatGPT (AI development and documentation collaboration)
+
+> On cold launch, the home grid waits for the first visible local covers to be decoded; colored placeholders are used only for recordings without artwork. Valid source word timestamps may reconcile an underreported line duration when corroborated by the next line, without changing any original word times. Full-screen lyrics retain only the stationary rightmost touch lock; the More button and its menu are removed. Automatic matching, network recovery and manual matching retain their existing behavior.
+
+> Automatic metadata matching proceeds one recording at a time without waiting for visual transitions. Only the actively matching cover shows a theme-colored native progress ring, sharing the cover transform with smooth retargeted reveal/hide. No per-frame SwiftUI updates or fixed refresh-rate setting; taps and long presses remain independent.
+
+> Automatic lyric matching prefers QQ Music, then genuine original word/group timings from other matching sources, then NetEase line-synchronized lyrics. Artwork is matched independently, trying usable images from QQ, NetEase and reliable fallbacks; manual matching is unchanged. Valid zero-duration Japanese closures and timed groups no longer lose original-coverage status; grouped haptic accents follow observed vocal attacks.
 >
-> This is an independent local music and haptic technology demonstration app (iOS display name: 触感引擎). It includes no commercial songs, lyrics, artwork, or model weights. This source package is intended for download, review, and development.
+> Music Haptic Engine is a technical demonstration of the music-haptics implementation, tactile experience, interactive controls and integration (iOS display name: 触感引擎). The graphical interface uses local audio as the medium for experiencing and testing haptics. Commercial recordings, lyrics, artwork and model weights are not bundled. These sources are for review and development.
 
 
 In **Settings → Display & Language → Theme Color**, choose Smoky Purple (default `#907DB6`), Red (`#EC4949`), Soft Jade, Mist Blue or Dusty Rose. The swatch appears before each name, with a check next to the selected option. The selection is saved, works independently of light/dark appearance, and updates theme-bound controls and storage-band colors without restarting playback. Album-art fluid backgrounds and semantic status colors remain independent.
@@ -16,7 +22,7 @@ The Home Screen icon follows the selected color through bundled alternate Icon C
 
 ## App screenshots
 
-| Home: local music library and Liquid Glass mini-player | Settings: display and language, haptic feedback (Japanese interface in this screenshot) |
+| Home: local audio and haptic interaction controls | Settings: display and language, haptic feedback (Japanese interface in this screenshot) |
 | --- | --- |
 | <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="300" alt="Home"></a> | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="300" alt="Settings"></a> |
 
@@ -55,7 +61,7 @@ The SHA-256 digests of the two original download files below were recalculated o
 
 | File | Exact bytes | SHA-256 |
 | --- | ---: | --- |
-| HapticEngine-1.0.29.ipa | 36,074,126 | c6fef2583251ce27ca49cc2857bac5e144ed8a0b6dacab917ec46419d1ed6572 |
+| Music-Haptic-Engine-Demo-1.0.42.ipa | 36,277,399 | 0e6d9d951144fd68d1cfe10cc2782f5bf7d66e910e7dec407a4467a429b41f5d |
 | 触感引擎Models.zip / HapticEngine-Models.zip | 1,598,407,264 | aa3b146f665886ac02317f9c013d6a86d2fbb03bb0f72e06e7dcff053beef7d5 |
 
 The two model-archive filenames refer to identical file contents. If you download the ASCII-named HapticEngine-Models.zip, substitute that filename in the commands below; both use the same SHA-256. These checks verify file contents only; availability of release assets is determined by the files actually listed on the Releases page.
@@ -63,19 +69,19 @@ The two model-archive filenames refer to identical file contents. If you downloa
 **macOS:**
 
 ```sh
-shasum -a 256 "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+shasum -a 256 "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Linux:**
 
 ```sh
-sha256sum "HapticEngine-1.0.29.ipa" "触感引擎Models.zip"
+sha256sum "Music-Haptic-Engine-Demo-1.0.42.ipa" "触感引擎Models.zip"
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath "HapticEngine-1.0.29.ipa", "触感引擎Models.zip"
+Get-FileHash -Algorithm SHA256 -LiteralPath "Music-Haptic-Engine-Demo-1.0.42.ipa", "触感引擎Models.zip"
 ```
 
 ## 3. Files, runtime paths, and import requirements
@@ -196,7 +202,7 @@ Go to Settings → Model Management → Check Local Files, then perform the loca
              Actual player media clock, synchronized across pause/play/seeking/interruption
 
 Music Haptic Engine has three independent effects:
-- Vocal haptics: generate transient taps from actual lyric pronunciation and credible alignment markers; use local audio analysis to supplement onset calibration. Future model-confirmed markers take priority; unconfirmed units are not treated as acoustic evidence.
+- Vocal haptics: generate transient taps from actual lyric pronunciation and credible alignment markers; use local audio analysis to supplement onset calibration. Future model-confirmed markers take priority; unconfirmed units are not treated as acoustic evidence. A verified isolated vocal track can provide tap haptics even without SOFA alignment. Complete and credible source word timings are retained rather than rerunning alignment. Without valid timings or isolated vocals, the mixed-signal estimate remains a fallback, not equivalent to vocal isolation. When lyrics exist, constrain vocal taps to each original line's pronunciation-unit count, using acoustic evidence in the vocal track to locate onsets. Held notes, vibrato and pitch turns do not add taps. Without lyrics, follow independent vocal starts. Never fabricate a tap in silence or claim model-verified word timing for uncertain acoustic estimates.
 - Accompaniment haptics: when an audio signal is available, analyze notes, changes, and rhythmic layers to generate taps related to the accompaniment or notes. Instrumental music does not rely on fabricated lyrics.
 - Rhythmic haptics: continuous subtle tactile feedback that follows changes in musical energy, rhythm, and spectrum. Low, Medium, and High correspond to 0.40, 0.65, and 1.00, respectively. This is controlled separately from vocals and accompaniment, not merely repetitive vibrations at a fixed BPM.
 

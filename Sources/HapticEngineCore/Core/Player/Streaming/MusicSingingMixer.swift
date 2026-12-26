@@ -77,6 +77,16 @@ final class MusicSingingPCM: @unchecked Sendable {
 
     var duration: Double { Double(frames) / Self.rate }
 
+    /// The haptic analyzer reads the already validated, immutable vocal
+    /// mapping on its utility worker. It must neither read the backing track
+    /// nor pass samples into the playback render callback.
+    func withVocalSamples(_ apply: (UnsafePointer<Float>) -> Void) {
+        vocal.data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            apply(base.advanced(by: vocal.pcmOffset).assumingMemoryBound(to: Float.self))
+        }
+    }
+
     func withSamples(_ apply: (UnsafePointer<Float>, UnsafePointer<Float>) -> Void) {
         vocal.data.withUnsafeBytes { v in
             accompaniment.data.withUnsafeBytes { a in

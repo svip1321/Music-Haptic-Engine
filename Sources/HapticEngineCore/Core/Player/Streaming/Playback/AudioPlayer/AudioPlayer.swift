@@ -159,6 +159,7 @@ open class AudioPlayer {
 
     /// The underlying `AVAudioEngine` object
     private let audioEngine: AVAudioEngine
+    private let outputUnitPreparation = DispatchGroup()
     /// An `AVAudioUnit` object that represents the audio player
     private(set) var player = AVAudioUnit()
     /// An `AVAudioUnitTimePitch` that controls the playback rate of the audio engine
@@ -178,6 +179,7 @@ open class AudioPlayer {
 
     private let serializationQueue: DispatchQueue
     private let miniCommandGate = MiniAudioCommandGate()
+    private let initialStartGate = MiniAudioCommandGate()
     public let sourceQueue: DispatchQueue
 
     private let entryProvider: AudioEntryProviding
@@ -242,6 +244,12 @@ open class AudioPlayer {
         rendererContext.clean()
     }
 
+    /// Called only by the background preparation worker, never by the
+    /// main actor or by the later audio transport queue.
+    func waitForOutputUnitPreparation() -> Bool {
+        outputUnitPreparation.wait(timeout:.now()+5) == .success && state != .error
+    }
+
     /// The output unit, or nil while it failed to instantiate.
     private var outputUnit: AUAudioUnit? { player.auAudioUnit as AUAudioUnit? }
 
@@ -285,24 +293,30 @@ open class AudioPlayer {
     }
 
     private func play(audioEntry: AudioEntry) {
-        audioEntry.delegate = self
+        serializationQueue.sync { enqueueInitialEntry(audioEntry) }
+    }
 
+    // The new deck's first open never waits for engine startup on the UI
+    // thread. Retiring or stopping it invalidates an unstarted command.
+    func startInitialPlayback(url:URL) {
+        let ticket=initialStartGate.issue()
+        serializationQueue.async { [weak self] in
+            guard let self,self.initialStartGate.contains(ticket) else {return}
+            let entry=self.entryProvider.provideAudioEntry(url:url,headers:[:])
+            guard self.initialStartGate.contains(ticket) else {return}
+            self.enqueueInitialEntry(entry)
+        }
+    }
+
+    private func enqueueInitialEntry(_ audioEntry:AudioEntry) {
+        audioEntry.delegate=self
         checkRenderWaitingAndNotifyIfNeeded()
-        serializationQueue.sync {
-            clearQueue()
-            entriesQueue.enqueue(item: audioEntry, type: .upcoming)
-            playerContext.setInternalState(to: .pendingNext)
-            do {
-                try self.startEngineIfNeeded()
-            } catch {
-                self.raiseUnexpected(error: .audioSystemError(.engineFailure))
-            }
-        }
-
-        sourceQueue.async { [weak self] in
-            guard let self = self else { return }
-            self.processSource()
-        }
+        clearQueue()
+        entriesQueue.enqueue(item:audioEntry,type:.upcoming)
+        playerContext.setInternalState(to:.pendingNext)
+        do {try startEngineIfNeeded()}
+        catch {raiseUnexpected(error:.audioSystemError(.engineFailure))}
+        sourceQueue.async { [weak self] in self?.processSource() }
     }
 
     public func playNextInQueue() {
@@ -414,6 +428,7 @@ open class AudioPlayer {
 
     /// Stops the audio playback
     public func stop(clearQueue: Bool = true) {
+        initialStartGate.cancel()
         miniCommandGate.cancel()
         guard playerContext.internalState != .stopped else { return }
 
@@ -438,6 +453,36 @@ open class AudioPlayer {
             self.playerContext.entriesLock.unlock()
 
             self.processSource()
+        }
+    }
+
+    /// Retire a discarded player without synchronously waiting on the UI
+    /// thread. The caller has detached its delegate and never reuses it.
+    /// Mute immediately, stop on the same serial audio queue used by stop(),
+    /// and finish source cleanup before allowing a new hardware output.
+    func retireForReplacement(completion:@escaping () -> Void) {
+        initialStartGate.cancel()
+        miniCommandGate.cancel()
+        muted = true
+        serializationQueue.async { [self] in
+            if playerContext.internalState != .stopped {
+                stopEngine(reason:.userAction)
+            }
+            checkRenderWaitingAndNotifyIfNeeded()
+            sourceQueue.async { [self] in
+                playerContext.audioReadingEntry?.delegate = nil
+                playerContext.audioReadingEntry?.close()
+                if let playingEntry = playerContext.audioPlayingEntry {
+                    processFinishPlaying(entry:playingEntry, with:nil)
+                }
+                clearQueue()
+                playerContext.entriesLock.lock()
+                playerContext.audioReadingEntry = nil
+                playerContext.audioPlayingEntry = nil
+                playerContext.entriesLock.unlock()
+                // No source should be restarted: this player is discarded.
+                DispatchQueue.main.async { completion() }
+            }
         }
     }
 
@@ -597,14 +642,17 @@ open class AudioPlayer {
     /// Creates and configures an `AVAudioUnit` with an output configuration
     /// and assigns it to the `player` variable.
     private func configPlayerNode() {
+        let prepared=outputUnitPreparation
+        prepared.enter()
         AVAudioUnit.createAudioUnit(with: UnitDescriptions.output) { [weak self] result in
+            defer {prepared.leave()}
             guard let self = self else { return }
             switch result {
             case let .success(unit):
                 self.player = unit
                 self.playerRenderProcessor.attachCallback(on: unit, audioFormat: self.outputAudioFormat)
             case let .failure(error):
-                assertionFailure("couldn't create player unit: \(error)")
+                StreamingLogger.error("could not create player unit: %@", category:.generic,args:error.localizedDescription)
                 self.raiseUnexpected(error: .audioSystemError(.playerNotFound))
             }
         }

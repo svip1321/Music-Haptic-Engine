@@ -992,3 +992,12 @@
 "外观" = "Erscheinungsbild";
 "红色" = "Rot";
 "豆沙粉" = "Altrosa";
+
+"歌词已完整对齐" = "Liedtext bereits vollständig synchronisiert";
+"正在检查歌词" = "Liedtext wird geprüft";
+
+"独立人声轨触感分析" = "Haptikanalyse isolierter Gesangsspuren";
+"有歌词时以原始字词/发音数量为约束，以已校验的人声轨定位真实起音；可靠逐词或模型时间点优先。无歌词时仅跟随独立发声起点，连续拖音、颤音和转音不重复触感。静音不强制补震。信号分析与调度为本项目新增实现，Kim 模型仍依上游许可。" = "Bei Liedtexten begrenzt die Zahl der ursprünglichen Ausspracheeinheiten die Impulse; deren Beginn wird in der geprüften Gesangsspur bestimmt. Zuverlässige Wort- oder Modellzeitstempel haben Vorrang. Ohne Text werden nur unabhängige Stimmeinsätze verfolgt. Gehaltene Töne, Vibrato und Tonhöhenwechsel verursachen keine Zusatzimpulse; in Stille werden keine Impulse erfunden. Signalanalyse und Planung sind Projektimplementierungen; das Kim-Modell bleibt unter seiner Upstream-Lizenz.";
+"歌词源时间戳预检" = "Vorprüfung der Liedtext-Zeitstempel";
+"检查原始歌词是否具有完整、有效的逐字或逐词时间戳。已有可靠时间戳时不重复执行歌词对齐模型，并独立保留人声分离功能；缺少或仅有逐行估算时仍允许对齐。" = "Prüft den Originaltext auf vollständige, gültige Zeichen- oder Wortzeitstempel. Bei zuverlässigen Zeitstempeln entfällt der erneute Modellabgleich; die Gesangstrennung bleibt unabhängig. Bei fehlenden oder nur zeilenweise geschätzten Zeiten bleibt der Abgleich möglich.";
+"正在自动匹配" = "Automatischer Abgleich läuft";

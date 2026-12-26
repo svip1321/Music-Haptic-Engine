@@ -7,15 +7,15 @@ import Combine
 
 /// Ignore the scanner's transient busy flag on the visible home grid.
 @MainActor private final class PreviewHomeLibraryDisplay:ObservableObject {
-    struct Snapshot:Equatable { let tracks:[Track]; let unreadable:Int }
+    struct Snapshot:Equatable { let tracks:[Track]; let unreadable:Int; let ready:Bool }
     static let shared=PreviewHomeLibraryDisplay()
     @Published private(set) var snapshot:Snapshot
     private var subscription:AnyCancellable?
     private init() {
         let library=LocalMusicLibrary.shared
-        snapshot = .init(tracks:library.tracks,unreadable:library.unreadableFileCount)
-        subscription=Publishers.CombineLatest(library.$tracks,library.$unreadableFileCount)
-            .map{Snapshot(tracks:$0.0,unreadable:$0.1)}.removeDuplicates()
+        snapshot = .init(tracks:library.tracks,unreadable:library.unreadableFileCount,ready:library.initialHomeReady)
+        subscription=Publishers.CombineLatest3(library.$tracks,library.$unreadableFileCount,library.$initialHomeReady)
+            .map{Snapshot(tracks:$0.0,unreadable:$0.1,ready:$0.2)}.removeDuplicates()
             .sink { [weak self] value in
                 if self?.snapshot != value {self?.snapshot=value}
             }
@@ -43,7 +43,7 @@ struct MusicHapticPreviewHome: View {
         Color(red: 0.80, green: 0.79, blue: 0.83),
     ]
     private var slotRange: Range<Int> {
-        0..<max(PreviewSongSlotOrdering.minimum, libraryDisplay.snapshot.tracks.count)
+        0..<(libraryDisplay.snapshot.ready ? max(PreviewSongSlotOrdering.minimum, libraryDisplay.snapshot.tracks.count):0)
     }
     private var indexedTracks: [String: Track] {
         Dictionary(libraryDisplay.snapshot.tracks.compactMap { track in
@@ -62,28 +62,28 @@ struct MusicHapticPreviewHome: View {
         ProfileDetailPage {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 AppTabRootTitleHeader(pageGapBelow: Theme.Spacing.section)
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: Theme.Spacing.component, alignment: .topLeading),
-                    GridItem(.flexible(), spacing: Theme.Spacing.component, alignment: .topLeading)
-                ], alignment: .center, spacing: Theme.Spacing.component) {
-                    ForEach(range, id: \.self) { index in
-                        if let path = ordered[String(index)], let track = map[path] {
-                            PreviewSongCard(track: track, queue: queue, library: library, fallback: colors[index % colors.count])
-                                .id(track.id)
-                        } else {
-                            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
-                                .fill(colors[index % colors.count])
-                                .aspectRatio(1, contentMode: .fit)
-                                .appPageElementMotion(.card)
-                                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Theme.Radius.cover))
-                                .onTapGesture { openImporter(index, afterMenu:false) }
-                                .contextMenu {
-                                    Button("导入本地歌曲", systemImage: "square.and.arrow.down") {
-                                        openImporter(index, afterMenu:true)
-                                    }
-                                }
-                                .accessibilityLabel("封面占位 \(index + 1)，长按导入本地歌曲")
-                                .accessibilityIdentifier("previewCover.\(index + 1)")
+                // Each pair shares three independent rows: fixed square
+                // covers, the tallest title actually needed by either song,
+                // and metadata. Variable title height cannot center/shift
+                // the cover or the status badges of its neighbor.
+                if !libraryDisplay.snapshot.ready {
+                    ProgressView().tint(appThemePalette.accent)
+                        .frame(maxWidth:.infinity).padding(.vertical,24)
+                        .accessibilityIdentifier("previewInitialLibraryLoading")
+                }
+                LazyVStack(alignment:.leading,spacing:Theme.Spacing.component) {
+                    ForEach(0..<((range.count+1)/2),id:\.self) { row in
+                        let leftIndex=row*2,rightIndex=row*2+1
+                        let left=ordered[String(leftIndex)].flatMap{map[$0]}
+                        let right=ordered[String(rightIndex)].flatMap{map[$0]}
+                        PreviewAlbumPairLayout(columnSpacing:Theme.Spacing.component,
+                                               lineSpacing:Theme.Spacing.small) {
+                            coverSlot(left,index:leftIndex,count:range.count,queue:queue)
+                            coverSlot(right,index:rightIndex,count:range.count,queue:queue)
+                            titleSlot(left)
+                            titleSlot(right)
+                            metadataSlot(left)
+                            metadataSlot(right)
                         }
                     }
                 }
@@ -130,9 +130,75 @@ struct MusicHapticPreviewHome: View {
                 }
             }
         }
-        .task {slots.reconcile(libraryDisplay.snapshot.tracks)}
-        .onChange(of: libraryDisplay.snapshot.tracks) { tracks in slots.reconcile(tracks) }
+        .task {
+            if libraryDisplay.snapshot.ready {slots.reconcile(libraryDisplay.snapshot.tracks)}
+        }
+        .onChange(of: libraryDisplay.snapshot) { snapshot in
+            if snapshot.ready {slots.reconcile(snapshot.tracks)}
+        }
         .refreshable { await library.refresh(afterChange:true) }
+    }
+
+    @ViewBuilder private func coverSlot(_ track:Track?,index:Int,count:Int,queue:[Track])->some View {
+        if index>=count {
+            Color.clear.frame(height:0).allowsHitTesting(false).accessibilityHidden(true)
+        } else if let track {
+            PreviewSongCard(track:track,queue:queue,library:library,fallback:colors[index%colors.count])
+                .id(track.id)
+        } else {
+            PreviewCoverHitSurface {
+                placeholderCover(colors[index%colors.count])
+            }
+            .contentShape(.contextMenuPreview,RoundedRectangle(cornerRadius:Theme.Radius.cover))
+            .onTapGesture {openImporter(index,afterMenu:false)}
+            .contextMenu {
+                Button("导入本地歌曲",systemImage:"square.and.arrow.down") {
+                    openImporter(index,afterMenu:true)
+                }
+            }
+            .accessibilityLabel("封面占位 \(index+1)，长按导入本地歌曲")
+            .accessibilityIdentifier("previewCover.\(index+1)")
+        }
+    }
+
+    @ViewBuilder private func titleSlot(_ track:Track?)->some View {
+        if let track {
+            Text(track.name).font(Theme.Typography.cardTitle).lineLimit(2)
+                .appPageNativeElementMotion("preview.title.\(track.id).\(track.name)",kind:.rowText)
+                .frame(maxWidth:.infinity,alignment:.topLeading)
+                .accessibilityIdentifier("previewSong.title.\(track.id)")
+                .id(track.id)
+        } else {
+            Color.clear.frame(height:0).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func metadataSlot(_ track:Track?)->some View {
+        if let track {
+            HStack(alignment:.center,spacing:6) {
+                Text(track.artistNames).font(Theme.Typography.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).appPageNativeElementMotion("preview.artist.\(track.id).\(track.artistNames)",kind:.rowText)
+                    .layoutPriority(1)
+                Spacer(minLength:0)
+                ModelAlignmentRowBadge(track:track,independentProgressColumns:true)
+                    .fixedSize(horizontal:true,vertical:false)
+            }
+            .frame(maxWidth:.infinity,minHeight:20,alignment:.leading)
+            .accessibilityElement(children:.contain)
+            .accessibilityIdentifier("previewSong.metadata.\(track.id)")
+            .id(track.id)
+        } else {
+            Color.clear.frame(height:0).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func placeholderCover(_ color:Color)->some View {
+        if #available(iOS 18,*),UIDevice.current.userInterfaceIdiom == .phone {
+            AppPageNativeAlbumCover(url:nil,fallback:color,border:nil,cornerRadius:Theme.Radius.cover,showsNote:false)
+        } else {
+            RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous)
+                .fill(color).aspectRatio(1,contentMode:.fit).appPageElementMotion(.card)
+        }
     }
 
     private func openImporter(_ index:Int, afterMenu:Bool) {
@@ -149,6 +215,115 @@ struct MusicHapticPreviewHome: View {
     }
 }
 
+/// All screen widths and text lengths use the same row coordinates.
+struct PreviewAlbumPairMetrics:Equatable {
+    let side:CGFloat
+    let titleTop:CGFloat
+    let metadataTop:CGFloat
+    let height:CGFloat
+
+    static func resolve(width:CGFloat,gutter:CGFloat,lineSpacing:CGFloat,
+                        titleHeights:[CGFloat],metadataHeights:[CGFloat])->Self {
+        let side=max(0,(max(0,width)-max(0,gutter))/2)
+        let title=max(0,titleHeights.max() ?? 0)
+        let metadata=max(0,metadataHeights.max() ?? 0)
+        let titleTop=side+(title>0 ? max(0,lineSpacing):0)
+        let metadataTop=titleTop+title+(metadata>0 ? max(0,lineSpacing):0)
+        return .init(side:side,titleTop:titleTop,metadataTop:metadataTop,height:metadataTop+metadata)
+    }
+}
+
+/// A lazy pair contains cover L/R, title L/R and metadata L/R; the two
+/// photos are proposed exactly square bounds and share one top coordinate.
+/// Measure each title once at its actual width, using the taller title only
+/// for this pair (not a global two-line blank reservation).
+struct PreviewAlbumPairLayout:Layout {
+    let columnSpacing:CGFloat
+    let lineSpacing:CGFloat
+    private func measure(_ width:CGFloat,_ subviews:Subviews)->(PreviewAlbumPairMetrics,[CGFloat]) {
+        let side=max(0,(width-columnSpacing)/2)
+        let size=ProposedViewSize(width:side,height:nil)
+        guard subviews.count==6 else {
+            return (.resolve(width:width,gutter:columnSpacing,lineSpacing:lineSpacing,titleHeights:[],metadataHeights:[]),[])
+        }
+        let titles=(2...3).map{subviews[$0].sizeThatFits(size).height}
+        let metadata=(4...5).map{subviews[$0].sizeThatFits(size).height}
+        return (.resolve(width:width,gutter:columnSpacing,lineSpacing:lineSpacing,titleHeights:titles,metadataHeights:metadata),metadata)
+    }
+    func sizeThatFits(proposal:ProposedViewSize,subviews:Subviews,cache:inout ())->CGSize {
+        let width=proposal.width.flatMap{$0.isFinite ? max(0,$0):nil} ?? 320
+        let (metrics,_)=measure(width,subviews)
+        return .init(width:width,height:metrics.height)
+    }
+    func placeSubviews(in bounds:CGRect,proposal:ProposedViewSize,subviews:Subviews,cache:inout ()) {
+        guard subviews.count==6 else{return}
+        let (m,metadata)=measure(bounds.width,subviews)
+        let natural=ProposedViewSize(width:m.side,height:nil)
+        let square=ProposedViewSize(width:m.side,height:m.side)
+        for col in 0...1 {
+            let x=bounds.minX+CGFloat(col)*(m.side+columnSpacing)
+            subviews[col].place(at:CGPoint(x:x,y:bounds.minY),anchor:.topLeading,proposal:square)
+            subviews[2+col].place(at:CGPoint(x:x,y:bounds.minY+m.titleTop),anchor:.topLeading,proposal:natural)
+            let delta=max(0,((metadata.max() ?? 0)-metadata[col])/2)
+            subviews[4+col].place(at:CGPoint(x:x,y:bounds.minY+m.metadataTop+delta),anchor:.topLeading,proposal:natural)
+        }
+    }
+}
+
+/// A noninteractive UIViewRepresentable is only the visual surface. SwiftUI
+/// must have its own full-size transparent hit shape *inside* the button
+/// label, otherwise a native-only label can expose an accessibility button
+/// and accept the context menu's long press without delivering a short tap.
+private struct PreviewCoverHitSurface<Ink:View>:View {
+    @ViewBuilder let ink:()->Ink
+    var body:some View {
+        let shape=RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous)
+        ZStack {
+            ink().allowsHitTesting(false)
+            shape.fill(Color.clear)
+                .contentShape(.interaction,shape)
+        }
+        .contentShape(.interaction,shape)
+    }
+}
+
+/// The linked cover pulse supplies all press feedback; the system Button
+/// must not overlay its own transient tint/opacity on the photo.
+private struct PreviewCoverTapStyle:ButtonStyle {
+    func makeBody(configuration:Configuration)->some View {configuration.label}
+}
+
+/// Only an open menu consumes recording/model state changes. Playing a song
+/// no longer invalidates every cover and title in the visible grid.
+private struct PreviewSongOperationsObserver<Content:View>:View {
+    @ObservedObject private var refresh=LocalRecordingMenuRefresh.previewShared
+    @ViewBuilder let content:()->Content
+    var body:some View {
+        let _=refresh.revision
+        content()
+    }
+}
+
+/// Scope matching mutations to the cover ink. Updating the card's Button
+/// or TrackContextPreview while a long press is in flight can invalidate
+/// SwiftUI's gesture/context-menu registration. Only this leaf observes the
+/// job state, so the real hit rectangle and menu lifetime stay unchanged.
+private struct PreviewPairingCover<Ink:View>:View {
+    let key:MusicAlignmentTrackKey
+    let display:LocalAutomaticPairingDisplay
+    @ViewBuilder let ink:(Bool)->Ink
+    @Environment(\.locale) private var locale
+    @State private var matchingSnapshot:Bool?
+    private var matchingNow:Bool {matchingSnapshot ?? display.isActive(key)}
+    var body:some View {
+        ink(matchingNow)
+            .accessibilityValue(Text(matchingNow ? HapticL10n.raw("正在自动匹配",locale:locale) : ""))
+            .onReceive(display.activePublisher(for:key)) { matching in
+                if matchingSnapshot != matching {matchingSnapshot=matching}
+            }
+    }
+}
+
 private struct PreviewSongCard: View {
     @Environment(\.appThemePalette) private var appThemePalette
     let track: Track
@@ -157,50 +332,77 @@ private struct PreviewSongCard: View {
     let fallback: Color
     private let player = PlayerService.shared
     private let alignmentDisplay = MusicAlignmentJobs.shared.display
-    @ObservedObject private var menuRefresh = LocalRecordingMenuRefresh.previewShared
     @Environment(\.appSongRowTap) private var songTap
-    @State private var coverAddress: String?
+    @State private var artwork: LocalMusicLibrary.HomeArtwork?
     @State private var revision = 0
     @State private var showsLanguage = false
     @State private var correctingLanguage = false
     private struct PairRequest: Identifiable { let id = UUID(); let coverOnly: Bool }
     @State private var pairing: PairRequest?
+    init(track:Track,queue:[Track],library:LocalMusicLibrary,fallback:Color) {
+        self.track=track;self.queue=queue;self.library=library;self.fallback=fallback
+        _artwork=State(initialValue:library.preparedHomeArtwork(for:track))
+    }
     private var current: Bool { player.currentTrack.map(MusicAlignmentTrackKey.init) == MusicAlignmentTrackKey(track) }
-
-    private var cover: some View {
+    private var coverSurface: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous).fill(fallback)
-            CachedAsyncImage(url: coverAddress.flatMap { URL(string: $0) }, animated: false) {
-                Image(systemName: "music.note").font(.system(size: 42, weight: .light)).foregroundStyle(.white.opacity(0.8))
+            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                .fill(artwork == nil ? Color.clear : fallback)
+            if let image=artwork?.image {
+                Image(uiImage:image).resizable().scaledToFill()
+            } else if artwork != nil {
+                Image(systemName:"music.note").font(.system(size:42,weight:.light)).foregroundStyle(.white.opacity(0.8))
             }
-            .aspectRatio(1, contentMode: .fill)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
+        .aspectRatio(1, contentMode:.fit)
+        .clipShape(RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous))
         .overlay {
-            if coverAddress != nil {
+            if artwork?.image != nil {
                 RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous)
-                    .strokeBorder(appThemePalette.accent.opacity(0.46),lineWidth:1.5)
+                    .strokeBorder(appThemePalette.accent.opacity(0.16),lineWidth:0.8)
                     .allowsHitTesting(false)
             }
         }
-        .appPageElementMotion(.card)
+    }
+
+    // The image and hairline share one transform; the native lift preview
+    // does not subscribe to the page's live song-selection animation.
+    private var cover: some View {
+        PreviewPairingCover(key:MusicAlignmentTrackKey(track),display:library.automaticPairingDisplay) { matching in
+            if #available(iOS 18,*),UIDevice.current.userInterfaceIdiom == .phone {
+                AppPageNativeAlbumCover(url:nil,fallback:artwork == nil ? .clear : fallback,
+                    border:artwork?.image == nil ? nil : appThemePalette.accent.opacity(0.16),
+                    cornerRadius:Theme.Radius.cover,showsNote:artwork != nil,
+                    pairingActive:matching,pairingColor:appThemePalette.accent,preparedImage:artwork?.image)
+            } else {
+                coverSurface.overlay {
+                    AutomaticPairingRingSurface(active:matching,tint:UIColor(appThemePalette.accent))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .appPageElementMotion(.card)
+            }
+        }
     }
 
     var body: some View {
-        let _ = menuRefresh.revision
-        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-            Button {
+        Button {
+                #if DEBUG && targetEnvironment(simulator)
+                library.armSyntheticPairingPreview()
+                #endif
                 songTap()
                 player.play(tracks: queue, source: .none, startAt: track)
             } label: {
-                cover
+                PreviewCoverHitSurface {cover}
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PreviewCoverTapStyle())
+            .contentShape(.interaction,RoundedRectangle(cornerRadius:Theme.Radius.cover,style:.continuous))
+            .accessibilityLabel(track.name)
             .accessibilityIdentifier("previewSong.\(track.id)")
             .modifier(TrackContextPreview(useNativeLift: true, previewHeight: 170, preview: {
-                AnyView(cover.padding(.vertical, 12))
-            }) {
+                AnyView(coverSurface.padding(.vertical, 12))
+            },sourceCornerRadius:Theme.Radius.cover,showsPreviewBackdrop:false) {
+                PreviewSongOperationsObserver {
                 Section("歌曲操作") {
                     Button("播放", systemImage: "play.fill") { songTap(); player.play(tracks: queue, source: .none, startAt: track) }
                     Button("手动匹配歌词", systemImage: "text.quote") { pairing = PairRequest(coverOnly: false) }
@@ -225,7 +427,12 @@ private struct PreviewSongCard: View {
                         }
                     case .hidden: EmptyView()
                     }
-                    if player.hasAlignmentJob(for: track) {
+                    let authored = alignmentDisplay.authoredStatus(for: MusicAlignmentTrackKey(track))
+                    if authored == .complete {
+                        Button("歌词已完整对齐", systemImage: "checkmark.circle") {}.disabled(true)
+                    } else if authored == .checking {
+                        Button("正在检查歌词", systemImage: "clock") {}.disabled(true)
+                    } else if player.hasAlignmentJob(for: track) {
                         if alignmentDisplay.manuallyPausedKeys.contains(MusicAlignmentTrackKey(track)) {
                             Button("继续对齐", systemImage: "play.fill") { player.resumeAlignment(for: track) }
                         } else {
@@ -243,17 +450,8 @@ private struct PreviewSongCard: View {
                         }
                     }
                 }
+                }
             })
-            Text(track.name).font(Theme.Typography.cardTitle).lineLimit(2)
-                .appPageElementMotion(.rowText)
-            HStack(spacing:6) {
-                Text(track.artistNames).font(Theme.Typography.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).appPageElementMotion(.rowText)
-                Spacer(minLength:0)
-                ModelAlignmentRowBadge(track:track,independentProgressColumns:true)
-            }
-            .frame(minHeight:20,alignment:.leading)
-        }
         .sheet(item: $pairing) { item in
             ManualLyricsMatchSheet(request: ManualLyricsRequest(track: track), coverOnly: item.coverOnly)
         }
@@ -265,11 +463,15 @@ private struct PreviewSongCard: View {
         .onReceive(NotificationCenter.default.publisher(for:.localAutomaticArtworkChanged)) { notice in
             if notice.object as? Int == track.id { revision &+= 1 }
         }
+        .task(id: MusicAlignmentTrackKey(track)) { await MusicAlignmentJobs.shared.recoverAuthoredTiming(for: track) }
         .task(id: revision) {
-            let url = await ManualTrackArtwork.saved(for: track)
-            if let url { if !Task.isCancelled { coverAddress = url.absoluteString }; return }
-            let embedded = await library.artwork(for: track)
-            if !Task.isCancelled { coverAddress = embedded }
+            // The previous image remains visible until the replacement is
+            // fully decoded, including manual rematches and network pairing.
+            let next=await library.resolveHomeArtwork(for:track)
+            if !Task.isCancelled {
+                artwork=next
+                library.refreshPreparedHomeArtwork(next,for:track)
+            }
         }
     }
 

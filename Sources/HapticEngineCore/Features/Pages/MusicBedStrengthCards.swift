@@ -9,7 +9,6 @@ struct MusicBedStrengthCards: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     @ScaledMetric(relativeTo: .body) private var labelHeight = 15.0
-    @Environment(\.scenePhase) private var scenePhase
     @State private var pulses: [MusicHapticBedLevel: MusicBedPulse] = [:]
 
     private var selected: MusicHapticBedLevel { .nearest(strength) }
@@ -32,13 +31,12 @@ struct MusicBedStrengthCards: View {
         .onChange(of: isEnabled) { enabled in
             if !enabled { pulses = [:] }
         }
-        .onChange(of: scenePhase) { phase in
-            // Inactive blocks new cues; allow the compositor to settle existing
-            // motion instead of snapping on notification shade dismissal.
-            if phase == .active {
-                let now=ProcessInfo.processInfo.systemUptime
-                if pulses.values.allSatisfy({now-$0.start >= MusicBedNativeCurve.duration}) {pulses=[:]}
-            }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
+            // Keep inactive/active state out of the visual tree. Expired
+            // pulses can be retired once without a no-op state write.
+            guard !pulses.isEmpty else{return}
+            let now=ProcessInfo.processInfo.systemUptime
+            if pulses.values.allSatisfy({now-$0.start >= MusicBedNativeCurve.duration}) {pulses=[:]}
         }
         .onDisappear { pulses = [:] }
         .task(id:pulses[selected]?.start) {
@@ -60,7 +58,7 @@ struct MusicBedStrengthCards: View {
         let previous = selected
         strength = level.rawValue
         onSelect(level.rawValue)
-        guard !reduceMotion, scenePhase == .active else { return }
+        guard !reduceMotion, UIApplication.shared.applicationState == .active else { return }
         let now = ProcessInfo.processInfo.systemUptime
         // A repeated tap still performs the original action. One active
         // same-selection pulse finishes; switching levels redirects from
@@ -69,7 +67,7 @@ struct MusicBedStrengthCards: View {
         setPulse(at:now,focus:level,previous:previous)
     }
     private func linkedPulse(at uptime:Double) {
-        guard !reduceMotion,scenePhase == .active else{return}
+        guard !reduceMotion,UIApplication.shared.applicationState == .active else{return}
         // Even visibly disabled cards participate in a page cue, but no
         // linked cue invokes the original selection or vibration action.
         guard pulses.values.allSatisfy({abs($0.start-uptime)>0.045}) else{return}

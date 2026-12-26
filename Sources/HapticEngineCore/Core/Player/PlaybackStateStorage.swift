@@ -42,13 +42,29 @@ enum PlaybackStateStorage {
 
     /// The current song and position are small enough to commit immediately
     /// at selection, pause and lifecycle boundaries. This survives a fast kill.
-    static func saveResume(_ record: LocalResumeCheckpoint, to url: URL) {
-        do { try JSONEncoder().encode(record).write(to: url, options: .atomic) }
-        catch { log.error("Resume checkpoint write failed: \(error.localizedDescription, privacy: .public)") }
+    static func saveResume(_ record: LocalResumeCheckpoint, to url: URL, asynchronous:Bool = false) {
+        let write = {
+            do { try JSONEncoder().encode(record).write(to:url,options:.atomic) }
+            catch { log.error("Resume checkpoint write failed: \(error.localizedDescription,privacy:.public)") }
+        }
+        // Preserve FIFO ordering even if a user immediately pauses after
+        // changing tracks. Selection writes begin on the serial writer,
+        // without blocking any frame on filesystem latency.
+        if asynchronous { queue.async(execute:write) }
+        else { queue.sync(execute:write) }
     }
 
     /// Finish queued local writes before normal application termination.
     static func flush() {
         queue.sync { writePending() }
+    }
+
+    /// Lifecycle snapshots must be durable without waiting on disk in the
+    /// app-switcher's visual transaction. The caller owns a background lease.
+    static func flushAsync(completion:@escaping () -> Void) {
+        queue.async {
+            writePending()
+            completion()
+        }
     }
 }

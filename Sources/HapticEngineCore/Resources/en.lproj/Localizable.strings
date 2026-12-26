@@ -992,3 +992,12 @@
 "外观" = "Appearance";
 "红色" = "Red";
 "豆沙粉" = "Dusty Rose";
+
+"歌词已完整对齐" = "Lyrics already fully aligned";
+"正在检查歌词" = "Checking lyrics";
+
+"独立人声轨触感分析" = "Isolated-vocal haptic analysis";
+"有歌词时以原始字词/发音数量为约束，以已校验的人声轨定位真实起音；可靠逐词或模型时间点优先。无歌词时仅跟随独立发声起点，连续拖音、颤音和转音不重复触感。静音不强制补震。信号分析与调度为本项目新增实现，Kim 模型仍依上游许可。" = "With lyrics, constrain taps to the original pronunciation-unit count and locate onsets in the verified vocal track; reliable word or model timestamps take priority. Without lyrics, follow independent vocal onsets only. Sustained notes, vibrato and pitch turns do not create extra taps; silence is not filled with invented taps. Signal analysis and scheduling are additions to this project; the Kim model remains under its upstream license.";
+"歌词源时间戳预检" = "Source lyric timing precheck";
+"检查原始歌词是否具有完整、有效的逐字或逐词时间戳。已有可靠时间戳时不重复执行歌词对齐模型，并独立保留人声分离功能；缺少或仅有逐行估算时仍允许对齐。" = "Check the original lyrics for complete, valid character- or word-level timestamps. Skip redundant model alignment when reliable timing exists and keep vocal separation independent; permit alignment for missing or line-estimated timing.";
+"正在自动匹配" = "Automatically matching metadata";

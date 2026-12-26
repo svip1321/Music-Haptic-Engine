@@ -266,7 +266,8 @@ final class ArtworkFlowRenderer: @unchecked Sendable {
     /// Returns the command buffer so host checks can read the real rendered pixels.
     @discardableResult
     func render(target: MTLTexture, current: MTLTexture, previous: MTLTexture?,
-                uniforms: Uniforms, drawable: CAMetalDrawable? = nil) -> MTLCommandBuffer? {
+                uniforms: Uniforms, drawable: CAMetalDrawable? = nil,
+                onCompleted:(@Sendable ()->Void)? = nil) -> MTLCommandBuffer? {
         guard let pipeline, let queue, slots.wait(timeout: .now()) == .success else { return nil }
         guard let command = queue.makeCommandBuffer() else { slots.signal(); return nil }
         let pass = MTLRenderPassDescriptor()
@@ -286,7 +287,7 @@ final class ArtworkFlowRenderer: @unchecked Sendable {
         encoder.endEncoding()
         if let drawable { command.present(drawable) }
         let slots = slots
-        command.addCompletedHandler { _ in slots.signal() }
+        command.addCompletedHandler { buffer in slots.signal();if buffer.status == .completed {onCompleted?()} }
         command.commit()
         return command
     }
@@ -554,11 +555,10 @@ final class ArtworkFlowFrameProducer: @unchecked Sendable {
             // The simulator SDK has no drawable presentation callback. This
             // completion is only for simulator visibility testing, not real
             // display presentation or frame-rate measurements.
-            let command = renderer.render(target: drawable.texture, current: current, previous: previous,
-                                          uniforms: uniforms, drawable: drawable)
-            if let onPresented {
-                command?.addCompletedHandler { _ in onPresented() }
-            }
+            // Metal requires all command-buffer handlers to be registered
+            // before commit. The renderer owns registration and submission.
+            renderer.render(target:drawable.texture,current:current,previous:previous,
+                            uniforms:uniforms,drawable:drawable,onCompleted:onPresented)
             #else
             if let onPresented {
                 drawable.addPresentedHandler { _ in onPresented() }
@@ -619,6 +619,24 @@ final class FluidBackgroundNativeView: PlatformView {
     private let target = FluidBackgroundLinkTarget()
     private var initialization: Task<Void, Never>?
     private var pendingArtwork: (image: CGImage, id: ObjectIdentifier, key: String?)?
+    private var readyArtwork:(texture:MTLTexture,id:ObjectIdentifier,key:String?)?
+    // A missing cover is an ordinary neutral texture, not a request to
+    // clear the drawable. The old flow continues until this is prepared.
+    static let neutralArtwork:PlatformImage? = {
+        let size=CGSize(width:64,height:64)
+        let format=UIGraphicsImageRendererFormat()
+        format.scale=1;format.opaque=true
+        return UIGraphicsImageRenderer(size:size,format:format).image { renderer in
+            let space=CGColorSpaceCreateDeviceRGB()
+            let colors=[UIColor(red:0.34,green:0.33,blue:0.41,alpha:1).cgColor,
+                        UIColor(red:0.18,green:0.19,blue:0.26,alpha:1).cgColor] as CFArray
+            guard let gradient=CGGradient(colorsSpace:space,colors:colors,locations:[0,1]) else {
+                renderer.cgContext.setFillColor(UIColor(white:0.30,alpha:1).cgColor);renderer.cgContext.fill(CGRect(origin:.zero,size:size));return
+            }
+            renderer.cgContext.drawLinearGradient(gradient,start:.zero,end:CGPoint(x:64,y:64),options:[])
+        }
+    }()
+    private static let neutralKey="mhe.neutral-fluid-v1"
     private var link: CADisplayLink?
     private var lastTime: CFTimeInterval?
     private var running = false
@@ -774,26 +792,25 @@ final class FluidBackgroundNativeView: PlatformView {
         fallback.startPoint = .zero
         fallback.endPoint = CGPoint(x: 1, y: 1)
         CATransaction.commit()
-        if let artwork {
-            let id = ObjectIdentifier(artwork)
-            if id != artworkID, let image = artwork.cgImageRef {
-                artworkID = id
-                pendingArtwork = (image, id, artworkKey)
+        // Music's original renderer never discarded a valid drawable for a
+        // missing artwork notification. Reuse that continuity: substitute a
+        // neutral texture for truly missing artwork rather than hiding Metal.
+        // The actual cover UI can still show its correct no-art placeholder.
+        let targetArtwork=artwork ?? Self.neutralArtwork
+        let key=artwork == nil ? Self.neutralKey:artworkKey
+        if let targetArtwork {
+            let id=ObjectIdentifier(targetArtwork)
+            if id != artworkID,let image=targetArtwork.cgImageRef {
+                artworkID=id
+                readyArtwork=nil
+                pendingArtwork=(image,id,key)
                 preparePendingArtworkIfVisible()
             }
-        } else {
-            // A genuinely missing cover must not retain the prior song's
-            // texture. NowPlaying retains old artwork only while loading.
-            if artworkID != nil {
-                preparation?.cancel();producer.discardStaleFrames()
-                artworkID=nil;pendingArtwork=nil;current=nil;previous=nil;transitionStart=nil
-                visibleArtworkKey=nil;awaitingFirstPresent=true;firstPresentationEpoch &+= 1
-                CATransaction.begin();CATransaction.setDisableActions(true)
-                fallback.isHidden=false;surface?.isHidden=true
-                CATransaction.commit()
-            }
         }
-        if reduceMotion { motion.silence(); previous = nil; transitionStart = nil }
+        if reduceMotion {
+            motion.silence();previous=nil;transitionStart=nil
+            activateReadyArtworkIfPossible()
+        }
         if canRender && (presentationChanged || renderer == nil) { restoreVisibleRendering() }
         updateLink()
         if redraw { drawFrame() }
@@ -812,18 +829,30 @@ final class FluidBackgroundNativeView: PlatformView {
         preparation = Task { [weak self] in
             let texture = await ArtworkFlowTextureCache.shared.texture(for: image, key: key, renderer: renderer)
             guard !Task.isCancelled, let self, self.artworkID == id, let texture else { return }
-            if self.current == nil,let key,let prior=Self.lastVisibleMotion,prior.key==key {
-                self.motion=prior.motion
-                if self.reducedMotion { self.motion.silence() }
-            }
-            self.visibleArtworkKey=key
-            if self.awaitingFirstPresent {self.firstPresentationEpoch &+= 1}
-            self.previous = self.reducedMotion ? nil : self.current
-            self.current = texture
-            self.transitionStart = self.previous == nil ? nil : CACurrentMediaTime()
+            self.readyArtwork=(texture,id,key)
+            self.activateReadyArtworkIfPossible()
             self.updateLink()
             self.drawFrame()
         }
+    }
+
+    private func activateReadyArtworkIfPossible() {
+        guard let ready=readyArtwork,ready.id==artworkID else{return}
+        // When switching repeatedly, don't jump from a half-mixed image to
+        // the previous destination's fully mixed image. Finish the currently
+        // visible smooth blend, then consume only the latest prepared cover.
+        guard previous == nil || reducedMotion else{return}
+        readyArtwork=nil
+        if current == nil,let key=ready.key,let prior=Self.lastVisibleMotion,prior.key==key {
+            motion=prior.motion
+            if reducedMotion {motion.silence()}
+        }
+        visibleArtworkKey=ready.key
+        if awaitingFirstPresent {firstPresentationEpoch &+= 1}
+        previous=reducedMotion ? nil:current
+        current=ready.texture
+        transitionStart=previous == nil ? nil:CACurrentMediaTime()
+        needsFrame=true
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
@@ -882,6 +911,7 @@ final class FluidBackgroundNativeView: PlatformView {
         let display = CADisplayLink(target: target, selector: #selector(FluidBackgroundLinkTarget.step(_:)))
         display.preferredFrameRateRange = AppDisplayMotion.range(
             maximumFPS: window?.windowScene?.screen.maximumFramesPerSecond)
+        lastTime=CACurrentMediaTime()
         display.add(to: .main, forMode: .common)
         link = display
     }
@@ -958,6 +988,11 @@ final class FluidBackgroundNativeView: PlatformView {
         // A paused/reduced-motion cover change still retries if the worker was
         // occupied. No old frame is queued, and a static update cannot be lost.
         if needsFrame { updateLink() }
-        if blend >= 1 { self.previous = nil; transitionStart = nil }
+        if blend >= 1 {
+            self.previous=nil;transitionStart=nil
+            activateReadyArtworkIfPossible()
+            // Paused playback still renders a queued cover transition.
+            if needsFrame || previous != nil {updateLink()}
+        }
     }
 }

@@ -194,6 +194,7 @@ final class PlayerService: ObservableObject {
         singLookup = nil
         singLookupID = UUID()
         engine.setSingingPCM(nil)
+        musicReactiveHaptics.setIsolatedVocalPCM(nil)
         if singAvailable { singAvailable = false }
         if singVocalLevel != 1 { singVocalLevel = 1 }
     }
@@ -331,6 +332,9 @@ final class PlayerService: ObservableObject {
                 return
             }
             self.engine.setSingingPCM(loaded, level: self.singVocalLevel)
+            // The independent haptic analyzer consumes the same verified
+            // Kim vocal mapping, regardless of the singing slider gain.
+            self.musicReactiveHaptics.setIsolatedVocalPCM(loaded)
             self.singAvailable = true
             if self.singingVerificationPending { self.singingVerificationPending = false }
             await report(nil, elapsed: elapsed)
@@ -341,11 +345,18 @@ final class PlayerService: ObservableObject {
 
     /// Where playback was most recently started from, newest first —
     /// surfaced as "Recently Played" in the Dock menu.
+    /// Prepare the language layout when the lyrics arrive, not while a newly
+    /// presented full-screen player is running its system zoom transition.
+    private(set) var lyricsLanguagePlan=LyricsLanguageDisplayPlan(lines:[])
     @Published private(set) var lyrics: ParsedLyrics? {
         didSet {
             // Retained/online lyrics can resolve to the very same value.
             // Re-publishing it must not discard timing or restart the wipe.
             guard oldValue != lyrics else { return }
+            lyricsLanguagePlan=LyricsLanguageDisplayPlan(lines:lyrics?.lines ?? [])
+            if let lyrics, let track = currentTrack {
+                modelAlignmentJobs.publishAuthoredTiming(for: track, complete: lyrics.hasCompleteAuthoredWordTiming)
+            }
             resetModelAlignment()
             lyricsRevision &+= 1
             lyricHighlightRows = [:]
@@ -569,6 +580,12 @@ final class PlayerService: ObservableObject {
 
     func continueLyricsAndHaptics(for track: Track) {
         let key = MusicAlignmentTrackKey(track)
+        guard modelAlignmentJobs.display.authoredStatus(for: key) != .complete else {
+            ToastCenter.shared.show("歌词已完整对齐"); return
+        }
+        guard !lyricsSourceLoading, modelAlignmentJobs.display.authoredStatus(for: key) != .checking else {
+            ToastCenter.shared.show("正在检查歌词"); return
+        }
         guard currentTrack.map(MusicAlignmentTrackKey.init) == key,
               let input = modelAlignmentInput() else {
             ToastCenter.shared.show("请先播放这首歌，并确认已完整缓存且有歌词")
@@ -596,6 +613,13 @@ final class PlayerService: ObservableObject {
                                     resumeModel: MusicVocalModel? = nil,
                                     intent: MusicAlignmentSidecarStore.Intent = .resume) {
         let key = MusicAlignmentTrackKey(track)
+        if modelAlignmentJobs.display.authoredStatus(for: key) == .complete ||
+            (currentTrack.map(MusicAlignmentTrackKey.init) == key && lyrics?.hasCompleteAuthoredWordTiming == true) {
+            ToastCenter.shared.show("歌词已完整对齐"); return
+        }
+        guard !lyricsSourceLoading, modelAlignmentJobs.display.authoredStatus(for: key) != .checking else {
+            ToastCenter.shared.show("正在检查歌词"); return
+        }
         guard currentTrack.map(MusicAlignmentTrackKey.init) == key,
               let input = modelAlignmentInput(),
               let models = HapticEnginePaths.modelDirectory else {
@@ -648,6 +672,8 @@ final class PlayerService: ObservableObject {
                 if #available(iOS 16.2, *), MusicLiveStatus.shared.queued(alignmentLanguage: selected.label) { break }
                 ToastCenter.shared.show("已加入\(selected.label)对齐，切歌不会中断")
             case .duplicate: break
+            case .authoredComplete: ToastCenter.shared.show("歌词已完整对齐")
+            case .authoredChecking: ToastCenter.shared.show("正在检查歌词")
             case .busy: ToastCenter.shared.show("对齐队列已满，请稍后重试")
             }
         } catch {
@@ -767,14 +793,16 @@ final class PlayerService: ObservableObject {
             for word in words {
                 if let vocalPoints = word.separatedVocalPointsMs {
                     // An estimated display start never schedules a tap.
-                    for (point, next) in zip(vocalPoints, vocalPoints.dropFirst() + [word.endMs]) {
-                        newMarks.append(.init(start: Double(point)/1000, end: Double(next)/1000, modelAligned: true))
+                    for (index, pair) in zip(vocalPoints, vocalPoints.dropFirst() + [word.endMs]).enumerated() {
+                        newMarks.append(.init(start: Double(pair.0)/1000, end: Double(pair.1)/1000,
+                                              modelAligned: true, primaryAnchor: index == 0))
                     }
                     continue
                 }
                 let edges = [word.startMs] + (word.interiorStartsMs ?? []) + [word.endMs]
-                newMarks += zip(edges, edges.dropFirst()).map {
-                    .init(start: Double($0.0)/1000, end: Double($0.1)/1000, modelAligned: true)
+                for (index, pair) in zip(edges, edges.dropFirst()).enumerated() {
+                    newMarks.append(.init(start: Double(pair.0)/1000, end: Double(pair.1)/1000,
+                                          modelAligned: true, primaryAnchor: index == 0))
                 }
             }
         }
@@ -863,7 +891,11 @@ final class PlayerService: ObservableObject {
         let matchingLyrics = ignorePriorLyrics || currentTrack == nil ? nil : lyrics
         musicHapticsUsesInstrumentalAudio = MusicInstrumentalHapticPolicy.isInstrumental(title: currentTrack?.name ?? "",
             hasLyricsInstrumentalMarker: matchingLyrics?.isInstrumental == true)
-        let marks = MusicInstrumentalHapticPolicy.lyricMarks(matchingLyrics?.timeline ?? [],
+        let sourceLines = musicHapticsUsesInstrumentalAudio ? [] : (matchingLyrics?.vocalTimingTimeline ?? matchingLyrics?.timeline ?? [])
+        musicReactiveHaptics.setVocalLyricLines(sourceLines,
+            duration: currentTrack?.duration ?? duration,
+            dictionaryURL: HapticEnginePaths.modelDirectory?.appendingPathComponent(MusicEnglishPronunciation.filename))
+        let marks = MusicInstrumentalHapticPolicy.lyricMarks(sourceLines,
             instrumental: musicHapticsUsesInstrumentalAudio)
         if marks != musicHapticLyricMarks {
             musicHapticLyricMarks = marks
@@ -876,7 +908,8 @@ final class PlayerService: ObservableObject {
                 refreshLyricCalibration()
             }
         }
-        musicReactiveHaptics.setLyricMarks(applyingModelTimings(to: calibratedLyricMarks ?? musicHapticLyricMarks), offset: lyricsTimeOffset,
+        let selectedMarks = ignorePriorLyrics ? [] : applyingModelTimings(to: calibratedLyricMarks ?? musicHapticLyricMarks)
+        musicReactiveHaptics.setLyricMarks(selectedMarks, offset: lyricsTimeOffset,
             instrumental: musicHapticsUsesInstrumentalAudio)
     }
     /// Lets the lyric clock, sampled many times a second, skip comparing the whole lyrics.
@@ -1031,6 +1064,14 @@ final class PlayerService: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] value in self?.musicReactiveHaptics.setMusicBedStrength(value) }
         playbackUIActive = UIApplication.shared.applicationState != .background
+        // Re-anchor the visible lyric clock before the first live foreground
+        // frame. Actual audio/model foreground recovery remains on activation.
+        NotificationCenter.default.addObserver(forName:UIApplication.willEnterForegroundNotification,object:nil,queue:.main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self,!self.visibleLyricsOwners.isEmpty else{return}
+                self.updateLyricsCursor(at:self.livePlaybackTime)
+            }
+        }
         for (name, active) in [(UIApplication.didBecomeActiveNotification, true),
                                (UIApplication.willResignActiveNotification, false),
                                (UIApplication.didEnterBackgroundNotification, false)] {
@@ -1038,7 +1079,8 @@ final class PlayerService: ObservableObject {
                 MainActor.assumeIsolated {
                     if active {
                         if let self {
-                            self.musicReactiveHaptics.foregroundDidResume(audioPlaying: self.hapticsPlaybackConfirmed)
+                            self.musicReactiveHaptics.foregroundDidResume(audioPlaying:self.hapticsPlaybackConfirmed,
+                                returnedFromBackground:!self.playbackUIActive)
                         }
                         self?.reconcileAudioOutput()
                         if let self,!self.modelForegroundReady {
@@ -1055,7 +1097,7 @@ final class PlayerService: ObservableObject {
                             self?.musicReactiveHaptics.suspendMusicBed()
                             self?.modelForegroundReady=false
                             self?.modelAlignmentJobs.didEnterBackground()
-                            self?.checkpointPlayback(flush:true)
+                            self?.checkpointPlaybackForBackground()
                         }
                     }
                     // Inactive system overlays keep the same on-screen
@@ -1505,7 +1547,7 @@ final class PlayerService: ObservableObject {
         musicReactiveHaptics.recoverAfterOutputRouteIfPlaying(audioPlaying)
     }
 
-    private func clearEngine() {
+    private func clearEngine(retireForReplacement:Bool = false) {
         invalidateSingingCache(checkingNextRecording: true)
         NowPlayingManager.shared.updateNativeRecordingISRC(nil)
         resetModelAlignment()
@@ -1529,7 +1571,7 @@ final class PlayerService: ObservableObject {
         pendingSeek = nil
         let completion = seekCompletion
         seekCompletion = nil
-        engine.clear()
+        engine.clear(retireForReplacement:retireForReplacement)
         engine.httpDataSink = nil
         isBuffering = false
         completion?()
@@ -1545,26 +1587,14 @@ final class PlayerService: ObservableObject {
 
     private var playbackUIActive = false
     private var modelForegroundReady = false
-    private var foregroundGlyphRelease: Task<Void, Never>?
     private var visibleLyricsOwners: Set<UUID> = []
     private var shouldSampleLyrics: Bool { playbackUIActive && !visibleLyricsOwners.isEmpty }
 
     private func setPlaybackUIActive(_ active: Bool) {
         guard playbackUIActive != active else { return }
         playbackUIActive = active
-        foregroundGlyphRelease?.cancel()
-        foregroundGlyphRelease = nil
-        if active {
-            if shouldSampleLyrics { updateLyricsCursor(at: livePlaybackTime) }
-            // Let the retained background frame appear first. The lyric
-            // column releases its scroll after the old row has redrawn.
-            foregroundGlyphRelease = Task { @MainActor [weak self] in
-                do { try await Task.sleep(for: .milliseconds(34)) } catch { return }
-                guard let self, self.playbackUIActive, !Task.isCancelled else { return }
-                self.lyricsCursor.releaseVisualTime()
-            }
-        } else {
-            lyricsCursor.holdVisualTime()
+        if active,!visibleLyricsOwners.isEmpty {
+            updateLyricsCursor(at:livePlaybackTime)
         }
         refreshClockSampling()
     }
@@ -1807,7 +1837,7 @@ final class PlayerService: ObservableObject {
         currentWasAdvanced = pendingAutoAdvance
         pendingAutoAdvance = false
         scrobbleIfNeeded(completed: false)
-        clearEngine()
+        clearEngine(retireForReplacement:true)
 
         if currentTrack?.id != track.id { outputRecoveryTrack=nil }
         currentTrack = track.withArtwork(LocalArtworkStorage.rebased(track.album.picUrl)?.absoluteString ?? track.album.picUrl)
@@ -1850,7 +1880,7 @@ final class PlayerService: ObservableObject {
         }
 
         NowPlayingManager.shared.updateMetadata(for: currentTrack ?? track, duration: track.duration)
-        persistState(durable:true)
+        persistState(durable:true, deferResumeWrite:true)
 
         trackResolution?.task.cancel()
         let resolution = Task {
@@ -1876,7 +1906,11 @@ final class PlayerService: ObservableObject {
             stopUnavailableLocalTrack(track, generation: generation, missing: true)
             return
         }
-        servedQuality = AudioQualityCheck.localTier(url: url, bitrate: nil, fallback: .standard)?.rawValue
+        let quality = await Task.detached(priority:.userInitiated) {
+            AudioQualityCheck.localTier(url:url,bitrate:nil,fallback:.standard)?.rawValue
+        }.value
+        guard generation == resolveGeneration, !Task.isCancelled else { return }
+        if servedQuality != quality { servedQuality=quality }
         let result = await loadResolvedURL(track, url: url, durationMS: nil, generation: generation, resumeAt: resumeAt)
         if case .failed = result, isPlaying { stopUnavailableLocalTrack(track, generation: generation, missing: false) }
     }
@@ -1915,7 +1949,7 @@ final class PlayerService: ObservableObject {
 
             return .superseded
         }
-        clearEngine()
+        if engine.hasCurrentItem { clearEngine(retireForReplacement:true) }
 
 
         let installationID = engineInstallationID
@@ -2039,7 +2073,9 @@ final class PlayerService: ObservableObject {
     }
 
     private func displayLyrics(_ response: LyricResponse) {
-        lyrics = LyricsParser.parse(response, track: currentTrack)
+        let parsed = LyricsParser.parse(response, track: currentTrack)
+        if let track = currentTrack { modelAlignmentJobs.publishAuthoredTiming(for: track, complete: parsed.hasCompleteAuthoredWordTiming) }
+        lyrics = parsed
     }
 
     func selectLyricsSource(_ source: LyricsSource) async {
@@ -2073,7 +2109,8 @@ final class PlayerService: ObservableObject {
         persistState(durable:true)
     }
 
-    func reloadManualLyrics(for request: ManualLyricsRequest) async {
+    func reloadManualLyrics(for request: ManualLyricsRequest, lyricsChanged: Bool = true) async {
+        if lyricsChanged { modelAlignmentJobs.authoredLyricsChanged(for: request.track) }
         guard currentTrack?.id == request.track.id, request.isLocalRecording,
               LocalMusicLibrary.isLocal(request.track) else { return }
         lyricsLoad?.task.cancel()
@@ -2086,6 +2123,7 @@ final class PlayerService: ObservableObject {
     /// A late automatic result is only a fallback for the currently
     /// playing recording. It never replaces existing/manual lyrics or artwork.
     func reloadAutomaticLocalMetadata(for track:Track,lyricsReady:Bool,artworkReady:Bool) async {
+        if lyricsReady { modelAlignmentJobs.authoredLyricsChanged(for: track) }
         let generation=resolveGeneration
         guard LocalMusicLibrary.isLocal(track),currentTrack?.id == track.id else {return}
         if artworkReady, currentTrack?.album.picUrl == nil,
@@ -2134,7 +2172,14 @@ final class PlayerService: ObservableObject {
     }
 
     private func fetchLyrics(for track: Track, generation: Int, source: LyricsSource, requestID: UUID, userInitiated: Bool, ignoreManualMatch: Bool) async {
-        defer { if lyricsRequestID == requestID { lyricsSourceLoading = false } }
+        defer {
+            if lyricsRequestID == requestID {
+                lyricsSourceLoading = false
+                if currentTrack.map(MusicAlignmentTrackKey.init) == MusicAlignmentTrackKey(track), let lyrics {
+                    modelAlignmentJobs.publishAuthoredTiming(for: track, complete: lyrics.hasCompleteAuthoredWordTiming)
+                }
+            }
+        }
         do {
             guard LocalMusicLibrary.isLocal(track) else { return }
             let isLocalTrack = true
@@ -2146,6 +2191,7 @@ final class PlayerService: ObservableObject {
                 guard stillCurrent() else { return false }
                 let parsed = LyricsParser.parse(selection.response, track: track)
                 guard !parsed.isEmpty || parsed.isInstrumental else { return false }
+                modelAlignmentJobs.publishAuthoredTiming(for: track, complete: parsed.hasCompleteAuthoredWordTiming)
                 lyrics = parsed
                 lyricsSource = source
                 resolvedLyricsSource = selection.source == .automatic ? nil : selection.source
@@ -2202,6 +2248,9 @@ final class PlayerService: ObservableObject {
                     // or changing source audio/model results.
                     try await ManualLyricsStore.shared.save(selection,key:deviceKey)
                     try await DeviceLyricsFolder.shared.save(selection,key:deviceKey,manual:true)
+                    // Discard any read that started while the explicit selection
+                    // was being persisted, including after a rapid song switch.
+                    modelAlignmentJobs.authoredLyricsChanged(for: track)
                 }
                 return
             }
@@ -2212,6 +2261,7 @@ final class PlayerService: ObservableObject {
                 if let response {
                     let local = LyricsParser.parse(response, track: track)
                     if !local.isEmpty || local.isInstrumental {
+                        modelAlignmentJobs.publishAuthoredTiming(for: track, complete: local.hasCompleteAuthoredWordTiming)
                         lyrics = local
                         lyricsSource = source
                         resolvedLyricsSource = nil
@@ -2318,13 +2368,34 @@ final class PlayerService: ObservableObject {
         if flush {PlaybackStateStorage.flush()}
     }
 
-    private func persistState(durable: Bool = false) {
-        guard let session=playbackSession else {return}
+    private func checkpointPlaybackForBackground() {
+        guard currentTrack != nil else {return}
+        samplePlaybackReporting()
+        // Do not publish a new UI position during the switcher's snapshot.
+        // Persist an exact position while the actual audio clock continues.
+        let position = pendingSeek == nil && !isScrubbing
+            ? engine.currentPlaybackTime.flatMap { $0.isFinite ? $0 : nil } : nil
+        let lease=PlaybackBackgroundWriteLease()
+        lease.begin()
+        persistState(durable:true,deferResumeWrite:true,checkpointPosition:position)
+        PlaybackStateStorage.flushAsync {
+            Task { @MainActor in lease.finish() }
+        }
+    }
+
+    private func persistState(durable: Bool = false, deferResumeWrite:Bool = false,
+                              checkpointPosition:TimeInterval? = nil) {
+        guard let current=playbackSession else {return}
+        let session=checkpointPosition.map {
+            PlaybackSession(queue:current.queue,orderedQueue:current.orderedQueue,currentIndex:current.currentIndex,
+                currentTrack:current.currentTrack,playNext:current.playNext,source:current.source,
+                repeatMode:current.repeatMode,shuffled:current.shuffled,progress:$0)
+        } ?? current
         lastPlaybackCheckpoint = .now
         let state=PlaybackState(session:session,audioQualityBadge:audioQualityBadgeState)
         if durable {
             PlaybackStateStorage.saveResume(.init(track:session.currentTrack,progress:session.progress,
-                savedAt:state.savedAt ?? Date()),to:Self.resumeFileURL)
+                savedAt:state.savedAt ?? Date()),to:Self.resumeFileURL,asynchronous:deferResumeWrite)
         }
         PlaybackStateStorage.save(state,to:Self.stateFileURL)
     }
@@ -2366,6 +2437,23 @@ final class PlayerService: ObservableObject {
 
     private static var stateFileURL: URL {
         HapticEngineDirectories.applicationSupport().appendingPathComponent("player-state.json")
+    }
+}
+
+/// Retain the OS background execution budget until the serial writer has
+/// flushed. Ending twice is safe when expiration and completion race.
+@MainActor
+private final class PlaybackBackgroundWriteLease {
+    private var identifier:UIBackgroundTaskIdentifier = .invalid
+    func begin() {
+        identifier=UIApplication.shared.beginBackgroundTask(withName:"Playback checkpoint") { [weak self] in
+            Task { @MainActor in self?.finish() }
+        }
+    }
+    func finish() {
+        guard identifier != .invalid else {return}
+        let value=identifier;identifier = .invalid
+        UIApplication.shared.endBackgroundTask(value)
     }
 }
 

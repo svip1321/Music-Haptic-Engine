@@ -9,8 +9,17 @@ struct CurrentPlaybackDeviceButton: View {
     var showsName = true
     var tint: Color = .white.opacity(0.85)
     var usesPlaybackPageDeviceIcons = false
-    @State private var deviceName = ""
-    @State private var deviceSymbol = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+    @StateObject private var route: PlaybackDevicePresentationStore
+    private var deviceName:String { route.presentation.name }
+    private var deviceSymbol:String { route.presentation.symbol }
+
+    init(showsName:Bool=true,tint:Color = .white.opacity(0.85),
+         usesPlaybackPageDeviceIcons:Bool=false) {
+        self.showsName=showsName
+        self.tint=tint
+        self.usesPlaybackPageDeviceIcons=usesPlaybackPageDeviceIcons
+        _route=StateObject(wrappedValue:PlaybackDevicePresentationStore(pageIcons:usesPlaybackPageDeviceIcons))
+    }
     #if targetEnvironment(simulator)
     @State private var showsSimulatorRouteNotice = false
     #endif
@@ -54,57 +63,83 @@ struct CurrentPlaybackDeviceButton: View {
             AnchoredAirPlayPicker(accessibilityName: "隔空播放，当前设备：\(deviceName)")
             #endif
         }
-        .onAppear(perform: updateDeviceName)
+        .onAppear { route.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { _ in
-            updateDeviceName()
+            route.refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            updateDeviceName()
+            route.refresh()
         }
     }
 
-    private func updateDeviceName() {
-        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
-        var seen = Set<String>()
-        let names = outputs.map { output in
-            output.portType == .builtInSpeaker || output.portType == .builtInReceiver
-                ? UIDevice.current.model : output.portName
-        }.filter { !$0.isEmpty && seen.insert($0).inserted }
-        deviceName = names.isEmpty ? UIDevice.current.model : names.joined(separator: "、")
-        let fallback = outputs.first.map(Self.symbol(for:))
-            ?? (UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")
-        if let output = outputs.first, usesPlaybackPageDeviceIcons {
-            deviceSymbol = PlaybackPageDeviceIcon.candidates(port: output.portType, name: output.portName)
-                .first { UIImage(systemName: $0) != nil } ?? fallback
-        } else {
-            deviceSymbol = fallback
-        }
-    }
+}
 
-    private static func symbol(for output: AVAudioSessionPortDescription) -> String {
-        let name = output.portName.lowercased().filter { !$0.isWhitespace && $0 != "-" }
-        switch output.portType {
-        case .builtInSpeaker, .builtInReceiver:
-            return UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-        case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE:
-            if name.contains("airpodsmax") { return "airpodsmax" }
-            if name.contains("airpodspro") { return "airpodspro" }
-            if name.contains("airpods") { return "airpods" }
+/// The name and icon are an indivisible presentation; the first visible
+/// frame already uses the current route. Do not publish a dummy phone icon
+/// and then patch the name/symbol in two separate SwiftUI transactions.
+struct PlaybackDevicePresentation:Equatable {
+    let name:String
+    let symbol:String
+
+    static func make(outputs:[(port:AVAudioSession.Port,name:String)],deviceName:String,
+                     isPad:Bool,pageIcons:Bool,symbolExists:(String)->Bool)->Self {
+        var seen=Set<String>()
+        let names=outputs.map { output in
+            output.port == .builtInSpeaker || output.port == .builtInReceiver ? deviceName : output.name
+        }.filter{ !$0.isEmpty && seen.insert($0).inserted }
+        let deviceSymbol=isPad ? "ipad":"iphone"
+        let symbol=outputs.first.map { output in
+            let fallback=fallbackSymbol(port:output.port,name:output.name,deviceSymbol:deviceSymbol)
+            if pageIcons {
+                return PlaybackPageDeviceIcon.candidates(port:output.port,name:output.name).first(where:symbolExists) ?? fallback
+            }
+            return fallback
+        } ?? deviceSymbol
+        return Self(name:names.isEmpty ? deviceName:names.joined(separator:"、"),symbol:symbol)
+    }
+    private static func fallbackSymbol(port:AVAudioSession.Port,name:String,deviceSymbol:String)->String {
+        let compact=name.lowercased().filter{ !$0.isWhitespace && $0 != "-" }
+        switch port {
+        case .builtInSpeaker,.builtInReceiver: return deviceSymbol
+        case .bluetoothA2DP,.bluetoothHFP,.bluetoothLE:
+            if compact.contains("airpodsmax") {return "airpodsmax"}
+            if compact.contains("airpodspro") {return "airpodspro"}
+            if compact.contains("airpods") {return "airpods"}
             return "headphones"
-        case .headphones:
-            return "headphones"
+        case .headphones:return "headphones"
         case .airPlay:
-            if name.contains("homepodmini") { return "homepodmini" }
-            if name.contains("homepod") { return "homepod" }
-            if name.contains("appletv") { return "appletv" }
-            if name.contains("macbook") { return "laptopcomputer" }
-            if name.contains("mac") { return "desktopcomputer" }
+            if compact.contains("homepodmini") {return "homepodmini"}
+            if compact.contains("homepod") {return "homepod"}
+            if compact.contains("appletv") {return "appletv"}
+            if compact.contains("macbook") {return "laptopcomputer"}
+            if compact.contains("mac") {return "desktopcomputer"}
             return "hifispeaker"
-        case .HDMI, .displayPort:
-            return "display"
-        default:
-            return "hifispeaker"
+        case .HDMI,.displayPort:return "display"
+        default:return "hifispeaker"
         }
+    }
+    @MainActor static func capture(pageIcons:Bool)->Self {
+        let outputs=AVAudioSession.sharedInstance().currentRoute.outputs.map{(port:$0.portType,name:$0.portName)}
+        return make(outputs:outputs,deviceName:UIDevice.current.model,
+                    isPad:UIDevice.current.userInterfaceIdiom == .pad,pageIcons:pageIcons,
+                    symbolExists:{UIImage(systemName:$0) != nil})
+    }
+}
+
+@MainActor
+private final class PlaybackDevicePresentationStore:ObservableObject {
+    private let pageIcons:Bool
+    @Published private(set) var presentation:PlaybackDevicePresentation
+    init(pageIcons:Bool) {
+        self.pageIcons=pageIcons
+        presentation=PlaybackDevicePresentation.capture(pageIcons:pageIcons)
+    }
+    func refresh() {
+        let next=PlaybackDevicePresentation.capture(pageIcons:pageIcons)
+        guard next != presentation else{return}
+        var transaction=Transaction(animation:nil)
+        transaction.disablesAnimations=true
+        withTransaction(transaction) {presentation=next}
     }
 }
 

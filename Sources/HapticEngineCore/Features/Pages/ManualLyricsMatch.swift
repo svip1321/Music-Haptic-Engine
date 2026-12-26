@@ -113,6 +113,8 @@ actor ManualLyricsStore {
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return root.appendingPathComponent(digest).appendingPathExtension("json")
     }
+    func authoredSourceStamp(_ key: String) -> LyricSourceFileStamp { .init(location(key)) }
+
     func hasSavedMatches() -> Bool {
         if let hasMatches { return hasMatches }
         let exists = (try? FileManager.default.contentsOfDirectory(atPath: root.path))?.contains {
@@ -196,6 +198,10 @@ actor DeviceLyricsFolder {
     private func file(_ key: String, manual: Bool) -> URL {
         let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return root.appendingPathComponent((manual ? "manual-" : "cached-") + hash + ".json")
+    }
+
+    func authoredSourceStamps(_ key: String) -> [LyricSourceFileStamp] {
+        [.init(file(key, manual: true)), .init(file(key, manual: false))]
     }
 
     func read(_ key: String, manual: Bool = false) -> LyricsSelection? {
@@ -387,7 +393,7 @@ struct ManualLyricsMatchSheet: View {
                     }
                     try await ManualLyricsStore.shared.saveArtwork(cover, key: key)
                     ManualTrackArtwork.invalidateCachedAddresses(); NotificationCenter.default.post(name: .manualTrackArtworkChanged, object: nil)
-                    await PlayerService.shared.reloadManualLyrics(for: request)
+                    await PlayerService.shared.reloadManualLyrics(for: request, lyricsChanged: false)
                     ToastCenter.shared.show("封面已保存，歌词保持不变")
                     dismiss()
                     return

@@ -25,24 +25,24 @@ import Testing
         #expect(LyricsTitle.localLookupTitle("Song 2") == "Song 2")
     }
 
-    @Test func localAutomaticUsesNeteaseAheadOfFallbacks() async throws {
+    @Test func localAutomaticUsesQQAheadOfFallbacks() async throws {
         let track = Track(localID: -2, relativePath: "Track.flac", title: "Title",
                           artists: [.init(id: 0, name: "Singer")], albumName: "", seconds: 120)
         let valid = try lyrics()
         let calls = Counter()
         let hit = try await AlternativeLyricsAPI.localAutomatic(track: track) { source in
-            if source != .netease { await calls.increment() }
+            if source != .qqMusic { await calls.increment() }
             return [LyricsCandidate(source: source, id: source.id, title: "Title",
                                     artists: ["Singer"], album: nil, duration: 120, response: valid)]
         }
-        #expect(hit.source == .netease)
+        #expect(hit.source == .qqMusic)
         #expect(await calls.value == 0)
         let fallback = try await AlternativeLyricsAPI.localAutomatic(track: track) { source in
             guard source == .netease || source == .qqMusic else { return [] }
             return [LyricsCandidate(source: source, id: source.id, title: "Title", artists: ["Singer"],
-                                    album: nil, duration: source == .netease ? 125 : 120, response: valid)]
+                                    album: nil, duration: source == .qqMusic ? 125 : 120, response: valid)]
         }
-        #expect(fallback.source == .qqMusic)
+        #expect(fallback.source == .netease)
     }
 
     @Test func localAutomaticFallsBackAfterProviderDeadline() async throws {
@@ -50,7 +50,7 @@ import Testing
                           artists: [.init(id: 0, name: "Singer")], albumName: "", seconds: 120)
         let valid = try lyrics()
         let selected = try await AlternativeLyricsAPI.localAutomatic(track: track, preferredTimeout: 0.03) { source in
-            if source == .netease { try await Task.sleep(for: .seconds(10)) }
+            if source == .qqMusic { try await Task.sleep(for: .seconds(10)) }
             guard source == .lrclib else { return [] }
             return [LyricsCandidate(source: source, id: "1", title: "Title", artists: ["Singer"], album: nil,
                                     duration: 120, response: valid)]
