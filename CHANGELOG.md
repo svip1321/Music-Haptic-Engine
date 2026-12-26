@@ -11,12 +11,10 @@
 - 修复从后台回前台及控制中心、通知中心返回时的画面跳变；减少重复刷新和过期动画重播，稳定设置页布局、滚动位置与主题选择弹窗，防止底部菜单被裁切。
 - 修复全屏歌词底部唱歌、语言、歌词与设备路由图标位置跳变；唱歌滑杆采用原生合成并保留触摸和增益控制。右上防误触锁固定最右侧，保留锁扣开合及真实锁定，移除多余三点菜单。
 - 修复切歌时流体背景闪黑：新 Metal 纹理准备完成前保留旧画面并连续融合，缺少封面时使用中性纹理。
-- 冷启动先索引歌曲并解码首屏本地已保存封面，再显示卡片；真实无封面才出现色块，避免已有封面先闪占位。手动匹配结果优先，更新期间保留旧图至新图就绪。
-- 自动歌词匹配优先 QQ 音乐，其次有效原始逐词或词组时间戳，最后网易云逐行歌词；封面独立优先 QQ、网易云及可用后备来源，保留手动匹配和已有结果。
-- 自动匹配逐首连续进行，当前封面显示随主题及封面共同运动的原生菊花加载圈；首次允许网络、接入恢复或实际回前台后自动续匹配未完成项，无需重启。
+- 冷启动先索引歌曲并解码首屏本地已保存封面，再显示卡片；真实无封面才出现色块，避免已有封面先闪占位。更新期间保留旧图至新图就绪。
 - 准确识别原始逐字、逐词及短词组的完整时间戳，正确处理有效日语促音和源 YRC 行时长低报；完整歌词显示绿色呼吸圈并禁止重复对齐，Kim 人声分离仍独立可用，不改动原始词时间戳。
 - 仅人声触感按歌词发音数约束，使用分离的人声轨道定位实际起音；词组可有多次发音，无歌词时按独立实际起音点震，不因持续音高变化或静音增加震动。
-- 保留五种主题、系统透明图标、全屏歌词、流体背景及三页演示结构；App 名称、文件夹路径、原有手动匹配流程不变。
+- 保留五种主题、系统透明图标、全屏歌词、流体背景及三页演示结构；App 名称、文件夹路径不变。
 
 ### Features and fixes
 - Fix unnatural cover-switching motion, the extra translucent white press flash, and jumping hairline borders. Use one native compositing surface for artwork, corners and border while preserving the original timing curves, tap targets and long-press actions.
@@ -25,12 +23,10 @@
 - Improve foreground recovery and notification/Control Center transitions by avoiding obsolete animation replays and redundant refreshes. Stabilize settings layout, scroll restoration and theme picker positioning to prevent bottom-edge clipping.
 - Stabilize the full-screen lyric footer and audio-route presentation, with native singing-slider compositing and unchanged touch/gain control. Keep the anti-touch lock stationary at the far right and remove the redundant More menu.
 - Prevent black flashes during fluid-background track changes by retaining the current Metal texture until the next is ready and blending continuously; use a neutral texture if artwork is missing.
-- Decode existing first-screen local artwork before revealing the home cards on cold launch. Use a colored placeholder only when artwork is genuinely missing; preserve manual choices and the existing image until its replacement is decoded.
-- Prioritize QQ Music for automatic lyrics, then genuine source word/group timing and finally NetEase line timing. Match artwork independently using QQ, NetEase and valid fallbacks while preserving manual and existing data.
-- Match recordings serially without waiting for visual transitions. The active cover carries a native theme-colored spoke spinner; unfinished matching resumes after network permission, restored connectivity or a genuine foreground return.
+- Decode existing first-screen local artwork before revealing the home cards on cold launch. Use a colored placeholder only when artwork is genuinely missing; preserve the existing image until its replacement is decoded.
 - Recognize valid original word, character and group timings, including Japanese closures and corroborated underreported YRC line durations. Complete source timing shows the green breathing indicator and prevents redundant alignment while Kim vocal separation remains independently available.
 - Constrain vocal haptics to lyric pronunciation counts and locate genuine attacks in the isolated vocal track. A timed phrase may contain several pronunciations; without lyrics, emit taps for distinct vocal attacks rather than sustained pitch changes or silence.
-- Retain five themes, system clear icons, full-screen lyrics, fluid backgrounds and the three-page demonstration. App name, file paths and manual matching workflow remain unchanged.
+- Retain five themes, system clear icons, full-screen lyrics, fluid backgrounds and the three-page demonstration. App name and file paths remain unchanged.
 
 **验证 / Verification:** Xcode iOS 27.3 SDK 无签名 Release 构建成功，54 项清洁核心回归及 4 项模拟器 UI 回归全部通过，额外两份真实原始逐词歌词识别验证通过。真实设备的刷新率、帧时间与模型运行速度仍受硬件和系统环境影响。 Unsigned Release build succeeded; 54 core, 4 simulator UI regressions and both original timed-lyrics checks passed. No claim of universal zero dropped frames.
 

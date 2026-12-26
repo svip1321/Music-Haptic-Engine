@@ -6,11 +6,9 @@
 >
 > Version: 1.0.42 (Build 42) | Publisher credits: 粗糙的鹿包 (Clumsy Fawn) and ChatGPT (AI development and documentation collaboration)
 
-> On cold launch, the home grid waits for the first visible local covers to be decoded; colored placeholders are used only for recordings without artwork. Valid source word timestamps may reconcile an underreported line duration when corroborated by the next line, without changing any original word times. Full-screen lyrics retain only the stationary rightmost touch lock; the More button and its menu are removed. Automatic matching, network recovery and manual matching retain their existing behavior.
+> On cold launch, the home grid waits for the first visible local covers to be decoded; colored placeholders are used only for recordings without artwork. Valid source word timestamps may reconcile an underreported line duration when corroborated by the next line, without changing any original word times. Full-screen lyrics retain only the stationary rightmost touch lock; the More button and its menu are removed.
 
-> Automatic metadata matching proceeds one recording at a time without waiting for visual transitions. Only the actively matching cover shows a theme-colored native progress ring, sharing the cover transform with smooth retargeted reveal/hide. No per-frame SwiftUI updates or fixed refresh-rate setting; taps and long presses remain independent.
-
-> Automatic lyric matching prefers QQ Music, then genuine original word/group timings from other matching sources, then NetEase line-synchronized lyrics. Artwork is matched independently, trying usable images from QQ, NetEase and reliable fallbacks; manual matching is unchanged. Valid zero-duration Japanese closures and timed groups no longer lose original-coverage status; grouped haptic accents follow observed vocal attacks.
+> Valid zero-duration Japanese closures and timed groups no longer lose original-coverage status; grouped haptic accents follow observed vocal attacks.
 >
 > Music Haptic Engine is a technical demonstration of the music-haptics implementation, tactile experience, interactive controls and integration (iOS display name: 触感引擎). The graphical interface uses local audio as the medium for experiencing and testing haptics. Commercial recordings, lyrics, artwork and model weights are not bundled. These sources are for review and development.
 

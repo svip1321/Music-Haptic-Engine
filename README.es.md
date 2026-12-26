@@ -6,11 +6,9 @@
 >
 > Versión: 1.0.42 (Build 42) | Créditos de publicación: 粗糙的鹿包 (Clumsy Fawn) y ChatGPT (colaboración de IA en el desarrollo y la documentación)
 
-> En el arranque en frío, se indexan las canciones locales y se decodifican las portadas guardadas de la primera pantalla antes de mostrar las tarjetas; solo las canciones sin portada usan un marcador de color. Si la siguiente línea lo confirma, se corrige una duración de línea insuficiente sin cambiar las marcas temporales originales de las palabras. En las letras a pantalla completa queda únicamente el bloqueo fijo a la derecha; se elimina el botón Más y su menú. Se conservan la coincidencia automática, la recuperación de red y la coincidencia manual.
+> En el arranque en frío, se indexan las canciones locales y se decodifican las portadas guardadas de la primera pantalla antes de mostrar las tarjetas; solo las canciones sin portada usan un marcador de color. Si la siguiente línea lo confirma, se corrige una duración de línea insuficiente sin cambiar las marcas temporales originales de las palabras. En las letras a pantalla completa queda únicamente el bloqueo fijo a la derecha; se elimina el botón Más y su menú.
 
-> La coincidencia automática continúa pista por pista sin esperar las transiciones visuales. Solo la portada activa muestra un anillo nativo del color del tema que comparte su transformación con aparición y desaparición suaves. Sin actualizaciones de SwiftUI por fotograma ni frecuencia fija; se conservan los toques y las pulsaciones largas.
-
-> La coincidencia automática prioriza QQ Music; si no coincide, prefiere las marcas temporales originales de palabras o grupos de otras fuentes y después la letra por líneas de NetEase. Las portadas se verifican de forma independiente en QQ, NetEase y alternativas fiables; la coincidencia manual no cambia. Los cierres japoneses de duración cero y los grupos con tiempos válidos no se clasifican erróneamente y las vibraciones siguen los ataques vocales observados.
+> Los cierres japoneses de duración cero y los grupos con tiempos válidos no se clasifican erróneamente y las vibraciones siguen los ataques vocales observados.
 >
 > Music Haptic Engine (nombre visible en iOS: 触感引擎) es una demostración técnica de la implementación de la háptica musical, la experiencia táctil y sus controles interactivos. La interfaz gráfica usa audio local como medio para experimentar y verificar la háptica. No incluye canciones comerciales, letras, carátulas ni pesos de modelos. El código fuente está destinado a revisión y desarrollo.
 

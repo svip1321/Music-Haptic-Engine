@@ -6,11 +6,9 @@
 >
 > Version : 1.0.42 (Build 42) | Crédits de publication : 粗糙的鹿包 (Clumsy Fawn) et ChatGPT (collaboration par IA au développement et à la documentation)
 
-> Au démarrage à froid, les titres locaux sont indexés et les pochettes enregistrées du premier écran décodées avant l'affichage des cartes ; seuls les titres sans pochette utilisent un espace coloré. La durée de ligne sous-estimée est corrigée lorsque la ligne suivante la confirme, sans modifier aucun horodatage de mot original. Les paroles en plein écran conservent uniquement le verrou fixe à droite ; le bouton Plus et son menu sont supprimés. La correspondance automatique, la reprise réseau et la correspondance manuelle restent inchangées.
+> Au démarrage à froid, les titres locaux sont indexés et les pochettes enregistrées du premier écran décodées avant l'affichage des cartes ; seuls les titres sans pochette utilisent un espace coloré. La durée de ligne sous-estimée est corrigée lorsque la ligne suivante la confirme, sans modifier aucun horodatage de mot original. Les paroles en plein écran conservent uniquement le verrou fixe à droite ; le bouton Plus et son menu sont supprimés.
 
-> La correspondance automatique se poursuit titre par titre sans attendre les transitions visuelles. Seule la pochette en cours affiche un anneau natif de la couleur du thème, solidaire de son mouvement, avec apparition et disparition fluides. Aucun rafraîchissement SwiftUI par image ni fréquence fixe ; les appuis courts et longs restent inchangés.
-
-> La correspondance automatique privilégie QQ Music, puis les repères temporels originaux de mots ou groupes d’autres sources correspondantes, puis les paroles synchronisées par ligne de NetEase. Les pochettes sont vérifiées indépendamment chez QQ, NetEase et des sources de secours fiables ; la correspondance manuelle reste inchangée. Les fermetures japonaises de durée nulle et les groupes horodatés valides ne sont plus rejetés à tort ; les impulsions suivent les attaques vocales observées.
+> Les fermetures japonaises de durée nulle et les groupes horodatés valides ne sont plus rejetés à tort ; les impulsions suivent les attaques vocales observées.
 >
 > Music Haptic Engine (nom affiché sous iOS : 触感引擎) est une démonstration technique de l’implémentation haptique musicale, de l’expérience tactile et de ses commandes interactives. L’interface graphique utilise l’audio local pour expérimenter et vérifier l’haptique. Elle n’inclut ni morceaux commerciaux, ni paroles, ni pochettes, ni poids de modèles. Ces sources sont destinées à la consultation et au développement.
 
